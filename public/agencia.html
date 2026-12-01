@@ -43,6 +43,23 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 1rem}.full{grid-column:1/-1}
 .scroll{overflow-x:auto}
 /* Drawer */
+.mbg{position:fixed;inset:0;z-index:80;background:rgba(3,10,8,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{width:min(520px,100%);max-height:92vh;overflow:auto;background:var(--card);border-radius:24px;padding:24px 22px;box-shadow:0 40px 90px -20px rgba(0,0,0,.6);animation:mpop .3s cubic-bezier(.2,.9,.3,1.2);position:relative}
+@keyframes mpop{from{transform:translateY(16px) scale(.97);opacity:0}}
+@media (max-width:640px){.mbg{align-items:flex-end;padding:0}.mbox{border-radius:24px 24px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+.mbox .mx{position:absolute;top:14px;right:14px;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;padding:0;justify-content:center;font-size:1.05rem}
+.mbox .mic{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;font-size:1.7rem;background:linear-gradient(135deg,#e3f7ee,#c9f0de);margin-bottom:.6rem}
+.mbox h3{margin:0 0 .25rem;font-size:1.3rem;letter-spacing:-.02em}.mbox .msub{color:var(--muted);margin:0 0 1rem;font-size:.92rem}
+.linkfield{display:flex;align-items:center;gap:8px;background:var(--soft);border:1.5px dashed #9fdcc2;border-radius:14px;padding:6px 6px 6px 12px}
+.linkfield input{border:0;background:transparent;padding:.55rem 0;font-weight:700;font-size:.9rem;min-width:0}
+.linkfield button{flex:none}
+.sharegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:1rem 0}
+.sharegrid a,.sharegrid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;padding:14px 6px;border-radius:16px;font-weight:700;font-size:.82rem;text-decoration:none;text-align:center;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.sharegrid .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:1.35rem}
+.sharegrid .wa .ico{background:#25d366;color:#04210f}.sharegrid .cp .ico{background:var(--night);color:#fff}.sharegrid .sh .ico{background:#e6eeff;color:#1d4ed8}
+.sharegrid a:active,.sharegrid button:active{transform:scale(.97)}
+.mbox textarea{min-height:130px;font-size:.88rem}
+.mbox .tip{background:var(--soft);border-radius:12px;padding:.7rem .9rem;font-size:.82rem;color:var(--muted);margin-top:.8rem}
 .overlay{position:fixed;inset:0;background:rgba(3,10,8,.55);backdrop-filter:blur(3px);z-index:40;display:flex;justify-content:flex-end}
 .drawer{width:min(760px,100%);height:100%;background:var(--bg);overflow:auto;box-shadow:-30px 0 60px rgba(0,0,0,.3);animation:slide .25s ease}
 @keyframes slide{from{transform:translateX(40px);opacity:0}}
@@ -177,7 +194,62 @@ function toast(t) { const d = document.createElement("div"); d.className = "toas
 
 // ----- WhatsApp rápido (wa.me) -----
 function phone(n) { n = String(n || "").replace(/\D/g, ""); if (n.length === 10 && n.startsWith("3")) n = "57" + n; return n; }
-function wa(number, text) { window.open(`https://wa.me/${phone(number)}?text=${encodeURIComponent(text)}`, "_blank", "noopener"); }
+const waUrl = (number, text) => `https://wa.me/${phone(number)}?text=${encodeURIComponent(text)}`;
+/** Abre WhatsApp. Si el navegador lo bloquea (iPhone tras esperar al servidor), muestra la ventana para enviarlo. */
+function wa(number, text) {
+  const w = window.open(waUrl(number, text), "_blank", "noopener");
+  if (!w) shareSheet({ icon: "💬", title: "Enviar por WhatsApp", subtitle: "Toca el botón verde para abrir WhatsApp con el mensaje listo.", message: text, phone: number });
+}
+/** Copiar que funciona en iPhone y Android (con respaldo si el portapapeles no está disponible). */
+async function copyText(text, input) {
+  try { await navigator.clipboard.writeText(text); toast("✓ Copiado"); return true; } catch {}
+  try { const el = input || Object.assign(document.createElement("textarea"), { value: text }); if (!input) document.body.appendChild(el);
+    el.focus(); el.select(); el.setSelectionRange?.(0, 99999); const ok = document.execCommand("copy"); if (!input) el.remove(); if (ok) { toast("✓ Copiado"); return true; } } catch {}
+  toast("Mantén presionado el enlace para copiarlo"); return false;
+}
+/**
+ * Ventana premium para compartir un enlace: copiar, enviar por WhatsApp (a un número o elegir contacto),
+ * compartir con el menú del celular y editar el mensaje antes de enviarlo.
+ */
+function shareSheet({ icon = "🔗", title, subtitle = "", link = "", message = "", phone: num = "", tip = "" }) {
+  const box = document.createElement("div");
+  box.className = "mbg";
+  box.innerHTML = `<div class="mbox" role="dialog" aria-modal="true">
+    <button class="mx" type="button" aria-label="Cerrar">✕</button>
+    <div class="mic">${icon}</div><h3>${esc(title)}</h3>${subtitle ? `<p class="msub">${subtitle}</p>` : ""}
+    ${link ? `<div class="linkfield"><input readonly value="${esc(link)}" aria-label="Enlace"><button type="button" class="sm" data-copy-link>Copiar</button></div>` : ""}
+    <div class="sharegrid">
+      <a class="wa" target="_blank" rel="noopener" data-wa><span class="ico">💬</span>${num ? "Enviar por WhatsApp" : "WhatsApp"}</a>
+      <button type="button" class="cp" data-copy-msg><span class="ico">📋</span>Copiar mensaje</button>
+      <button type="button" class="sh" data-share><span class="ico">📤</span>Más opciones</button>
+    </div>
+    <label style="margin-top:0">Mensaje (puedes editarlo)</label><textarea data-msg>${esc(message)}</textarea>
+    ${tip ? `<div class="tip">${tip}</div>` : ""}</div>`;
+  document.body.appendChild(box);
+  const msg = $("[data-msg]", box), waBtn = $("[data-wa]", box), inp = $(".linkfield input", box);
+  const upd = () => (waBtn.href = waUrl(num, msg.value));
+  upd(); msg.addEventListener("input", upd);
+  const close = () => box.remove();
+  $(".mx", box).onclick = close; box.onclick = (e) => { if (e.target === box) close(); };
+  if (inp) { inp.onclick = () => { inp.select(); inp.setSelectionRange(0, 99999); }; $("[data-copy-link]", box).onclick = () => copyText(link, inp); }
+  $("[data-copy-msg]", box).onclick = () => copyText(msg.value);
+  const sh = $("[data-share]", box);
+  if (!navigator.share) sh.style.display = "none";
+  else sh.onclick = async () => { try { await navigator.share({ title, text: msg.value }); } catch {} };
+  if (!navigator.share) $(".sharegrid", box).style.gridTemplateColumns = "1fr 1fr";
+}
+/** Ventana de confirmación propia (los avisos nativos de iOS no dejan copiar ni se ven bien). */
+function confirmSheet({ icon = "❓", title, text = "", ok = "Confirmar", danger = false }) {
+  return new Promise((resolve) => {
+    const box = document.createElement("div");
+    box.className = "mbg";
+    box.innerHTML = `<div class="mbox"><div class="mic">${icon}</div><h3>${esc(title)}</h3>${text ? `<p class="msub">${text}</p>` : ""}
+      <div class="row" style="justify-content:flex-end;margin-top:1rem"><button type="button" class="ghost" data-no>Cancelar</button><button type="button" class="${danger ? "danger" : ""}" data-yes>${esc(ok)}</button></div></div>`;
+    document.body.appendChild(box);
+    const done = (v) => { box.remove(); resolve(v); };
+    $("[data-no]", box).onclick = () => done(false); $("[data-yes]", box).onclick = () => done(true); box.onclick = (e) => { if (e.target === box) done(false); };
+  });
+}
 const fdate = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) : "—";
 
 function statusPill(bs) {
@@ -336,8 +408,10 @@ async function renderTab(c, tab) {
       catch (err) { $("#regRes").innerHTML = `<span style="color:var(--bad)">✖ ${esc(err.message)}</span>`; }
     };
     const signupLink = async () => { const r = await post(`/agency/clients/${c.id}/signup-link`); if (!r.enabled) toast("⚠ El servidor aún no tiene META_APP_ID / META_ES_CONFIG_ID: el enlace no funcionará hasta configurarlos"); return r.url; };
-    $("#sendSignup").onclick = async () => { const url = await signupLink(); wa(c.billing.contact_phone, `Hola ${c.billing.contact_name || c.name} 👋\n\nPara activar tu asistente de IA, conecta tu WhatsApp aquí (toma 3 minutos, con tu Facebook):\n${url}\n\nPuedes seguir usando tu WhatsApp Business del celular como siempre 📱`); };
-    $("#copySignup").onclick = async () => { const url = await signupLink(); try { await navigator.clipboard.writeText(url); toast("✓ Enlace copiado"); } catch { prompt("Enlace de conexión:", url); } };
+    const signupSheet = async () => { const url = await signupLink(); shareSheet({ icon: "🔗", title: "Enlace para conectar WhatsApp", link: url, phone: c.billing.contact_phone,
+      subtitle: `Para ${esc(c.name)}. El cliente inicia sesión con su Facebook y conecta su número él mismo.`,
+      message: `Hola ${c.billing.contact_name || c.name} 👋\n\nPara activar tu asistente de IA, conecta tu WhatsApp aquí (toma 3 minutos, con tu Facebook):\n${url}\n\nPuedes seguir usando tu WhatsApp Business del celular como siempre 📱` }); };
+    $("#sendSignup").onclick = signupSheet; $("#copySignup").onclick = signupSheet;
     $("#fWa").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.access_token) delete f.access_token;
       $("#waRes").innerHTML = `<p class="muted">Probando conexión con Meta…</p>`;
@@ -373,7 +447,8 @@ async function renderTab(c, tab) {
         const p = await post(`/agency/clients/${c.id}/payments`, { ...f, amount: Number(f.amount), months: Number(f.months) });
         await refresh(); const fresh = byId(c.id);
         toast(`✓ Recibo ${p.number} generado`);
-        if (confirm(`Recibo ${p.number} generado.\n\n¿Enviarlo ahora por WhatsApp a ${fresh.billing.contact_name || fresh.name}?`)) wa(fresh.billing.contact_phone, receiptText(fresh, p));
+        shareSheet({ icon: "🧾", title: `Recibo ${p.number} generado`, link: `${location.origin}/r/${p.token}`, phone: fresh.billing.contact_phone,
+          subtitle: `Envíaselo a ${esc(fresh.billing.contact_name || fresh.name)}.`, message: receiptText(fresh, p) });
         openClient(c.id, "pay");
       } catch (err) { toast("✖ " + err.message); }
     };
@@ -387,7 +462,8 @@ async function renderTab(c, tab) {
       ${list.map((k) => `<tr><td>${esc(k.created_at)}</td><td>${k.accepted_at ? `<span class="pill p-ok">✓ Aceptado por ${esc(k.accepted_name)} · ${esc(k.accepted_at)}</span>` : '<span class="pill p-info">Pendiente de aceptación</span>'}</td>
         <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-c="${esc(k.token)}">Enviar por WhatsApp</button><a class="btn ghost sm" href="/c/${esc(k.token)}" target="_blank">Ver</a></div></td></tr>`).join("") || `<tr><td colspan="3" class="muted">Sin contratos.</td></tr>`}</tbody></table></div>`;
     body.querySelectorAll("[data-c]").forEach((btn) => btn.onclick = () => wa(b.contact_phone, contractText(c, { token: btn.dataset.c })));
-    $("#genC").onclick = async () => { const k = await post(`/agency/clients/${c.id}/contracts`); await refresh(); toast("✓ Contrato generado"); if (confirm("Contrato generado. ¿Enviarlo ahora por WhatsApp?")) wa(b.contact_phone, contractText(c, k)); openClient(c.id, "contract"); };
+    $("#genC").onclick = async () => { const k = await post(`/agency/clients/${c.id}/contracts`); await refresh(); openClient(c.id, "contract");
+      shareSheet({ icon: "📄", title: "Contrato generado", link: `${location.origin}/c/${k.token}`, phone: b.contact_phone, subtitle: "El cliente lo lee y lo acepta en línea.", message: contractText(c, k) }); };
   }
 
   if (tab === "agent") {
@@ -402,8 +478,10 @@ async function renderTab(c, tab) {
         <p class="muted" style="margin:0 0 .8rem">Envíale su acceso de un toque. Abre sus chats en el celular y puede instalarla como app. <b>Al generar un enlace nuevo, el anterior deja de funcionar.</b></p>
         <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button></div></div>`;
     const appLink = async () => (await post(`/agency/clients/${c.id}/app-link`)).url;
-    $("#sendApp").onclick = async () => { const url = await appLink(); wa(c.billing.contact_phone, `Hola ${c.billing.contact_name || c.name} 👋\n\nAquí está tu acceso a *Bioagente*, donde ves todos tus chats de WhatsApp y lo que responde tu asistente de IA:\n${url}\n\n📲 Tip: ábrelo en tu celular y toca "Agregar a pantalla de inicio" para tenerlo como una app.`); };
-    $("#copyApp").onclick = async () => { const url = await appLink(); try { await navigator.clipboard.writeText(url); toast("✓ Enlace copiado"); } catch { prompt("Acceso a la app:", url); } };
+    const appSheet = async () => { const url = await appLink(); shareSheet({ icon: "📱", title: "Acceso a la app del cliente", link: url, phone: c.billing.contact_phone,
+      subtitle: `Para ${esc(c.name)}. Entra con un toque; el enlace anterior dejó de funcionar.`,
+      message: `Hola ${c.billing.contact_name || c.name} 👋\n\nAquí está tu acceso a *Bioagente*, donde ves todos tus chats de WhatsApp y lo que responde tu asistente de IA:\n${url}\n\n📲 Tip: ábrelo en tu celular y toca "Agregar a pantalla de inicio" para tenerlo como una app.` }); };
+    $("#sendApp").onclick = appSheet; $("#copyApp").onclick = appSheet;
     $("#fAg").onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.provider) f.provider = null; if (!f.model) f.model = null;
       try { await post("/agency/clients", { id: c.id, ...f }); toast("✓ Agente guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
   }
@@ -426,12 +504,26 @@ async function loadSellers() {
     `<tr><td colspan="9" class="muted">Aún no hay vendedoras. Crea un enlace de registro y compártelo con las interesadas.</td></tr>`;
 }
 $("#comSave").onclick = async () => { SITE = await post("/agency/site", { commission_sale: Number($("#comSale").value || 0), commission_renewal: Number($("#comRen").value || 0) }, "PUT"); toast("✓ Montos de comisión guardados"); };
-$("#sellerInvite").onclick = async () => {
-  const label = prompt("Nombre del enlace (opcional, ej: Convocatoria diciembre)", "") ?? null; if (label === null) return;
-  const r = await post("/agency/sellers/invite", { label, days: 30 });
-  const txt = `¡Hola! 👋 Te invito a unirte al equipo de ventas de *${SITE.agency_name}* 🚀\n\nRecomienda nuestro asistente de IA para WhatsApp y gana:\n💰 ${cop(SITE.commission_sale ?? 50000)} por cada venta cerrada\n🔁 ${cop(SITE.commission_renewal ?? 12000)} por cada mensualidad que tus clientes paguen a tiempo\n\nRegístrate aquí y crea tu usuario y clave:\n${r.url}`;
-  try { await navigator.clipboard.writeText(r.url); } catch {}
-  if (confirm(`Enlace de registro creado (vale 30 días, sirve para varias personas) y copiado:\n\n${r.url}\n\n¿Compartirlo ahora por WhatsApp?`)) window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+$("#sellerInvite").onclick = () => {
+  const box = document.createElement("div");
+  box.className = "mbg";
+  box.innerHTML = `<div class="mbox"><button class="mx" type="button">✕</button><div class="mic">🚀</div><h3>Nuevo enlace de registro</h3>
+    <p class="msub">Las interesadas crean su usuario y clave con este enlace y reciben su código personal al instante.</p>
+    <label>Nombre de la convocatoria (solo lo ves tú)</label><input id="invLabel" placeholder="Ej: Convocatoria diciembre · Instagram">
+    <label>Vigencia del enlace</label><select id="invDays"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">90 días</option><option value="365">1 año</option></select>
+    <p style="margin-top:1.2rem"><button type="button" id="invGo" style="width:100%;justify-content:center">Crear enlace</button></p></div>`;
+  document.body.appendChild(box);
+  $(".mx", box).onclick = () => box.remove();
+  $("#invGo", box).onclick = async () => {
+    const r = await post("/agency/sellers/invite", { label: $("#invLabel", box).value.trim(), days: Number($("#invDays", box).value) });
+    box.remove();
+    shareSheet({
+      icon: "🚀", title: "¡Enlace de registro listo!", link: r.url,
+      subtitle: `Sirve para varias personas durante ${$("#invDays", box).selectedOptions[0].text}. Compártelo en tus estados, grupos o directo a las interesadas.`,
+      message: `¡Hola! 👋 Te invito a unirte al equipo de ventas de *${SITE.agency_name}* 🚀\n\nRecomienda nuestro asistente de inteligencia artificial para WhatsApp y gana:\n💰 *${cop(SITE.commission_sale ?? 50000)}* por cada venta cerrada\n🔁 *${cop(SITE.commission_renewal ?? 12000)}* por cada mensualidad que tus clientes paguen a tiempo\n\nTrabaja desde tu celular, a tu ritmo, con tu propio enlace y panel de ventas 📲\n\n👉 Regístrate aquí y crea tu usuario y clave:\n${r.url}`,
+      tip: "💡 En <b>WhatsApp</b> eliges el contacto o grupo. Con <b>Más opciones</b> puedes compartirlo en Instagram, Telegram o correo.",
+    });
+  };
 };
 document.addEventListener("click", (e) => {
   const w = e.target.closest("[data-swa]"), o = e.target.closest("[data-sopen]");
@@ -458,9 +550,11 @@ async function openSeller(id) {
   </div></div></div>`;
   $("#dClose").onclick = () => (d.innerHTML = "");
   $(".overlay", d).onclick = (e) => { if (e.target.classList.contains("overlay")) d.innerHTML = ""; };
-  $("#payAll").onclick = async () => { if (!confirm(`¿Confirmas que le pagaste ${cop(st.pending)} a ${s.name}?`)) return; await post(`/agency/sellers/${id}/pay-all`); toast("✓ Comisiones pagadas"); loadSellers(); openSeller(id); };
-  $("#resetPw").onclick = async () => { if (!confirm("¿Generar una clave nueva? La actual dejará de funcionar.")) return; const x = await post(`/agency/sellers/${id}/reset-password`);
-    if (confirm(`Nueva clave: ${x.password}\n\n¿Enviársela por WhatsApp?`)) wa(s.phone, `Hola ${s.name.split(" ")[0]} 👋 Tu nueva clave del portal de ventas es: ${x.password}\nEntra en ${location.origin}/vendedoras y cámbiala en tu Perfil.`); };
+  $("#payAll").onclick = async () => { if (!(await confirmSheet({ icon: "💰", title: `¿Ya le pagaste ${cop(st.pending)}?`, text: `Las comisiones pendientes de ${esc(s.name)} quedarán como pagadas. Datos de pago: <b>${esc(s.payout || "—")}</b>`, ok: "Sí, marcar como pagado" }))) return; await post(`/agency/sellers/${id}/pay-all`); toast("✓ Comisiones pagadas"); loadSellers(); openSeller(id); };
+  $("#resetPw").onclick = async () => { if (!(await confirmSheet({ icon: "🔑", title: "¿Generar una clave nueva?", text: "La clave actual dejará de funcionar.", ok: "Generar clave" }))) return;
+    const x = await post(`/agency/sellers/${id}/reset-password`);
+    shareSheet({ icon: "🔑", title: "Nueva clave generada", link: x.password, phone: s.phone, subtitle: `Envíasela a ${esc(s.name)}. Podrá cambiarla en su Perfil.`,
+      message: `Hola ${s.name.split(" ")[0]} 👋 Tu nueva clave del portal de ventas es: ${x.password}\n\nEntra en ${location.origin}/vendedoras y cámbiala en tu Perfil 🔒` }); };
   $("#toggleSeller").onclick = async () => { await post(`/agency/sellers/${id}`, { status: s.status === "activa" ? "suspendida" : "activa" }, "PATCH"); toast("✓ Listo"); loadSellers(); openSeller(id); };
   d.querySelectorAll("[data-cpay],[data-cnull]").forEach((b) => (b.onclick = async () => { await post("/agency/commissions", { ids: [Number(b.dataset.cpay || b.dataset.cnull)], status: b.dataset.cpay ? "pagada" : "anulada" }, "PATCH"); loadSellers(); openSeller(id); }));
 }
