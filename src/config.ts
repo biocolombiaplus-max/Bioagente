@@ -18,6 +18,9 @@ export const config = {
   // IA: "gemini" (predeterminado) o "claude". Se puede cambiar por cliente desde el panel.
   aiProvider: process.env.AI_PROVIDER ?? "gemini",
   geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash",
+  // Si el modelo principal está saturado (error 503) se usa el siguiente de esta lista
+  geminiFallbackModels: (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite")
+    .split(",").map((s) => s.trim()).filter(Boolean),
   claudeModel: process.env.CLAUDE_MODEL ?? "claude-opus-5-5",
   defaultEffort: (process.env.AI_EFFORT ?? process.env.CLAUDE_EFFORT ?? "low") as "low" | "medium" | "high",
 

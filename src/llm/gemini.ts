@@ -9,7 +9,10 @@ function gemini(): GoogleGenAI {
     if (!process.env.GEMINI_API_KEY) throw new Error("Falta GEMINI_API_KEY (créala en aistudio.google.com/apikey)");
     client = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY,
-      ...(process.env.GEMINI_API_BASE && { httpOptions: { baseUrl: process.env.GEMINI_API_BASE } }),
+      httpOptions: {
+        timeout: 20_000, // nunca dejar a un paciente esperando indefinidamente
+        ...(process.env.GEMINI_API_BASE && { baseUrl: process.env.GEMINI_API_BASE }),
+      },
     });
   }
   return client;
@@ -27,8 +30,41 @@ const LEVELS: Record<string, ThinkingLevel> = {
   high: ThinkingLevel.HIGH,
 };
 
+/** Errores transitorios de Google (saturación, límite, timeout): se reintenta con el siguiente modelo. */
+function isTransient(e: unknown): boolean {
+  const status = (e as { status?: number }).status;
+  return status === 429 || status === 500 || status === 503 || status === 504 || (e as Error).name === "AbortError" ||
+    /timed? ?out|ETIMEDOUT|ECONNRESET|fetch failed/i.test((e as Error).message ?? "");
+}
+
+export async function generateWithFallback(models: string[], build: (model: string) => any) {
+  let lastErr: unknown;
+  for (const model of [...new Set(models)]) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const t0 = Date.now();
+        const res = await gemini().models.generateContent(build(model));
+        if (process.env.LOG_LATENCY) console.log(`[gemini] ${model} ${Date.now() - t0}ms`);
+        return res;
+      } catch (e) {
+        lastErr = e;
+        if (!isTransient(e)) throw e;
+        console.warn(`[gemini] ${model} no disponible (${(e as { status?: number }).status ?? (e as Error).message}); reintentando...`);
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastErr;
+}
+
+/** WhatsApp usa *negrita* con un asterisco; los modelos a veces escriben **negrita** (Markdown). */
+export function toWhatsAppFormat(text: string): string {
+  return text.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#{1,6}\s+(.+)$/gm, "*$1*");
+}
+
 export const geminiProvider: Provider = async ({ tenant, system, turnContext, history, attachment, state }) => {
   const model = tenant.model || config.geminiModel;
+  const models = [model, ...config.geminiFallbackModels];
 
   const contents: Content[] = history.map((h) => ({
     role: h.role === "user" ? "user" : "model",
@@ -47,16 +83,18 @@ export const geminiProvider: Provider = async ({ tenant, system, turnContext, hi
   const supportsLevel = /gemini-([3-9]|\d{2})/.test(model) || /latest/.test(model);
 
   for (let i = 0; i < MAX_TOOL_ROUNDS; i++) {
-    const res = await gemini().models.generateContent({
-      model,
+    const res = await generateWithFallback(models, (m) => ({
+      model: m,
       contents,
       config: {
         systemInstruction: system,
         tools: [{ functionDeclarations }],
         maxOutputTokens: 8192,
-        ...(supportsLevel && { thinkingConfig: { thinkingLevel: LEVELS[effort] ?? ThinkingLevel.LOW } }),
+        ...((supportsLevel || /gemini-([3-9]|\d{2})/.test(m)) && {
+          thinkingConfig: { thinkingLevel: LEVELS[effort] ?? ThinkingLevel.LOW },
+        }),
       },
-    });
+    }));
 
     const candidate = res.candidates?.[0];
     if (!candidate?.content?.parts?.length) {
@@ -72,7 +110,7 @@ export const geminiProvider: Provider = async ({ tenant, system, turnContext, hi
         .map((p) => p.text)
         .join("")
         .trim();
-      return text || null;
+      return text ? toWhatsAppFormat(text) : null;
     }
 
     // Se devuelve el turno del modelo SIN modificar (conserva las "thought signatures" que Gemini exige)
