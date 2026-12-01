@@ -31,6 +31,8 @@ export interface SiteSettings {
   section_images: Record<string, string>;  // fotos de secciones: como, control, cta
   plans: Plan[];
   demo_live: boolean;
+  commission_sale: number;    // COP por venta cerrada (primer pago del cliente)
+  commission_renewal: number; // COP por cada mensualidad pagada a tiempo
 }
 
 export const DEFAULT_SITE: SiteSettings = {
@@ -65,5 +67,7 @@ export const DEFAULT_SITE: SiteSettings = {
     },
   ],
   demo_live: true,
+  commission_sale: 50000,
+  commission_renewal: 12000,
 };
 

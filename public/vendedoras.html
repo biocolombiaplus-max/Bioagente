@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04110d">
+<meta name="robots" content="noindex">
+<title>Equipo Bioagente · Vendedoras y creadoras</title>
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--night:#04110d;--night2:#0b231b;--wa:#25d366;--mint:#34d399;--brand:#0e9f6e;--ink:#0f1d18;--muted:#62736d;--line:#e2e9e6;--soft:#f3f7f5;--card:#fff;--warn:#b45309;--warnbg:#fff3dc;--bad:#c0262d;--badbg:#fde8e8;--okbg:#e3f7ee;--gold:#f5c76b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;background:var(--soft);color:var(--ink);padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0}
+.hide{display:none!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border-radius:12px;padding:.7rem 1rem;font-weight:700;background:var(--brand);color:#fff;text-decoration:none}
+.btn.wa{background:var(--wa);color:#04210f}.btn.dark{background:var(--night);color:#fff}.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn.sm{padding:.45rem .75rem;font-size:.85rem;border-radius:10px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:.75rem .9rem;background:#fff;outline:none}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin:.8rem 0 .3rem}
+/* ---------- Acceso ---------- */
+#auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(700px 420px at 50% -10%,rgba(37,211,102,.32),transparent 65%),var(--night)}
+.auth-card{width:min(460px,100%);background:#fff;border-radius:26px;padding:28px 24px;box-shadow:0 40px 100px -30px rgba(0,0,0,.7)}
+.auth-card .lg{display:flex;align-items:center;gap:10px;justify-content:center;font-weight:800;font-size:1.3rem}.auth-card .lg img{width:46px}.auth-card .lg b{color:var(--brand)}
+.auth-card h1{text-align:center;font-size:1.45rem;letter-spacing:-.02em;margin:.8rem 0 .2rem}.auth-card p.s{text-align:center;color:var(--muted);margin:0 0 .6rem}
+.perks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:.8rem 0}
+.perks div{background:var(--okbg);border-radius:14px;padding:10px 12px;font-size:.82rem;color:#065f46}.perks b{display:block;font-size:1.15rem;color:var(--brand)}
+.err{color:var(--bad);font-weight:600;min-height:1.3em;margin-top:.6rem;font-size:.9rem}
+/* ---------- App ---------- */
+header{background:var(--night);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 70px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;right:-90px;top:-90px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.35),transparent 70%)}
+.hrow{display:flex;align-items:center;gap:10px;max-width:980px;margin:0 auto;position:relative;z-index:1}
+.hrow img{width:36px}.hrow .t{flex:1;font-weight:800}.hrow .t small{display:block;font-weight:600;color:#9ff3c9;font-size:.72rem;letter-spacing:.12em}
+.hello{max-width:980px;margin:18px auto 0;position:relative;z-index:1}
+.hello h1{margin:0;font-size:1.55rem;letter-spacing:-.02em}.hello p{margin:.2rem 0 0;color:rgba(255,255,255,.7)}
+.codechip{display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:.25rem .7rem;font-weight:800;letter-spacing:.06em;margin-top:.5rem}
+main{max-width:980px;margin:-50px auto 0;padding:0 14px;position:relative;z-index:2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 14px 40px -30px rgba(13,27,22,.5)}
+.card h2{font-size:1.05rem;margin:0 0 .7rem;display:flex;align-items:center;gap:.5rem}
+.link-box{display:flex;gap:8px;align-items:center;background:var(--soft);border:1px dashed #bfead4;border-radius:14px;padding:10px 12px;font-weight:700;word-break:break-all}
+.link-box span{flex:1;font-size:.88rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}.kpi small{color:var(--muted);font-weight:700;font-size:.75rem}.kpi b{display:block;font-size:1.45rem;letter-spacing:-.02em}
+.kpi.hero{background:linear-gradient(135deg,#04110d,#0b3a2b);color:#fff;border:0}.kpi.hero small{color:#9ff3c9}
+.earn{display:grid;grid-template-columns:1fr 1fr;gap:10px}.earn div{border-radius:16px;padding:14px;background:var(--okbg)}.earn b{display:block;font-size:1.3rem;color:var(--brand)}.earn small{color:#065f46}
+.goal{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:.5rem 0}.goal i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--wa));border-radius:99px;transition:width .6s}
+.rank div{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}.rank div:last-child{border:0}
+.rank .pos{width:28px;text-align:center;font-weight:800}.rank .n{flex:1;font-weight:600}.rank .me{background:var(--okbg);border-radius:10px;padding-left:8px}
+.item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+.item .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.item .b{flex:1;min-width:0}.item .nm{font-weight:700}.item div.sm{color:var(--muted);font-size:.84rem}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:.5rem}
+.pill{display:inline-block;font-size:.72rem;font-weight:800;padding:.15rem .55rem;border-radius:99px;background:var(--soft);color:var(--muted)}
+.pill.ok{background:var(--okbg);color:var(--brand)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}
+.steps{display:flex;gap:4px;margin:.55rem 0 .2rem}.steps span{flex:1;height:6px;border-radius:99px;background:var(--line)}.steps span.on{background:var(--wa)}
+.steplbl{display:flex;justify-content:space-between;font-size:.66rem;color:var(--muted);font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:26px 10px}.empty b{display:block;color:var(--ink);margin-bottom:.3rem}
+.copy{background:var(--soft);border-radius:14px;padding:12px 14px;white-space:pre-wrap;font-size:.9rem;margin:.5rem 0}
+.kitimg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.kitimg a{display:block;border-radius:14px;overflow:hidden;border:1px solid var(--line)}.kitimg img{width:100%;display:block;aspect-ratio:4/5;object-fit:cover}
+table{width:100%;border-collapse:collapse;font-size:.88rem}td,th{padding:.6rem .3rem;border-bottom:1px solid var(--line);text-align:left}th{font-size:.72rem;color:var(--muted);text-transform:uppercase}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav.bottom button{background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;font-weight:700;color:var(--muted);padding:4px 6px;border-radius:10px;min-width:56px}
+nav.bottom button i{font-style:normal;font-size:1.25rem}
+nav.bottom button.on{color:var(--brand);background:var(--okbg)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--night);color:#fff;padding:.7rem 1rem;border-radius:12px;font-weight:600;z-index:90}
+@media (min-width:900px){nav.bottom{position:sticky;top:0;bottom:auto;max-width:980px;margin:0 auto 14px;border:1px solid var(--line);border-radius:16px;justify-content:center;gap:6px}nav.bottom button{flex-direction:row;font-size:.85rem;padding:.55rem .9rem}body{padding-bottom:20px}}
+</style>
+</head>
+<body>
+
+<!-- ================= ACCESO ================= -->
+<div id="auth" class="hide"><div class="auth-card">
+  <div class="lg"><img src="/assets/logo-icon-256.webp" alt=""><span><b>Bio</b>agente</span></div>
+  <div id="regBox" class="hide">
+    <h1>Únete al equipo de ventas</h1>
+    <p class="s">Gana comisiones recomendando el asistente de IA para WhatsApp</p>
+    <div class="perks"><div><b id="pSale">$50.000</b>por cada venta cerrada</div><div><b id="pRen">$12.000</b>por cada mensualidad pagada a tiempo</div></div>
+    <form id="regForm">
+      <label>Nombre completo</label><input name="name" required maxlength="80" autocomplete="name">
+      <label>Correo (será tu usuario)</label><input name="email" type="email" required autocomplete="email">
+      <label>WhatsApp</label><input name="phone" type="tel" required placeholder="300 123 4567" autocomplete="tel">
+      <label>Crea tu clave (mínimo 8 caracteres)</label><input name="password" type="password" required minlength="8" autocomplete="new-password">
+      <label>Ciudad</label><input name="city" maxlength="60">
+      <label>País</label><select name="country"><option>Colombia</option><option>Venezuela</option><option>Ecuador</option><option>México</option><option>Otro</option></select>
+      <label>Tus redes (Instagram / TikTok)</label><input name="social" maxlength="80" placeholder="@tuusuario">
+      <label>¿Cómo te pagamos? (Nequi, Daviplata, banco…)</label><input name="payout" maxlength="200" placeholder="Nequi 300 123 4567">
+      <p style="font-size:.8rem;color:var(--muted)">Al registrarte aceptas nuestra <a href="/privacidad" target="_blank">política de privacidad</a> y las reglas de venta responsable del equipo.</p>
+      <button class="btn" style="width:100%;margin-top:.4rem">Crear mi cuenta</button>
+    </form>
+  </div>
+  <div id="loginBox" class="hide">
+    <h1>Equipo de ventas</h1>
+    <p class="s">Entra para ver tus prospectos, clientes y comisiones</p>
+    <form id="loginForm">
+      <label>Correo</label><input name="email" type="email" required autocomplete="username">
+      <label>Clave</label><input name="password" type="password" required autocomplete="current-password">
+      <button class="btn" style="width:100%;margin-top:1rem">Entrar</button>
+    </form>
+    <p class="s" style="margin-top:1rem;font-size:.85rem">¿Olvidaste tu clave? Escríbele a la agencia y te asignan una nueva.</p>
+  </div>
+  <div class="err" id="aerr"></div>
+</div></div>
+
+<!-- ================= PORTAL ================= -->
+<div id="app" class="hide">
+<header>
+  <div class="hrow"><img src="/assets/logo-icon-256.webp" alt=""><div class="t">Bioagente<small>EQUIPO DE VENTAS</small></div><button class="btn sm ghost" id="logout" style="background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.2)">Salir</button></div>
+  <div class="hello"><h1 id="hi">Hola 👋</h1><p>Cada cliente que traes y que paga a tiempo suma a tus comisiones.</p><span class="codechip">🏷️ Tu código: <span id="code"></span></span></div>
+</header>
+<main>
+  <nav class="bottom" id="nav">
+    <button data-v="home" class="on"><i>🏠</i>Inicio</button><button data-v="leads"><i>🎯</i>Prospectos</button><button data-v="clients"><i>🤝</i>Clientes</button><button data-v="money"><i>💰</i>Comisiones</button><button data-v="kit"><i>🎬</i>Kit</button><button data-v="profile"><i>👤</i>Perfil</button>
+  </nav>
+  <section id="v-home"></section>
+  <section id="v-leads" class="hide"></section>
+  <section id="v-clients" class="hide"></section>
+  <section id="v-money" class="hide"></section>
+  <section id="v-kit" class="hide"></section>
+  <section id="v-profile" class="hide"></section>
+</main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cop = (n) => "$" + Math.round(n || 0).toLocaleString("es-CO");
+const money = (n, cur) => (cur === "USD" ? "US$" + Math.round(n || 0).toLocaleString("en-US") : cop(n));
+const fdate = (d) => (d ? new Date(String(d).slice(0, 10) + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const COLORS = ["#25a35a", "#1f8fd6", "#e5684e", "#9b59b6", "#f2a11f", "#14a3a3", "#e84393", "#5b6ee1"];
+const avc = (s) => COLORS[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const ini = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
+function phone(n) { n = String(n || "").replace(/\D/g, ""); if (n.length === 10 && n.startsWith("3")) n = "57" + n; return n; }
+const wa = (n, t) => window.open(`https://wa.me/${phone(n)}?text=${encodeURIComponent(t)}`, "_blank", "noopener");
+async function copyText(t) { try { await navigator.clipboard.writeText(t); toast("✓ Copiado"); } catch { prompt("Copia el texto:", t); } }
+let TOKEN = ""; try { TOKEN = localStorage.getItem("bioSeller") || ""; } catch {}
+let ME = null;
+async function api(p, o = {}) {
+  const r = await fetch("/api/seller" + p, { ...o, headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || r.statusText); e.status = r.status; throw e; }
+  return j;
+}
+const send = (p, b, m = "POST") => api(p, { method: m, body: JSON.stringify(b) });
+const saveToken = (t) => { TOKEN = t; try { localStorage.setItem("bioSeller", t); } catch {} };
+
+// ---------- Acceso ----------
+const invite = new URLSearchParams(location.search).get("i");
+async function showAuth() {
+  $("#app").classList.add("hide"); $("#auth").classList.remove("hide");
+  if (invite) {
+    const r = await (await fetch("/api/seller/invite/" + encodeURIComponent(invite))).json().catch(() => ({}));
+    if (r.valid) {
+      if (r.rates) { $("#pSale").textContent = cop(r.rates.sale); $("#pRen").textContent = cop(r.rates.renewal); }
+      $("#regBox").classList.remove("hide"); $("#loginBox").classList.add("hide"); return;
+    }
+    $("#aerr").textContent = "Este enlace de registro venció. Si ya tienes cuenta, entra con tu correo y clave.";
+  }
+  $("#loginBox").classList.remove("hide"); $("#regBox").classList.add("hide");
+}
+$("#regForm").onsubmit = async (e) => {
+  e.preventDefault(); $("#aerr").textContent = "";
+  try { const r = await send("/register", { ...Object.fromEntries(new FormData(e.target)), invite }); saveToken(r.token); history.replaceState(null, "", "/vendedoras"); boot(true); }
+  catch (err) { $("#aerr").textContent = err.message; }
+};
+$("#loginForm").onsubmit = async (e) => {
+  e.preventDefault(); $("#aerr").textContent = "";
+  try { const r = await send("/login", Object.fromEntries(new FormData(e.target))); saveToken(r.token); boot(); }
+  catch (err) { $("#aerr").textContent = err.message; }
+};
+$("#logout").onclick = async () => { try { await send("/logout", {}); } catch {} saveToken(""); location.href = "/vendedoras"; };
+
+// ---------- Mensajes de remarketing y cobro ----------
+const MSG = {
+  first: (l) => `Hola ${l.name.split(" ")[0]} 👋 Soy ${ME.seller.name.split(" ")[0]}, asesora de *Bioagente*. Vi que te interesó automatizar el WhatsApp${l.company ? " de " + l.company : ""} con inteligencia artificial 🤖\n\n¿Te muestro en 5 minutos cómo respondería, agendaría y vendería por ti?\n\nPruébalo aquí 👉 ${ME.link}`,
+  demo: (l) => `Hola ${l.name.split(" ")[0]} 😊 ¿Alcanzaste a probar la demo del asistente?\n\n👉 ${ME.link}\n\nSi quieres, te ayudo a elegir el plan ideal para tu negocio. Esta semana tenemos cupos para configurarlo 🚀`,
+  close: (l) => `Hola ${l.name.split(" ")[0]} 🙌 Te cuento rápido: con Bioagente tu WhatsApp responde en segundos, 24/7, y te pasa los clientes listos para cerrar.\n\nPlanes desde ${cop(Math.min(...ME.plans.map((p) => p.price)))} COP/mes, sin permanencia. ¿Lo activamos para ${l.company || "tu negocio"}?`,
+  remind: (c) => `Hola ${(c.contact_name || c.name).split(" ")[0]} 👋 Te recuerdo que la mensualidad de tu asistente de WhatsApp con IA (Plan ${c.plan}) por *${money(c.monthly_price, c.currency)}* ${c.billing_status.status === "en_gracia" || c.billing_status.status === "suspendido" ? "está vencida" : "vence el *" + fdate(c.next_due_date) + "*"}.\n\n${ME.agency.payment_instructions || ""}\n\nPagando a tiempo tu asistente sigue atendiendo sin interrupciones 💚`,
+  checkin: (c) => `Hola ${(c.contact_name || c.name).split(" ")[0]} 😊 ¿Cómo te ha ido con tu asistente de WhatsApp? Si quieres ajustar respuestas, precios o agregar servicios, cuéntame y lo dejamos perfecto 🙌`,
+};
+
+// ---------- Vistas ----------
+const STEP_LBL = ["Registro", "Contrato", "Pago", "WhatsApp", "Activo"];
+const STATUS = { al_dia: ["Al día", "ok"], por_vencer: ["Por vencer", "warn"], vence_hoy: ["Vence hoy", "warn"], en_gracia: ["Vencido", "bad"], suspendido: ["Suspendido", "bad"], sin_fecha: ["Sin pago aún", ""] };
+let LEADS = [], CLIENTS = [], COMS = [];
+
+function renderHome() {
+  const s = ME.stats, goal = Number(localStorage.getItem("bioGoal") || 5), done = ME.leaderboard.find((r) => r.id === ME.seller.id)?.sales || 0;
+  $("#v-home").innerHTML = `
+  <div class="card"><h2>🔗 Tu enlace personal</h2>
+    <div class="link-box"><span>${esc(ME.link)}</span></div>
+    <p style="color:var(--muted);font-size:.85rem;margin:.6rem 0">Compártelo en tus redes, estados y mensajes. Todo cliente que llegue por aquí (o que diga tu código <b>${esc(ME.seller.code)}</b>) queda a tu nombre.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cpLink">Copiar enlace</button><button class="btn wa" id="shLink">Compartir por WhatsApp</button></div></div>
+  <div class="kpis" style="margin-bottom:14px">
+    <div class="kpi hero"><small>Por cobrar</small><b>${cop(s.pending)}</b></div>
+    <div class="kpi"><small>Ganado este mes</small><b>${cop(s.month_earned)}</b></div>
+    <div class="kpi"><small>Prospectos</small><b>${s.leads}</b></div>
+    <div class="kpi"><small>Ventas cerradas</small><b>${s.sales}</b></div>
+    <div class="kpi"><small>Clientes activos</small><b>${s.active_clients}</b></div>
+  </div>
+  <div class="card"><h2>💰 Así ganas</h2><div class="earn"><div><b>${cop(ME.rates.sale)}</b><small>por cada venta cerrada (cuando el cliente paga su primera mensualidad)</small></div><div><b>${cop(ME.rates.renewal)}</b><small>por cada mensualidad que tus clientes paguen a tiempo</small></div></div>
+    <p style="color:var(--muted);font-size:.85rem;margin:.8rem 0 0">💡 Un cliente que dura 12 meses pagando a tiempo te deja ${cop(ME.rates.sale + ME.rates.renewal * 11)}. Ayúdales a pagar puntual con los recordatorios de la pestaña Clientes.</p></div>
+  <div class="card"><h2>🎯 Tu meta del mes</h2><div style="display:flex;justify-content:space-between;font-weight:700"><span>${done} de ${goal} ventas</span><button class="btn sm ghost" id="setGoal">Cambiar meta</button></div><div class="goal"><i style="width:${Math.min(100, (done / goal) * 100)}%"></i></div>
+    <small style="color:var(--muted)">${done >= goal ? "🎉 ¡Meta cumplida! Ve por más." : `Te faltan ${goal - done} para tu meta: ${cop((goal - done) * ME.rates.sale)} más en comisiones.`}</small></div>
+  <div class="card"><h2>🏆 Ranking del mes</h2><div class="rank">${ME.leaderboard.length ? ME.leaderboard.map((r, i) => `<div class="${r.id === ME.seller.id ? "me" : ""}"><span class="pos">${["🥇", "🥈", "🥉"][i] || i + 1}</span><span class="n">${esc(r.name)}${r.id === ME.seller.id ? " (tú)" : ""}</span><span class="pill ok">${r.sales} venta${r.sales === 1 ? "" : "s"}</span></div>`).join("") : '<div class="empty">Aún no hay ventas este mes. ¡Sé la primera! 🚀</div>'}</div></div>`;
+  $("#cpLink").onclick = () => copyText(ME.link);
+  $("#shLink").onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(`¿Tu WhatsApp vendiera solo, incluso mientras duermes? 🤖\n\nPruébalo gratis en 1 minuto 👉 ${ME.link}`)}`, "_blank", "noopener");
+  $("#setGoal").onclick = () => { const g = Number(prompt("¿Cuántas ventas quieres cerrar este mes?", goal)); if (g > 0) { localStorage.setItem("bioGoal", g); renderHome(); } };
+}
+function renderLeads() {
+  $("#v-leads").innerHTML = `<div class="card"><h2>🎯 Tus prospectos <span class="pill">${LEADS.length}</span></h2>
+    <p style="color:var(--muted);font-size:.85rem;margin:0 0 .4rem">Personas que dejaron sus datos en la página desde tu enlace. Escríbeles rápido: los primeros 5 minutos son clave.</p>
+    ${LEADS.map((l, i) => `<div class="item"><div class="av" style="background:${avc(l.phone)}">${esc(ini(l.name))}</div><div class="b"><div class="nm">${esc(l.name)} <span class="pill ${l.status === "cliente" ? "ok" : l.status === "nuevo" ? "warn" : ""}">${esc(l.status)}</span></div>
+      <div class="sm">${esc(l.company || "")}${l.sector ? " · " + esc(l.sector) : ""}${l.country ? " · " + esc(l.country) : ""} · ${fdate(l.created_at)}</div>${l.message ? `<div class="sm">“${esc(l.message)}”</div>` : ""}
+      <div class="acts"><button class="btn sm wa" data-m="first" data-i="${i}">Primer contacto</button><button class="btn sm ghost" data-m="demo" data-i="${i}">¿Probó la demo?</button><button class="btn sm ghost" data-m="close" data-i="${i}">Cerrar venta</button></div></div></div>`).join("") ||
+    `<div class="empty"><b>Aún no tienes prospectos</b>Comparte tu enlace en tus redes y estados. Los que dejen sus datos aparecerán aquí.</div>`}</div>`;
+  $("#v-leads").onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) { const l = LEADS[Number(b.dataset.i)]; wa(l.phone, MSG[b.dataset.m](l)); } };
+}
+function renderClients() {
+  $("#v-clients").innerHTML = `<div class="card"><h2>🤝 Tus clientes <span class="pill">${CLIENTS.length}</span></h2>
+    <p style="color:var(--muted);font-size:.85rem;margin:0 0 .4rem">Sigue su avance y ayúdales a pagar a tiempo: cada mensualidad puntual te suma ${cop(ME.rates.renewal)}.</p>
+    ${CLIENTS.map((c, i) => { const st = STATUS[c.billing_status.status] || ["", ""], steps = [c.steps.registrado, c.steps.contrato, c.steps.pago, c.steps.whatsapp, c.steps.activo];
+      return `<div class="item"><div class="av" style="background:${avc(c.id)}">${esc(ini(c.name))}</div><div class="b">
+        <div class="nm">${esc(c.name)} <span class="pill ${st[1]}">${st[0]}${c.billing_status.status === "por_vencer" ? " · " + c.billing_status.days + " d" : ""}</span></div>
+        <div class="sm">${esc(c.contact_name || "")} · Plan ${esc(c.plan)} · ${money(c.monthly_price, c.currency)}/mes · Próximo cobro: ${fdate(c.next_due_date)}</div>
+        <div class="steps">${steps.map((on) => `<span class="${on ? "on" : ""}"></span>`).join("")}</div><div class="steplbl">${STEP_LBL.map((s) => `<span>${s}</span>`).join("")}</div>
+        <div class="acts">${c.contact_phone ? `<button class="btn sm wa" data-c="remind" data-i="${i}">Recordar pago</button><button class="btn sm ghost" data-c="checkin" data-i="${i}">Seguimiento</button>` : '<span class="sm">Sin WhatsApp de contacto registrado</span>'}</div></div></div>`; }).join("") ||
+    `<div class="empty"><b>Aún no tienes clientes</b>Cuando la agencia registre un cliente que llegó por ti, aparecerá aquí con su avance.</div>`}</div>`;
+  $("#v-clients").onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { const c = CLIENTS[Number(b.dataset.i)]; wa(c.contact_phone, MSG[b.dataset.c](c)); } };
+}
+function renderMoney() {
+  const s = ME.stats, T = { venta: "Venta cerrada", mensualidad: "Mensualidad a tiempo" };
+  $("#v-money").innerHTML = `<div class="kpis" style="margin-bottom:14px"><div class="kpi hero"><small>Por cobrar</small><b>${cop(s.pending)}</b></div><div class="kpi"><small>Pagado a ti</small><b>${cop(s.paid)}</b></div><div class="kpi"><small>Este mes</small><b>${cop(s.month_earned)}</b></div></div>
+  <div class="card"><h2>💰 Historial de comisiones</h2>${COMS.length ? `<table><thead><tr><th>Fecha</th><th>Cliente</th><th>Tipo</th><th>Valor</th><th>Estado</th></tr></thead><tbody>
+    ${COMS.map((c) => `<tr><td>${fdate(c.created_at)}</td><td>${esc(c.client_name || c.tenant_id)}</td><td>${T[c.type] || esc(c.type)}</td><td><b>${cop(c.amount)}</b></td><td><span class="pill ${c.status === "pagada" ? "ok" : c.status === "anulada" ? "bad" : "warn"}">${esc(c.status)}</span></td></tr>`).join("")}</tbody></table>` :
+    `<div class="empty"><b>Aún no tienes comisiones</b>Se generan solas cuando tus clientes pagan.</div>`}
+  <p style="color:var(--muted);font-size:.82rem;margin:.8rem 0 0">Las comisiones se pagan a: <b>${esc(ME.seller.payout || "— (agrégalo en tu Perfil)")}</b></p></div>`;
+}
+function renderKit() {
+  const msgs = [
+    `¿Y si tu WhatsApp vendiera solo, incluso mientras duermes? 🤖\n\nPruébalo en 1 minuto 👉 ${ME.link}`,
+    `Cada mensaje que no respondes es una venta perdida 😕\n\nMira cómo responde esto por ti en segundos 👉 ${ME.link}`,
+    `Te reto a hacerle una pregunta a este asesor con IA 😎\n\n👉 ${ME.link}\n\nAsí atendería a tus clientes, 24/7.`,
+    `Tu consultorio o laboratorio puede agendar citas solo, 24/7 🩺\n\nPruébalo aquí 👉 ${ME.link}`,
+  ];
+  const ugc = [
+    ["😴 \"Vendí mientras dormía\"", "Gancho (0–3 s): muestra tu celular de noche lleno de mensajes: \"¿Sabías que esto te está costando ventas?\"\nDesarrollo: abre la demo y escríbele al asistente; muestra la respuesta en segundos.\nCierre: \"Pruébalo gratis con mi enlace, está en mi perfil 👇\""],
+    ["⏱️ Reto de los 3 segundos", "Gancho: \"Le pregunté el precio a este asistente… mira cuánto tarda\" + cronómetro en pantalla.\nDesarrollo: graba la pantalla de la demo respondiendo.\nCierre: \"Imagínalo en tu negocio. Link en mi perfil.\""],
+    ["🙋 Antes / después de una emprendedora", "Gancho: \"Así contestaba mi WhatsApp antes… (cara de estrés)\".\nDesarrollo: \"Y así ahora\" mostrando el panel con los chats atendidos por la IA.\nCierre: \"Si tienes negocio, esto es para ti 👇\""],
+  ];
+  $("#v-kit").innerHTML = `<div class="card"><h2>💬 Mensajes listos para compartir</h2><p style="color:var(--muted);font-size:.85rem;margin:0">Ya incluyen tu enlace. Cópialos para tus estados, listas de difusión o grupos.</p>
+    ${msgs.map((m, i) => `<div class="copy">${esc(m)}</div><button class="btn sm ghost" data-cp="${i}">Copiar</button>`).join("")}</div>
+  <div class="card"><h2>🎬 Guiones para videos UGC (Reels / TikTok)</h2>${ugc.map(([t, g]) => `<p style="margin:.4rem 0 0"><b>${t}</b></p><div class="copy">${esc(g)}</div>`).join("")}
+    <p style="color:var(--muted);font-size:.85rem">Tip: graba vertical, con buena luz, subtítulos grandes y muestra la demo real (<a href="${esc(ME.link)}" target="_blank">abrir demo</a>).</p></div>
+  <div class="card"><h2>🖼️ Imágenes para publicar</h2><div class="kitimg">
+    <a href="/assets/kit/anuncio-feed.jpg" download><img src="/assets/kit/anuncio-feed.jpg" alt="Anuncio feed"></a>
+    <a href="/assets/kit/anuncio-historia.jpg" download><img src="/assets/kit/anuncio-historia.jpg" alt="Historia"></a>
+    <a href="/assets/kit/tarjeta-bioagente.jpg" download><img src="/assets/kit/tarjeta-bioagente.jpg" alt="Tarjeta"></a></div>
+    <p style="color:var(--muted);font-size:.85rem">Toca una imagen para descargarla.</p></div>
+  <div class="card"><h2>✅ Reglas de venta responsable</h2><ul style="margin:0;padding-left:1.1rem;color:#2b3a35">
+    <li>Escribe solo a personas que te conocen o que mostraron interés. Nada de spam ni bases de datos compradas.</li>
+    <li>No prometas "cero bloqueos garantizado": di <b>"usamos la API oficial de WhatsApp Business de Meta"</b>.</li>
+    <li>No inventes resultados ni testimonios. Muestra la demo real.</li>
+    <li>Los precios y condiciones son los de la página oficial.</li></ul></div>`;
+  $("#v-kit").onclick = (e) => { const b = e.target.closest("[data-cp]"); if (b) copyText(msgs[Number(b.dataset.cp)]); };
+}
+function renderProfile() {
+  const s = ME.seller;
+  $("#v-profile").innerHTML = `<div class="card"><h2>👤 Mis datos</h2><form id="pf">
+    <label>Nombre</label><input value="${esc(s.name)}" disabled><label>Correo (usuario)</label><input value="${esc(s.email)}" disabled>
+    <label>WhatsApp</label><input name="phone" value="${esc(s.phone)}"><label>Ciudad</label><input name="city" value="${esc(s.city)}">
+    <label>Redes</label><input name="social" value="${esc(s.social)}"><label>¿Cómo te pagamos?</label><input name="payout" value="${esc(s.payout)}">
+    <p><button class="btn">Guardar</button></p></form></div>
+  <div class="card"><h2>🔒 Cambiar clave</h2><form id="pw"><label>Clave actual</label><input name="current" type="password" required><label>Nueva clave (mínimo 8)</label><input name="password" type="password" minlength="8" required><p><button class="btn dark">Cambiar clave</button></p></form></div>`;
+  $("#pf").onsubmit = async (e) => { e.preventDefault(); await send("/me", Object.fromEntries(new FormData(e.target)), "PUT"); toast("✓ Guardado"); load(); };
+  $("#pw").onsubmit = async (e) => { e.preventDefault(); try { const r = await send("/password", Object.fromEntries(new FormData(e.target))); saveToken(r.token); toast("✓ Clave cambiada"); e.target.reset(); } catch (err) { toast("✖ " + err.message); } };
+}
+const VIEWS = { home: renderHome, leads: renderLeads, clients: renderClients, money: renderMoney, kit: renderKit, profile: renderProfile };
+let VIEW = "home";
+function show(v) { VIEW = v; document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); Object.keys(VIEWS).forEach((k) => $("#v-" + k).classList.toggle("hide", k !== v)); VIEWS[v](); scrollTo(0, 0); }
+$("#nav").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) show(b.dataset.v); };
+
+async function load() {
+  [ME, LEADS, CLIENTS, COMS] = await Promise.all([api("/me"), api("/leads"), api("/clients"), api("/commissions")]);
+  $("#hi").textContent = `Hola, ${ME.seller.name.split(" ")[0]} 👋`; $("#code").textContent = ME.seller.code;
+  VIEWS[VIEW]();
+}
+async function boot(fresh) {
+  if (!TOKEN) return showAuth();
+  try { await load(); $("#auth").classList.add("hide"); $("#app").classList.remove("hide"); show(VIEW); if (fresh) toast(`🎉 ¡Bienvenida al equipo! Tu código es ${ME.seller.code}`); }
+  catch (e) { if (e.status === 401) { saveToken(""); return showAuth(); } toast("✖ " + e.message); }
+}
+boot();
+</script>
+</body>
+</html>

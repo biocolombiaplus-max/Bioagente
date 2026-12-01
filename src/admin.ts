@@ -6,6 +6,7 @@ import {
 } from "./db.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { agency } from "./agency-routes.js";
+import { sellerAdmin, sellerApi } from "./seller-routes.js";
 
 export const admin = express.Router();
 admin.use(express.json({ limit: "8mb" })); // 8 MB por la subida de imágenes de la landing
@@ -21,6 +22,9 @@ const ipOf = (req: Request) => req.header("x-forwarded-for")?.split(",")[0].trim
 const fails = new Map<string, number[]>(); // intentos fallidos por IP
 let globalFails: number[] = [];
 const WINDOW = 15 * 60 * 1000;
+
+// Portal de vendedoras (autenticación propia con usuario y clave)
+admin.use("/seller", sellerApi);
 
 admin.get("/login/info", (_req, res) => res.json({ pin_enabled: !!config.adminPin, pin_length: config.adminPin.length || 6 }));
 
@@ -111,6 +115,7 @@ function sendError(res: Response, e: unknown) {
 
 // Módulo de agencia (clientes, cobros, contratos, landing): solo con la llave de la agencia
 admin.use("/agency", onlyAdmin, agency);
+admin.use("/agency", onlyAdmin, sellerAdmin);
 
 admin.get("/me", (_req, res) => res.json(res.locals.role));
 

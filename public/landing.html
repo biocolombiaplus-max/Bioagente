@@ -663,6 +663,7 @@ footer{padding:64px 0 36px;color:var(--muted);font-size:.92rem;background:var(--
       <textarea name="message" placeholder="¿Qué te gustaría automatizar?" maxlength="1000"></textarea>
       <input class="hp" name="website" tabindex="-1" autocomplete="off">
       <input type="hidden" name="country" id="leadCountry">
+      <input type="hidden" name="ref" id="leadRef">
       <button class="btn btn-dark" style="justify-content:center">Quiero mi demo personalizada</button>
       <div id="leadMsg"></div>
     </form>
@@ -690,6 +691,7 @@ footer{padding:64px 0 36px;color:var(--muted);font-size:.92rem;background:var(--
       <h4>Clientes y agencia</h4>
       <a class="admin-btn" id="adminBtn" href="/admin"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Acceso agencia</a>
       <small>Centro de control con PIN</small>
+      <a href="/vendedoras" id="sellerLink" hidden>💼 Portal de vendedoras</a>
       <a href="/privacidad" style="margin-top:1rem">Política de privacidad</a><a href="/terminos">Términos del servicio</a><a href="/eliminacion-datos">Eliminación de datos</a>
     </div>
   </div>
@@ -953,6 +955,17 @@ function sectionPhoto(el, key, fallback) {
   else if (fallback) el.innerHTML = fallback;
 }
 
+// ---------- Código de vendedora (?ref=ANA25): se recuerda 30 días ----------
+const REF = (() => {
+  try {
+    const q = (new URLSearchParams(location.search).get("ref") || "").trim().toUpperCase();
+    if (/^[A-Z0-9]{3,12}$/.test(q)) { localStorage.setItem("bioRef", JSON.stringify({ code: q, ts: Date.now() })); return q; }
+    const saved = JSON.parse(localStorage.getItem("bioRef") || "null");
+    if (saved && Date.now() - saved.ts < 30 * 864e5) return saved.code;
+  } catch {}
+  return "";
+})();
+
 // ---------- País y moneda ----------
 const COUNTRIES = [
   { code: "co", name: "Colombia", cur: "COP", label: "Pesos colombianos · COP", tz: ["America/Bogota"] },
@@ -1061,6 +1074,7 @@ function calcROI() {
 function waHref(msg, noCountry) {
   const n = (SITE?.agency_whatsapp || "").replace(/\D/g, "");
   if (COUNTRY && !noCountry) msg += ` (escribo desde ${COUNTRY.name})`;
+  if (REF) msg += `\n\nCódigo de asesora: ${REF}`;
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : "#contacto";
 }
 
@@ -1073,12 +1087,14 @@ async function init() {
   DEMO_URL = SITE.demo_url || API + "/api/public/demo";
   $("#liveText").textContent = LIVE ? "EN VIVO CON IA · escríbele" : "DEMO INTERACTIVA · pruébala";
   $("#footName").textContent = SITE.agency_name;
+  $("#leadRef").value = REF;
   $("#year").textContent = new Date().getFullYear();
   const waNum = (SITE.agency_whatsapp || "").replace(/\D/g, "");
   if (waNum.startsWith("57") && waNum.length === 12) $("#footWa").textContent = `WhatsApp +57 ${waNum.slice(2, 5)} ${waNum.slice(5, 8)} ${waNum.slice(8)}`;
   else if (waNum) $("#footWa").textContent = `WhatsApp +${waNum}`;
   if (SITE.agency_email) $("#footMail").innerHTML = `<a href="mailto:${esc(SITE.agency_email)}" style="margin:0">${esc(SITE.agency_email)}</a>`;
   // Acceso agencia: el panel vive en el servidor de Bioagente
+  if (API || !STANDALONE) { $("#sellerLink").hidden = false; $("#sellerLink").href = API + "/vendedoras"; }
   if (API) $("#adminBtn").href = API + "/admin";
   else if (STANDALONE) $("#adminBtn").onclick = (e) => { e.preventDefault(); $("#adminInfo").hidden = false; };
   $("#footCity").textContent = [SITE.agency_city, SITE.agency_email].filter(Boolean).join(" · ");

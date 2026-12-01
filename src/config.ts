@@ -14,6 +14,8 @@ export const config = {
   // Opcionales al inicio: sin ellas el servidor arranca (panel, landing) pero el webhook de WhatsApp queda desactivado
   metaAppSecret: (process.env.META_APP_SECRET ?? "").trim(),
   webhookVerifyToken: (process.env.WEBHOOK_VERIFY_TOKEN ?? "").trim(),
+  // Landing pública (para los enlaces de referido de las vendedoras)
+  landingUrl: (process.env.LANDING_URL ?? "https://bioagente.vercel.app").replace(/\/+$/, ""),
   // Registro integrado de Meta (Embedded Signup) para Proveedores de tecnología
   metaAppId: (process.env.META_APP_ID ?? "").trim(),
   metaEsConfigId: (process.env.META_ES_CONFIG_ID ?? "").trim(),

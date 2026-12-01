@@ -3,6 +3,7 @@ import { billing, contracts, fmtMoney, payments, site, webLeads } from "./agency
 import { config } from "./config.js";
 import { tenants } from "./db.js";
 import { demoReply } from "./demo.js";
+import { sellers } from "./sellers.js";
 import { completeSignup, invites, signupEnabled } from "./signup.js";
 import { capiEnabled, capiInputFrom, sendCapiEvent } from "./capi.js";
 import { publicSectors, SECTORS } from "./sectors.js";
@@ -68,7 +69,7 @@ publicRoutes.get("/api/public/site", (_req, res) => {
 });
 
 publicRoutes.post("/api/public/lead", json, (req, res) => {
-  const { name, phone, company, sector, message, website, country } = req.body ?? {};
+  const { name, phone, company, sector, message, website, country, ref } = req.body ?? {};
   if (website) return res.json({ ok: true }); // trampa anti-bots (campo oculto)
   if (!leadLimit(ip(req))) return res.status(429).json({ error: "Demasiados envíos, intenta más tarde." });
   const cleanPhone = String(phone ?? "").replace(/[^\d+]/g, "");
@@ -82,6 +83,7 @@ publicRoutes.post("/api/public/lead", json, (req, res) => {
     sector: String(sector ?? "").slice(0, 40),
     message: String(message ?? "").slice(0, 1000),
     country: String(country ?? "").slice(0, 40),
+    ref_code: sellers.byCode(String(ref ?? "")) ? String(ref).trim().toUpperCase() : "",
   });
   res.json({ ok: true });
 });

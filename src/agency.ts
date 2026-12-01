@@ -4,6 +4,7 @@
  */
 import crypto from "node:crypto";
 import { aiUsage, db, tenants, type Tenant } from "./db.js";
+import { onClientPayment } from "./sellers.js";
 import { config } from "./config.js";
 
 db.exec(`
@@ -77,6 +78,8 @@ const addCol = (table: string, col: string, def: string) => {
 addCol("billing", "currency", "TEXT NOT NULL DEFAULT 'COP'");
 addCol("payments", "currency", "TEXT NOT NULL DEFAULT 'COP'");
 addCol("web_leads", "country", "TEXT NOT NULL DEFAULT ''");
+addCol("billing", "seller_id", "INTEGER");                 // vendedora/creadora UGC que trajo al cliente
+addCol("web_leads", "ref_code", "TEXT NOT NULL DEFAULT ''"); // código de la vendedora en el enlace (?ref=)
 
 // ---------------- Utilidades de fechas (zona Colombia) ----------------
 export function today(): string {
@@ -107,6 +110,7 @@ export interface Billing {
   city: string;
   sector: string;
   plan: string;
+  seller_id: number | null;
   currency: string; // COP (Colombia) | USD (Venezuela, Ecuador, México...)
   monthly_price: number;
   setup_fee: number;
@@ -120,7 +124,7 @@ export interface Billing {
 
 export const BILLING_FIELDS = [
   "legal_name", "nit", "contact_name", "contact_phone", "contact_email", "city", "sector", "plan", "currency",
-  "monthly_price", "setup_fee", "start_date", "next_due_date", "grace_days", "auto_suspend", "notes",
+  "monthly_price", "setup_fee", "start_date", "next_due_date", "grace_days", "auto_suspend", "notes", "seller_id",
 ] as const;
 
 export type BillingStatus = "al_dia" | "por_vencer" | "vence_hoy" | "en_gracia" | "suspendido" | "sin_fecha";
@@ -189,6 +193,11 @@ export function registerPayment(
   const amount = Math.round(Number(input.amount));
   if (!(amount > 0)) throw new Error("El valor del pago debe ser mayor a 0");
 
+  const paidAt = input.paid_at || today();
+  // Para comisiones: ¿es el primer pago de mensualidad? ¿pagó en o antes de la fecha de corte?
+  const isFirst = !db.prepare("SELECT 1 FROM payments WHERE tenant_id = ? AND period_from IS NOT NULL").get(tenantId);
+  const onTime = !!b.next_due_date && paidAt <= b.next_due_date;
+
   return db.transaction(() => {
     let from: string | null = null;
     let to: string | null = null;
@@ -219,6 +228,11 @@ export function registerPayment(
          VALUES (@tenant_id, @number, @concept, @amount, @currency, @method, @reference, @period_from, @period_to, @paid_at, @token)`,
       )
       .run(p);
+    const s = site.get();
+    onClientPayment(tenantId, Number(res.lastInsertRowid), months, isFirst, onTime, {
+      sale: s.commission_sale ?? 50000,
+      renewal: s.commission_renewal ?? 12000,
+    });
     return db.prepare("SELECT * FROM payments WHERE id = ?").get(res.lastInsertRowid) as Payment;
   })();
 }
@@ -358,10 +372,10 @@ export const contracts = {
 
 // ---------------- Prospectos de la landing ----------------
 export const webLeads = {
-  create(l: { name: string; phone: string; company?: string; sector?: string; message?: string; country?: string }): number {
+  create(l: { name: string; phone: string; company?: string; sector?: string; message?: string; country?: string; ref_code?: string }): number {
     const res = db
-      .prepare("INSERT INTO web_leads (name, phone, company, sector, message, country) VALUES (@name, @phone, @company, @sector, @message, @country)")
-      .run({ company: "", sector: "", message: "", country: "", ...l });
+      .prepare("INSERT INTO web_leads (name, phone, company, sector, message, country, ref_code) VALUES (@name, @phone, @company, @sector, @message, @country, @ref_code)")
+      .run({ company: "", sector: "", message: "", country: "", ref_code: "", ...l });
     return Number(res.lastInsertRowid);
   },
   list: () => db.prepare("SELECT * FROM web_leads ORDER BY id DESC LIMIT 500").all(),

@@ -60,6 +60,7 @@ setInterval(runBillingCheck, 60 * 60 * 1000).unref();
 const page = (file: string) => (_req: express.Request, res: express.Response) => res.sendFile(path.join(pub, file));
 app.get("/app", page("app.html"));
 app.get("/conectar", page("conectar.html"));
+app.get(["/vendedoras", "/vendedoras/"], page("vendedoras.html"));
 app.get(["/privacidad", "/privacy"], page("privacidad.html"));
 app.get(["/terminos", "/terms"], page("terminos.html"));
 app.get(["/eliminacion-datos", "/data-deletion"], page("eliminacion-datos.html"));
