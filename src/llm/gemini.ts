@@ -58,10 +58,8 @@ export async function generateWithFallback(models: string[], build: (model: stri
   throw lastErr;
 }
 
-/** WhatsApp usa *negrita* con un asterisco; los modelos a veces escriben **negrita** (Markdown). */
-export function toWhatsAppFormat(text: string): string {
-  return text.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#{1,6}\s+(.+)$/gm, "*$1*");
-}
+export { toWhatsAppFormat } from "../format.js";
+import { toWhatsAppFormat } from "../format.js";
 
 export const geminiProvider: Provider = async ({ tenant, system, turnContext, history, attachment, state }) => {
   const model = tenant.model || config.geminiModel;

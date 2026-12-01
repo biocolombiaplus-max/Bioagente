@@ -7,6 +7,7 @@
  *                      los textos/fotos/planes que edites en el panel. Sin ella funciona con
  *                      los valores por defecto y el formulario abre WhatsApp.
  *   AGENCY_NAME, AGENCY_WHATSAPP, AGENCY_EMAIL, AGENCY_CITY  datos de la agencia por defecto.
+ *   GEMINI_API_KEY     activa la demo en vivo con IA en la propia Vercel (función api/demo.ts).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -37,7 +38,9 @@ const data = {
   plans: s.plans,
   sector_images: {},
   section_images: {},
-  demo_live: false,
+  // Demo en vivo: con servidor usa su API; sin servidor, la función de Vercel api/demo (requiere GEMINI_API_KEY)
+  demo_live: !api && !!process.env.GEMINI_API_KEY,
+  demo_url: !api && process.env.GEMINI_API_KEY ? "/api/demo" : "",
   sectors: publicSectors(),
 };
 fs.writeFileSync(path.join(out, "site-data.json"), JSON.stringify(data));
