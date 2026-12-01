@@ -47,10 +47,8 @@ fs.writeFileSync(path.join(out, "site-data.json"), JSON.stringify(data));
 
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 // URL pública absoluta (WhatsApp exige la imagen de vista previa con URL completa)
-const siteUrl = (
-  process.env.SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://bioagente.vercel.app")
-).replace(/\/+$/, "");
+// (no se usa la URL de cada despliegue de Vercel: puede estar protegida con inicio de sesión y WhatsApp no vería la imagen)
+const siteUrl = (process.env.SITE_URL || "https://bioagente.vercel.app").replace(/\/+$/, "");
 const html = fs
   .readFileSync("public/landing.html", "utf8")
   .replaceAll("__SITE_URL__", siteUrl)
