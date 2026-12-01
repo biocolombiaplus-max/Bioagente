@@ -69,6 +69,15 @@ CREATE TABLE IF NOT EXISTS web_leads (
 );
 `);
 
+// Migraciones para bases de datos creadas antes (moneda y país)
+const addCol = (table: string, col: string, def: string) => {
+  const cols = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+};
+addCol("billing", "currency", "TEXT NOT NULL DEFAULT 'COP'");
+addCol("payments", "currency", "TEXT NOT NULL DEFAULT 'COP'");
+addCol("web_leads", "country", "TEXT NOT NULL DEFAULT ''");
+
 // ---------------- Utilidades de fechas (zona Colombia) ----------------
 export function today(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }); // AAAA-MM-DD
@@ -82,6 +91,9 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((new Date(to + "T12:00:00Z").getTime() - new Date(from + "T12:00:00Z").getTime()) / 86_400_000);
 }
 export const money = (n: number) => "$" + Math.round(n).toLocaleString("es-CO");
+/** Valor con su moneda: "$80.000 COP" o "US$25 USD". */
+export const fmtMoney = (n: number, currency = "COP") =>
+  currency === "USD" ? `US$${Math.round(n).toLocaleString("en-US")} USD` : `${money(n)} COP`;
 export const token = () => crypto.randomBytes(18).toString("base64url");
 
 // ---------------- Facturación ----------------
@@ -95,6 +107,7 @@ export interface Billing {
   city: string;
   sector: string;
   plan: string;
+  currency: string; // COP (Colombia) | USD (Venezuela, Ecuador, México...)
   monthly_price: number;
   setup_fee: number;
   start_date: string | null;
@@ -106,7 +119,7 @@ export interface Billing {
 }
 
 export const BILLING_FIELDS = [
-  "legal_name", "nit", "contact_name", "contact_phone", "contact_email", "city", "sector", "plan",
+  "legal_name", "nit", "contact_name", "contact_phone", "contact_email", "city", "sector", "plan", "currency",
   "monthly_price", "setup_fee", "start_date", "next_due_date", "grace_days", "auto_suspend", "notes",
 ] as const;
 
@@ -151,6 +164,7 @@ export interface Payment {
   number: string;
   concept: string;
   amount: number;
+  currency: string;
   method: string;
   reference: string;
   period_from: string | null;
@@ -191,6 +205,7 @@ export function registerPayment(
       number: nextReceiptNumber(),
       concept: input.concept || (months > 0 ? `Mensualidad agente WhatsApp IA – Plan ${b.plan}${months > 1 ? ` (${months} meses)` : ""}` : "Pago"),
       amount,
+      currency: b.currency || "COP",
       method: input.method || "Transferencia",
       reference: input.reference || "",
       period_from: from,
@@ -200,8 +215,8 @@ export function registerPayment(
     };
     const res = db
       .prepare(
-        `INSERT INTO payments (tenant_id, number, concept, amount, method, reference, period_from, period_to, paid_at, token)
-         VALUES (@tenant_id, @number, @concept, @amount, @method, @reference, @period_from, @period_to, @paid_at, @token)`,
+        `INSERT INTO payments (tenant_id, number, concept, amount, currency, method, reference, period_from, period_to, paid_at, token)
+         VALUES (@tenant_id, @number, @concept, @amount, @currency, @method, @reference, @period_from, @period_to, @paid_at, @token)`,
       )
       .run(p);
     return db.prepare("SELECT * FROM payments WHERE id = ?").get(res.lastInsertRowid) as Payment;
@@ -212,10 +227,13 @@ export const payments = {
   forTenant: (tenantId: string) =>
     db.prepare("SELECT * FROM payments WHERE tenant_id = ? ORDER BY id DESC").all(tenantId) as Payment[],
   byToken: (tok: string) => db.prepare("SELECT * FROM payments WHERE token = ?").get(tok) as Payment | undefined,
-  monthTotal: () =>
-    (db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE paid_at >= date('now','start of month')").get() as {
-      s: number;
-    }).s,
+  /** Lo cobrado en el mes, separado por moneda. */
+  monthTotal: () => {
+    const rows = db
+      .prepare("SELECT currency, COALESCE(SUM(amount),0) AS s FROM payments WHERE paid_at >= ? GROUP BY currency")
+      .all(today().slice(0, 7) + "-01") as { currency: string; s: number }[]; // mes en hora de Colombia
+    return { COP: rows.find((r) => r.currency === "COP")?.s ?? 0, USD: rows.find((r) => r.currency === "USD")?.s ?? 0 };
+  },
 };
 
 /** Suspende los agentes con pago vencido más allá de los días de gracia. Se ejecuta cada hora. */
@@ -315,9 +333,9 @@ export const contracts = {
       cliente_nit: b.nit ? `, identificada con NIT/C.C. ${b.nit}` : "",
       contacto: b.contact_name || "su representante legal",
       plan: b.plan,
-      valor: `${money(b.monthly_price)} COP`,
+      valor: fmtMoney(b.monthly_price, b.currency),
       fecha_inicio: b.start_date || b.next_due_date || today(),
-      instalacion: b.setup_fee ? `Adicionalmente pagará un valor único de configuración de ${money(b.setup_fee)} COP. ` : "",
+      instalacion: b.setup_fee ? `Adicionalmente pagará un valor único de configuración de ${fmtMoney(b.setup_fee, b.currency)}. ` : "",
       gracia: String(b.grace_days),
       ciudad: b.city || s.agency_city,
       fecha: today(),
@@ -340,10 +358,10 @@ export const contracts = {
 
 // ---------------- Prospectos de la landing ----------------
 export const webLeads = {
-  create(l: { name: string; phone: string; company?: string; sector?: string; message?: string }): number {
+  create(l: { name: string; phone: string; company?: string; sector?: string; message?: string; country?: string }): number {
     const res = db
-      .prepare("INSERT INTO web_leads (name, phone, company, sector, message) VALUES (@name, @phone, @company, @sector, @message)")
-      .run({ company: "", sector: "", message: "", ...l });
+      .prepare("INSERT INTO web_leads (name, phone, company, sector, message, country) VALUES (@name, @phone, @company, @sector, @message, @country)")
+      .run({ company: "", sector: "", message: "", country: "", ...l });
     return Number(res.lastInsertRowid);
   },
   list: () => db.prepare("SELECT * FROM web_leads ORDER BY id DESC LIMIT 500").all(),
@@ -366,7 +384,13 @@ export function clientsOverview() {
     const plan = site.get().plans.find((p) => p.name === b.plan);
     return {
       ...pub,
-      usage: { ...u, ai_cost_cop, conversation_limit: plan?.conversations ?? 0, margin_cop: (b.monthly_price || 0) - ai_cost_cop },
+      usage: {
+        ...u,
+        ai_cost_cop,
+        conversation_limit: plan?.conversations ?? 0,
+        // margen en pesos: si el cliente paga en dólares se convierte con USD_COP
+        margin_cop: (b.monthly_price || 0) * (b.currency === "USD" ? config.usdToCop : 1) - ai_cost_cop,
+      },
       whatsapp_ready: !!(t.phone_number_id && t.access_token_enc),
       has_portal_key: !!portal_key_hash,
       billing: b,

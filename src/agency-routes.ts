@@ -25,8 +25,10 @@ agency.get("/overview", (_req, res) => {
   const active = clients.filter((c) => c.active);
   res.json({
     today: today(),
-    mrr: active.reduce((s, c) => s + (c.billing.monthly_price || 0), 0),
-    collected_this_month: payments.monthTotal(),
+    mrr: active.filter((c) => c.billing.currency !== "USD").reduce((s, c) => s + (c.billing.monthly_price || 0), 0),
+    mrr_usd: active.filter((c) => c.billing.currency === "USD").reduce((s, c) => s + (c.billing.monthly_price || 0), 0),
+    collected_this_month: payments.monthTotal().COP,
+    collected_this_month_usd: payments.monthTotal().USD,
     clients: clients.length,
     active: active.length,
     due_soon: clients.filter((c) => ["por_vencer", "vence_hoy"].includes(c.billing_status.status)).length,

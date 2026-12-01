@@ -122,3 +122,20 @@ test("acceso con PIN: sesión, bloqueo por intentos y cierre de sesión", async 
   await fetch(base + "/api/logout", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: "{}" });
   assert.equal((await fetch(base + "/api/agency/overview", { headers: { Authorization: "Bearer " + token } })).status, 401);
 });
+
+test("clientes en dólares (Venezuela, Ecuador, México) y país del prospecto", async () => {
+  const site = await (await fetch(base + "/api/public/site")).json();
+  assert.deepEqual(site.plans.map((p: any) => p.price_usd), [25, 45, 95]);
+  await api("/agency/clients", "POST", { id: "tienda-caracas", name: "Tienda Caracas", billing: { plan: "Pro", currency: "USD", monthly_price: 45, contact_name: "Luis" } });
+  const p = await (await api("/agency/clients/tienda-caracas/payments", "POST", { amount: 45, months: 1 })).json();
+  assert.equal(p.currency, "USD");
+  assert.match(await (await fetch(base + "/r/" + p.token)).text(), /US\$45 USD/);
+  const k = await (await api("/agency/clients/tienda-caracas/contracts", "POST")).json();
+  assert.match(k.body, /US\$45 USD/);
+  const ov = await (await api("/agency/overview")).json();
+  assert.equal(ov.mrr_usd, 45);
+  assert.equal(ov.collected_this_month_usd, 45);
+  await fetch(base + "/api/public/lead", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": "9.9.9.9" }, body: JSON.stringify({ name: "Ana", phone: "+58 414 1234567", country: "Venezuela" }) });
+  const leads = await (await api("/agency/leads")).json();
+  assert.equal(leads[0].country, "Venezuela");
+});

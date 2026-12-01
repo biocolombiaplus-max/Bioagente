@@ -153,6 +153,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cop = (n) => "$" + Math.round(n || 0).toLocaleString("es-CO");
+const money = (n, cur) => (cur === "USD" ? "US$" + Math.round(n || 0).toLocaleString("en-US") : cop(n));
 let KEY = ""; try { KEY = localStorage.getItem("bioKey") || ""; } catch {}
 let SITE = null, CLIENTS = [];
 
@@ -184,11 +185,11 @@ function statusPill(bs) {
 function reminderText(c) {
   const b = c.billing, late = ["en_gracia", "suspendido"].includes(c.billing_status.status);
   return `Hola ${b.contact_name || c.name} 👋\n\n` + (late
-    ? `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${cop(b.monthly_price)}* venció el ${fdate(b.next_due_date)}. ${c.billing_status.status === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para evitar la suspensión del servicio, por favor realiza el pago lo antes posible."}`
-    : `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${cop(b.monthly_price)}* vence el *${fdate(b.next_due_date)}*.`) +
+    ? `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.monthly_price, b.currency)}* venció el ${fdate(b.next_due_date)}. ${c.billing_status.status === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para evitar la suspensión del servicio, por favor realiza el pago lo antes posible."}`
+    : `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.monthly_price, b.currency)}* vence el *${fdate(b.next_due_date)}*.`) +
     `\n\n${SITE?.payment_instructions || ""}\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
 }
-const receiptText = (c, p) => `Hola ${c.billing.contact_name || c.name} 👋\n\nRecibimos tu pago de *${cop(p.amount)}*. ¡Muchas gracias! 🙌\n\n🧾 Tu recibo ${p.number}: ${location.origin}/r/${p.token}\n📅 Próximo cobro: ${fdate(p.period_to || c.billing.next_due_date)}\n\n${SITE?.agency_name || ""}`;
+const receiptText = (c, p) => `Hola ${c.billing.contact_name || c.name} 👋\n\nRecibimos tu pago de *${money(p.amount, p.currency)}*. ¡Muchas gracias! 🙌\n\n🧾 Tu recibo ${p.number}: ${location.origin}/r/${p.token}\n📅 Próximo cobro: ${fdate(p.period_to || c.billing.next_due_date)}\n\n${SITE?.agency_name || ""}`;
 const contractText = (c, k) => `Hola ${c.billing.contact_name || c.name} 👋\n\nTe comparto el contrato del servicio de agente de WhatsApp con IA para tu revisión y *aceptación electrónica*:\n${location.origin}/c/${k.token}\n\nCualquier duda me escribes. ¡Gracias!`;
 
 // ----- Carga -----
@@ -203,17 +204,18 @@ async function refresh() {
   const [o, clients] = await Promise.all([api("/agency/overview"), api("/agency/clients")]);
   CLIENTS = clients;
   $("#kpis").innerHTML = [
-    ["Ingreso mensual recurrente", cop(o.mrr), "hero"], ["Cobrado este mes", cop(o.collected_this_month)], ["Clientes activos", `${o.active} / ${o.clients}`],
+    ["Ingreso mensual recurrente", cop(o.mrr) + (o.mrr_usd ? ` <small style="font-size:.95rem">+ US$${o.mrr_usd.toLocaleString("en-US")}</small>` : ""), "hero"],
+    ["Cobrado este mes", cop(o.collected_this_month) + (o.collected_this_month_usd ? ` <small style="font-size:.95rem">+ US$${o.collected_this_month_usd.toLocaleString("en-US")}</small>` : "")], ["Clientes activos", `${o.active} / ${o.clients}`],
     ["Por cobrar (≤5 días)", o.due_soon], ["Vencidos en gracia", o.overdue], ["Suspendidos", o.suspended], ["Prospectos nuevos", o.new_leads],
   ].map(([l, v, cls]) => `<div class="kpi ${cls || ""}"><small>${l}</small><b>${v}</b></div>`).join("");
 
   const due = [...clients].filter((c) => c.billing.next_due_date).sort((a, b) => a.billing.next_due_date.localeCompare(b.billing.next_due_date));
-  $("#dueList").innerHTML = due.map((c) => `<tr><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.billing.contact_name)}</small></td><td>${cop(c.billing.monthly_price)}</td><td>${fdate(c.billing.next_due_date)}</td><td>${statusPill(c.billing_status)}</td>
+  $("#dueList").innerHTML = due.map((c) => `<tr><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.billing.contact_name)}</small></td><td>${money(c.billing.monthly_price, c.billing.currency)}</td><td>${fdate(c.billing.next_due_date)}</td><td>${statusPill(c.billing_status)}</td>
     <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-remind="${esc(c.id)}">Recordar por WhatsApp</button><button class="sm" data-pay="${esc(c.id)}">Registrar pago</button></div></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Aún no hay clientes con fecha de cobro.</td></tr>`;
 
   $("#clientRows").innerHTML = clients.map((c) => `<tr>
     <td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.billing.sector || c.business_type)} · ${esc(c.billing.city)}</small></td>
-    <td>${esc(c.billing.plan)}<br><small class="muted">${cop(c.billing.monthly_price)}/mes</small></td>
+    <td>${esc(c.billing.plan)}<br><small class="muted">${money(c.billing.monthly_price, c.billing.currency)}/mes</small></td>
     <td>${fdate(c.billing.next_due_date)}<br>${statusPill(c.billing_status)}</td>
     <td>${usageCell(c.usage)}</td>
     <td>${c.whatsapp_ready ? '<span class="pill p-ok">✓ Conectado</span>' : '<span class="pill p-warn">Pendiente</span>'}</td>
@@ -271,18 +273,25 @@ async function renderTab(c, tab) {
       ${field("contact_email", "Correo", b.contact_email, "email")}${field("city", "Ciudad", b.city)}
       ${field("sector", "Sector", b.sector, ["", ...SECTORS])}
       ${field("plan", "Plan", b.plan, [...new Set([...planOpts, b.plan].filter(Boolean))])}
-      ${field("monthly_price", "Mensualidad (COP)", b.monthly_price || (SITE.plans.find((p) => p.name === b.plan)?.price ?? 0), "number", 'min="0" step="1000"')}
-      ${field("setup_fee", "Valor de configuración (COP)", b.setup_fee || 0, "number", 'min="0" step="1000"')}
+      ${field("currency", "Moneda", b.currency || "COP", [["COP", "🇨🇴 Pesos colombianos (COP)"], ["USD", "💵 Dólares (USD) · Venezuela, Ecuador, México"]])}
+      ${field("monthly_price", "Mensualidad", b.monthly_price || (SITE.plans.find((p) => p.name === b.plan)?.price ?? 0), "number", 'min="0" step="1000"')}
+      ${field("setup_fee", "Valor de configuración", b.setup_fee || 0, "number", 'min="0" step="1000"')}
       ${field("next_due_date", "Próxima fecha de cobro", b.next_due_date, "date")}
       ${field("grace_days", "Días de gracia antes de suspender", b.grace_days, "number", 'min="0" max="30"')}
       ${field("auto_suspend", "Suspensión automática por no pago", b.auto_suspend, [[1, "Sí"], [0, "No"]])}
       ${field("notes", "Notas internas", b.notes, "area", 'style="min-height:70px"')}
     </div><p class="row"><button>${isNew ? "Crear cliente" : "Guardar"}</button>
     ${isNew ? "" : `<button type="button" class="${c.active ? "danger" : ""} sm" id="toggleActive">${c.active ? "Suspender agente" : "Activar agente"}</button>`}</p></form>`;
-    $("#fData").plan.onchange = (e) => { const p = SITE.plans.find((x) => x.name === e.target.value); if (p) $("#fData").monthly_price.value = p.price; };
+    const fillPrice = () => {
+      const f = $("#fData"), p = SITE.plans.find((x) => x.name === f.plan.value); if (!p) return;
+      const usd = f.currency.value === "USD";
+      f.monthly_price.value = usd ? p.price_usd || 0 : p.price; f.setup_fee.value = usd ? p.setup_usd || 0 : p.setup || 0;
+    };
+    $("#fData").plan.onchange = fillPrice; $("#fData").currency.onchange = fillPrice;
     $("#fData").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
       const billing = { ...f }; delete billing.id; delete billing.name;
+      if (!b.monthly_price && !Number(billing.monthly_price)) { const p = SITE.plans.find((x) => x.name === billing.plan); if (p) billing.monthly_price = billing.currency === "USD" ? p.price_usd : p.price; }
       ["monthly_price", "setup_fee", "grace_days", "auto_suspend"].forEach((k) => (billing[k] = Number(billing[k] || 0)));
       try {
         const id = isNew ? f.id : c.id;
@@ -329,13 +338,13 @@ async function renderTab(c, tab) {
   if (tab === "pay") {
     const list = await api(`/agency/clients/${c.id}/payments`);
     body.innerHTML = `<div class="card"><h3 style="margin-top:0">Registrar pago</h3>
-      <form id="fPay"><div class="grid3">${field("amount", "Valor recibido (COP)", b.monthly_price || "", "number", 'required min="1" step="1"')}
+      <form id="fPay"><div class="grid3">${field("amount", `Valor recibido (${b.currency || "COP"})`, b.monthly_price || "", "number", 'required min="1" step="1"')}
         ${field("months", "Meses que paga", 1, [[1, "1 mes"], [2, "2 meses"], [3, "3 meses"], [6, "6 meses"], [12, "12 meses"], [0, "Otro concepto (no mueve la fecha)"]])}
         ${field("method", "Medio de pago", "Transferencia", ["Transferencia", "Nequi", "Daviplata", "Efectivo", "Tarjeta", "PSE", "Otro"])}
         ${field("reference", "Referencia / comprobante", "")}${field("paid_at", "Fecha del pago", new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }), "date")}${field("concept", "Concepto (opcional)", "")}</div>
         <p class="row"><button>Registrar y generar recibo</button><span class="muted">Próximo cobro actual: <b>${fdate(b.next_due_date)}</b></span></p></form></div>
       <h3>Historial de pagos</h3><div class="card scroll"><table><thead><tr><th>Recibo</th><th>Fecha</th><th>Valor</th><th>Periodo</th><th></th></tr></thead><tbody>
-      ${list.map((p) => `<tr><td><b>${esc(p.number)}</b><br><small class="muted">${esc(p.method)} ${esc(p.reference)}</small></td><td>${fdate(p.paid_at)}</td><td>${cop(p.amount)}</td><td>${p.period_from ? `${fdate(p.period_from)} → ${fdate(p.period_to)}` : "—"}</td>
+      ${list.map((p) => `<tr><td><b>${esc(p.number)}</b><br><small class="muted">${esc(p.method)} ${esc(p.reference)}</small></td><td>${fdate(p.paid_at)}</td><td>${money(p.amount, p.currency)}</td><td>${p.period_from ? `${fdate(p.period_from)} → ${fdate(p.period_to)}` : "—"}</td>
         <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-send="${esc(p.token)}">Enviar recibo</button><a class="btn ghost sm" href="/r/${esc(p.token)}" target="_blank">Ver</a></div></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Sin pagos registrados.</td></tr>`}
       </tbody></table></div>`;
     body.querySelectorAll("[data-send]").forEach((btn) => btn.onclick = () => wa(b.contact_phone, receiptText(byId(c.id) || c, list.find((p) => p.token === btn.dataset.send))));
@@ -380,7 +389,7 @@ $("#newClient").onclick = () => openClient(null);
 async function loadLeads() {
   const leads = await api("/agency/leads");
   $("#leadRows").innerHTML = leads.map((l) => `<tr><td>${esc(l.created_at)}</td><td><b>${esc(l.name)}</b></td>
-    <td><button class="wa sm" data-lead="${l.id}">${esc(l.phone)}</button></td><td>${esc(l.company)}<br><small class="muted">${esc(l.sector)}</small></td><td style="max-width:320px">${esc(l.message)}</td>
+    <td><button class="wa sm" data-lead="${l.id}">${esc(l.phone)}</button></td><td>${esc(l.company)}<br><small class="muted">${esc(l.sector)}${l.country ? " · " + esc(l.country) : ""}</small></td><td style="max-width:320px">${esc(l.message)}</td>
     <td><select data-ls="${l.id}">${["nuevo", "contactado", "demo agendada", "cliente", "descartado"].map((s) => `<option ${s === l.status ? "selected" : ""}>${s}</option>`).join("")}</select></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Aún no llegan prospectos desde la landing.</td></tr>`;
   $("#leadRows").querySelectorAll("[data-lead]").forEach((b) => b.onclick = () => { const l = leads.find((x) => String(x.id) === b.dataset.lead); wa(l.phone, `Hola ${l.name} 👋, te escribo de ${SITE.agency_name}. Vimos tu interés en el agente de WhatsApp con IA${l.company ? " para " + l.company : ""}. ¿Te muestro cómo funcionaría en tu negocio?`); });
   $("#leadRows").querySelectorAll("[data-ls]").forEach((s) => s.onchange = async () => { await post(`/agency/leads/${s.dataset.ls}`, { status: s.value }, "PATCH"); toast("✓ Actualizado"); });
@@ -418,12 +427,12 @@ function renderSite() {
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Testimonios reales</h3><p class="muted" style="margin:0">Publica solo testimonios reales y con autorización del cliente.</p><div id="testis"></div><button type="button" class="ghost sm" id="addT">+ Agregar testimonio</button></div>
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Planes y precios</h3><div id="plansEd"></div><button type="button" class="ghost sm" id="addP">+ Agregar plan</button></div>`;
   const testis = () => $("#testis").innerHTML = s.testimonials.map((t, i) => `<div class="plan-ed grid3" data-ti="${i}">${field("t_name", "Nombre", t.name)}${field("t_role", "Cargo y empresa", t.role)}<div><label>Foto</label>${t.photo ? `<img src="${esc(t.photo)}" style="height:40px;border-radius:50%">` : ""}<input type="file" accept="image/*" data-tphoto="${i}"></div>${field("t_text", "Testimonio", t.text, "area", 'style="min-height:60px"')}<div><button type="button" class="danger sm" data-trm="${i}">Eliminar</button></div></div>`).join("");
-  const plans = () => $("#plansEd").innerHTML = s.plans.map((p, i) => `<div class="plan-ed" data-pi="${i}"><div class="grid3">${field("p_name", "Nombre", p.name)}${field("p_price", "Precio mensual (COP)", p.price, "number")}${field("p_setup", "Configuración (COP)", p.setup || 0, "number")}${field("p_conv", "Conversaciones IA incluidas/mes (0 = sin límite)", p.conversations || 0, "number")}${field("p_tag", "Frase corta", p.tagline)}${field("p_hl", "Destacado", p.highlight ? 1 : 0, [[0, "No"], [1, "Sí"]])}<div><label>&nbsp;</label><button type="button" class="danger sm" data-prm="${i}">Eliminar plan</button></div>${field("p_feat", "Características (una por línea)", (p.features || []).join("\n"), "area", 'style="min-height:110px"')}</div></div>`).join("");
+  const plans = () => $("#plansEd").innerHTML = s.plans.map((p, i) => `<div class="plan-ed" data-pi="${i}"><div class="grid3">${field("p_name", "Nombre", p.name)}${field("p_price", "Precio mensual (COP · Colombia)", p.price, "number")}${field("p_setup", "Configuración (COP)", p.setup || 0, "number")}${field("p_conv", "Conversaciones IA incluidas/mes (0 = sin límite)", p.conversations || 0, "number")}${field("p_usd", "Precio mensual (USD)", p.price_usd || 0, "number")}${field("p_susd", "Configuración (USD)", p.setup_usd || 0, "number")}${field("p_tag", "Frase corta", p.tagline)}${field("p_hl", "Destacado", p.highlight ? 1 : 0, [[0, "No"], [1, "Sí"]])}<div><label>&nbsp;</label><button type="button" class="danger sm" data-prm="${i}">Eliminar plan</button></div>${field("p_feat", "Características (una por línea)", (p.features || []).join("\n"), "area", 'style="min-height:110px"')}</div></div>`).join("");
   testis(); plans();
   const collect = () => {
     const f = $("#siteForm");
     s.testimonials = [...f.querySelectorAll("[data-ti]")].map((el, i) => ({ name: $('[name="t_name"]', el).value, role: $('[name="t_role"]', el).value, text: $('[name="t_text"]', el).value, photo: s.testimonials[i]?.photo || "" }));
-    s.plans = [...f.querySelectorAll("[data-pi]")].map((el) => ({ name: $('[name="p_name"]', el).value, price: Number($('[name="p_price"]', el).value || 0), setup: Number($('[name="p_setup"]', el).value || 0), conversations: Number($('[name="p_conv"]', el).value || 0), tagline: $('[name="p_tag"]', el).value, highlight: $('[name="p_hl"]', el).value === "1", features: $('[name="p_feat"]', el).value.split("\n").map((x) => x.trim()).filter(Boolean) }));
+    s.plans = [...f.querySelectorAll("[data-pi]")].map((el) => ({ name: $('[name="p_name"]', el).value, price: Number($('[name="p_price"]', el).value || 0), setup: Number($('[name="p_setup"]', el).value || 0), conversations: Number($('[name="p_conv"]', el).value || 0), price_usd: Number($('[name="p_usd"]', el).value || 0), setup_usd: Number($('[name="p_susd"]', el).value || 0), tagline: $('[name="p_tag"]', el).value, highlight: $('[name="p_hl"]', el).value === "1", features: $('[name="p_feat"]', el).value.split("\n").map((x) => x.trim()).filter(Boolean) }));
     for (const k of ["agency_name", "agency_legal_name", "agency_nit", "agency_whatsapp", "agency_email", "agency_city", "payment_instructions", "hero_title", "hero_subtitle"]) s[k] = f.elements[k].value;
     s.demo_live = f.elements.demo_live.value === "1";
   };

@@ -7,6 +7,8 @@ export interface Plan {
   price: number;
   setup: number;
   conversations: number; // conversaciones IA incluidas por mes (0 = sin límite)
+  price_usd: number;     // precio mensual en dólares (Venezuela, Ecuador, México)
+  setup_usd: number;
   tagline: string;
   features: string[];
   highlight: boolean;
@@ -50,15 +52,15 @@ export const DEFAULT_SITE: SiteSettings = {
   section_images: {},
   plans: [
     {
-      name: "Esencial", price: 80000, setup: 150000, conversations: 300, tagline: "Para empezar a automatizar", highlight: false,
+      name: "Esencial", price: 80000, setup: 150000, price_usd: 25, setup_usd: 45, conversations: 300, tagline: "Para empezar a automatizar", highlight: false,
       features: ["1 número de WhatsApp Business (API oficial)", "Respuestas con IA 24/7", "Preguntas frecuentes, precios y horarios", "Hasta 300 conversaciones al mes", "Panel de conversaciones", "Soporte por WhatsApp"],
     },
     {
-      name: "Pro", price: 160000, setup: 250000, conversations: 1000, tagline: "El más elegido", highlight: true,
+      name: "Pro", price: 160000, setup: 250000, price_usd: 45, setup_usd: 70, conversations: 1000, tagline: "El más elegido", highlight: true,
       features: ["Todo lo del plan Esencial", "Hasta 1.000 conversaciones al mes", "Agenda de citas / toma de pedidos", "Captura de clientes potenciales", "Pase a asesor humano con alertas", "Lectura de fotos y PDF", "Integración con Google Sheets / CRM"],
     },
     {
-      name: "Premium", price: 350000, setup: 400000, conversations: 3000, tagline: "Para empresas con alto volumen", highlight: false,
+      name: "Premium", price: 350000, setup: 400000, price_usd: 95, setup_usd: 110, conversations: 3000, tagline: "Para empresas con alto volumen", highlight: false,
       features: ["Todo lo del plan Pro", "Hasta 3.000 conversaciones al mes", "Varias sedes o números", "Recordatorios y campañas con plantillas", "Reportes mensuales", "Entrenamiento continuo del agente", "Acompañamiento prioritario"],
     },
   ],

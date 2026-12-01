@@ -1,5 +1,5 @@
 import express, { type Request } from "express";
-import { billing, contracts, money, payments, site, webLeads } from "./agency.js";
+import { billing, contracts, fmtMoney, payments, site, webLeads } from "./agency.js";
 import { config } from "./config.js";
 import { tenants } from "./db.js";
 import { demoReply } from "./demo.js";
@@ -66,7 +66,7 @@ publicRoutes.get("/api/public/site", (_req, res) => {
 });
 
 publicRoutes.post("/api/public/lead", json, (req, res) => {
-  const { name, phone, company, sector, message, website } = req.body ?? {};
+  const { name, phone, company, sector, message, website, country } = req.body ?? {};
   if (website) return res.json({ ok: true }); // trampa anti-bots (campo oculto)
   if (!leadLimit(ip(req))) return res.status(429).json({ error: "Demasiados envíos, intenta más tarde." });
   const cleanPhone = String(phone ?? "").replace(/[^\d+]/g, "");
@@ -79,6 +79,7 @@ publicRoutes.post("/api/public/lead", json, (req, res) => {
     company: String(company ?? "").slice(0, 120),
     sector: String(sector ?? "").slice(0, 40),
     message: String(message ?? "").slice(0, 1000),
+    country: String(country ?? "").slice(0, 40),
   });
   res.json({ ok: true });
 });
@@ -148,7 +149,7 @@ publicRoutes.get("/r/:token", (req, res) => {
       <div class="box"><div class="lbl">Periodo cubierto</div>${p.period_from ? `<b>${esc(p.period_from)}</b> al <b>${esc(p.period_to)}</b>` : "—"}<br><span class="lbl">Próximo cobro</span> ${esc(p.period_to ?? b.next_due_date ?? "—")}</div>
     </div>
     <div class="box" style="margin-top:18px"><div class="lbl">Concepto</div>${esc(p.concept)}<br><span class="lbl">Medio de pago</span> ${esc(p.method)} ${p.reference ? "· Ref. " + esc(p.reference) : ""}</div>
-    <div class="total"><span class="stamp">PAGADO</span><div style="text-align:right"><div class="lbl">Valor recibido</div><b>${money(p.amount)} COP</b></div></div>
+    <div class="total"><span class="stamp">PAGADO</span><div style="text-align:right"><div class="lbl">Valor recibido</div><b>${fmtMoney(p.amount, p.currency)}</b></div></div>
     <p style="color:var(--muted);font-size:13px;margin-top:18px">Gracias por confiar en ${esc(s.agency_name)}. Este documento es un recibo de caja y no reemplaza la factura electrónica cuando aplique.</p>
   </div>
   <div class="actions"><button onclick="print()">Descargar / imprimir PDF</button></div>
