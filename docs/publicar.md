@@ -29,12 +29,14 @@ Sin `BIOAGENTE_API_URL` la landing funciona sola: el chat se reproduce con los g
 Dominio propio: **Vercel → Settings → Domains** → agrega `tudominio.com` y copia los registros DNS que te indique en tu proveedor de dominio.
 
 ## 2. Servidor en Railway (recomendado por facilidad)
-1. railway.com → **New Project → Deploy from GitHub repo** → elige este repositorio y la rama.
-2. Railway detecta el `Dockerfile` y lo construye.
-3. **Variables**: copia todas las de `.env.example` con tus valores (`META_APP_SECRET`, `WEBHOOK_VERIFY_TOKEN`, `GEMINI_API_KEY`, `ADMIN_API_KEY`, `MASTER_KEY`, `PUBLIC_URL`, `CORS_ORIGINS`...).
-4. **Volumen**: agrega un *Volume* montado en `/app/data`. **Sin volumen se pierden los clientes y cobros en cada actualización.**
+1. railway.com → **New Project → Deploy from GitHub repo** → elige este repositorio. En el servicio: **Settings → Source → Branch** = la rama que usas.
+2. Railway lee `railway.json` y construye con el `Dockerfile` (revisa que la salud del servicio sea `/health`).
+3. **Variables → Raw Editor**: pega todas las variables (ver `.env.example`). Imprescindibles: `META_APP_SECRET`, `WEBHOOK_VERIFY_TOKEN`, `ADMIN_API_KEY`, `ADMIN_PIN`, `MASTER_KEY`, `GEMINI_API_KEY`, `PUBLIC_URL`, `CORS_ORIGINS` y **`RAILWAY_RUN_UID=0`** (el volumen de Railway pertenece a root y la imagen corre con un usuario sin privilegios).
+4. **Volumen**: clic derecho en el servicio → **Attach Volume** → ruta de montaje `/app/data`. **Sin volumen se pierden los clientes y cobros en cada actualización.**
 5. **Settings → Networking → Generate Domain** (o tu subdominio, ej. `app.tudominio.com`). Pon esa URL en `PUBLIC_URL`.
-6. Configura en Meta el webhook: `https://app.tudominio.com/webhook`.
-7. En Vercel, agrega `BIOAGENTE_API_URL=https://app.tudominio.com` y haz *Redeploy*.
+6. Configura en Meta el webhook: `https://TU-DOMINIO-RAILWAY/webhook`.
+7. En Vercel, agrega `BIOAGENTE_API_URL=https://TU-DOMINIO-RAILWAY` y haz *Redeploy*.
+
+> `MASTER_KEY` cifra los tokens de WhatsApp de tus clientes: guárdala en un lugar seguro y **no la cambies** después de conectar clientes.
 
 Render.com funciona igual (Web Service con Docker + *Persistent Disk* en `/app/data`). En un VPS: `docker run` como indica el README, con Caddy o Nginx para el HTTPS.

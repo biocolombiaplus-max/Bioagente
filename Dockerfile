@@ -15,6 +15,6 @@ COPY package.json ./
 COPY public ./public
 RUN mkdir -p data && chown -R node:node /app
 USER node
-VOLUME ["/app/data"]
+# Los datos (SQLite y fotos) van en /app/data: monta ahí un volumen persistente (Railway: Volume en /app/data).
 EXPOSE 3000
 CMD ["node", "dist/server.js"]
