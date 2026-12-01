@@ -1,0 +1,67 @@
+/**
+ * Valores por defecto de la landing (planes, textos). Sin dependencias de base de datos
+ * para poder usarlos también al construir la versión estática que se publica en Vercel.
+ */
+export interface Plan {
+  name: string;
+  price: number;
+  setup: number;
+  conversations: number; // conversaciones IA incluidas por mes (0 = sin límite)
+  tagline: string;
+  features: string[];
+  highlight: boolean;
+}
+export interface SiteSettings {
+  agency_name: string;
+  agency_legal_name: string;
+  agency_nit: string;
+  agency_city: string;
+  agency_whatsapp: string; // número para el botón "Hablar con un asesor" (con indicativo, sin +)
+  agency_email: string;
+  payment_instructions: string;
+  hero_title: string;
+  hero_subtitle: string;
+  hero_image: string;
+  logos: string[];
+  gallery: string[];
+  testimonials: { name: string; role: string; text: string; photo?: string }[];
+  sector_images: Record<string, string>;   // foto por sector (si no hay, se usa la ilustración)
+  section_images: Record<string, string>;  // fotos de secciones: como, control, cta
+  plans: Plan[];
+  demo_live: boolean;
+}
+
+export const DEFAULT_SITE: SiteSettings = {
+  agency_name: "BioMarketing",
+  agency_legal_name: "",
+  agency_nit: "",
+  agency_city: "Colombia",
+  agency_whatsapp: "",
+  agency_email: "",
+  payment_instructions: "Transferencia o Nequi a nombre de la agencia. Envía el comprobante por WhatsApp.",
+  hero_title: "Tu WhatsApp atendiendo y vendiendo 24/7 con inteligencia artificial",
+  hero_subtitle:
+    "Un asesor virtual que responde en segundos, agenda citas, toma pedidos y te pasa los clientes listos para cerrar. Con la API oficial de WhatsApp Business: sin riesgo de bloqueos por apps piratas.",
+  hero_image: "",
+  logos: [],
+  gallery: [],
+  testimonials: [],
+  sector_images: {},
+  section_images: {},
+  plans: [
+    {
+      name: "Esencial", price: 80000, setup: 150000, conversations: 300, tagline: "Para empezar a automatizar", highlight: false,
+      features: ["1 número de WhatsApp Business (API oficial)", "Respuestas con IA 24/7", "Preguntas frecuentes, precios y horarios", "Hasta 300 conversaciones al mes", "Panel de conversaciones", "Soporte por WhatsApp"],
+    },
+    {
+      name: "Pro", price: 160000, setup: 250000, conversations: 1000, tagline: "El más elegido", highlight: true,
+      features: ["Todo lo del plan Esencial", "Hasta 1.000 conversaciones al mes", "Agenda de citas / toma de pedidos", "Captura de clientes potenciales", "Pase a asesor humano con alertas", "Lectura de fotos y PDF", "Integración con Google Sheets / CRM"],
+    },
+    {
+      name: "Premium", price: 350000, setup: 400000, conversations: 3000, tagline: "Para empresas con alto volumen", highlight: false,
+      features: ["Todo lo del plan Pro", "Hasta 3.000 conversaciones al mes", "Varias sedes o números", "Recordatorios y campañas con plantillas", "Reportes mensuales", "Entrenamiento continuo del agente", "Acompañamiento prioritario"],
+    },
+  ],
+  demo_live: true,
+};
+

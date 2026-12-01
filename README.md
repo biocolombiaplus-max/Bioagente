@@ -80,6 +80,10 @@ En el centro de control:
 
 Paso a paso completo, checklist anti‑bloqueo y qué decir al vender: **[docs/integracion-whatsapp.md](docs/integracion-whatsapp.md)**.
 
+## Publicar (Vercel + servidor)
+
+La landing se publica en **Vercel** y el agente en un servidor 24/7 (Railway, Render o VPS). Paso a paso: **[docs/publicar.md](docs/publicar.md)**.
+
 ## Instalación
 
 Requisitos: Node.js 20+ (o Docker) y un dominio con HTTPS (Meta exige HTTPS para el webhook).

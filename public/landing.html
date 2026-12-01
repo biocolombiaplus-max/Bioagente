@@ -462,7 +462,19 @@ const cop = (n) => "$" + Math.round(n).toLocaleString("es-CO");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let SITE = null, SECTOR = null, RUN = 0, LIVE = false, BUSY = false;
+let SITE = null, SECTOR = null, RUN = 0, LIVE = false, BUSY = false, HAS_API = false;
+// Servidor de BioAgente: el mismo dominio, o el indicado al publicar la landing en Vercel
+const META_API = document.querySelector('meta[name="bioagente-api"]');
+const API = (META_API?.content || "").replace(/\/+$/, "");
+const STANDALONE = !!META_API && !API; // versión estática publicada sin servidor
+const abs = (u) => (u && u.startsWith("/uploads/") ? API + u : u);
+async function loadSite() {
+  if (!STANDALONE) try {
+    const r = await fetch(API + "/api/public/site", { cache: "no-store" });
+    if (r.ok) { HAS_API = true; return await r.json(); }
+  } catch {}
+  return await (await fetch("site-data.json")).json(); // modo independiente (sin servidor)
+}
 const chats = {}; // por sector: [{from, text}]
 
 function now() { return new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" }).replace(/\s?([ap])\.?\s?m\.?/i, " $1. m."); }
@@ -537,7 +549,7 @@ async function userSays(text) {
   if (faq && !LIVE) { await sleep(1200); reply = faq.a; }
   else if (LIVE) {
     try {
-      const r = await fetch("/api/public/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sector: SECTOR.id, messages: h.slice(-10) }) });
+      const r = await fetch(API + "/api/public/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sector: SECTOR.id, messages: h.slice(-10) }) });
       const j = await r.json(); reply = j.reply || j.error;
     } catch { reply = null; }
   }
@@ -593,7 +605,10 @@ function waHref(msg) {
 }
 
 async function init() {
-  try { SITE = await (await fetch("/api/public/site")).json(); } catch { return; }
+  try { SITE = await loadSite(); } catch { return; }
+  SITE.logos = (SITE.logos || []).map(abs); SITE.gallery = (SITE.gallery || []).map(abs);
+  for (const k of ["sector_images", "section_images"]) SITE[k] = Object.fromEntries(Object.entries(SITE[k] || {}).map(([a, b]) => [a, abs(b)]));
+  (SITE.testimonials || []).forEach((t) => (t.photo = abs(t.photo)));
   LIVE = !!SITE.demo_live;
   $("#liveBadge").hidden = !LIVE;
   document.title = `${SITE.agency_name} · Agente de WhatsApp con IA para tu negocio`;
@@ -639,7 +654,14 @@ $("#chatForm").onsubmit = (e) => { e.preventDefault(); const v = $("#chatInput")
 $("#leadForm").onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
-  const r = await fetch("/api/public/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!HAS_API) { // sin servidor: el prospecto te llega directo a WhatsApp
+    const txt = `Hola, soy ${data.name}${data.company ? " de " + data.company : ""}${data.sector ? " (sector " + data.sector + ")" : ""}. Quiero una demo del agente de WhatsApp con IA. ${data.message || ""}`.trim();
+    const href = waHref(txt);
+    if (href.startsWith("http")) { window.open(href, "_blank", "noopener"); $("#leadMsg").innerHTML = `<div class="ok">✅ ¡Listo, ${esc(data.name)}! Te abrimos WhatsApp para enviarnos tu solicitud.</div>`; e.target.reset(); }
+    else $("#leadMsg").innerHTML = `<div style="color:#b91c1c">Escríbenos por WhatsApp o correo para agendar tu demo.</div>`;
+    return;
+  }
+  const r = await fetch(API + "/api/public/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   const j = await r.json().catch(() => ({}));
   $("#leadMsg").innerHTML = r.ok ? `<div class="ok">✅ ¡Gracias, ${esc(data.name)}! Te escribiremos por WhatsApp muy pronto.</div>` : `<div style="color:#b91c1c">${esc(j.error || "No se pudo enviar")}</div>`;
   if (r.ok) e.target.reset();

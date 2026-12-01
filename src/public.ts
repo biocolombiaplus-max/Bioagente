@@ -6,6 +6,20 @@ import { generateWithFallback, toWhatsAppFormat } from "./llm/gemini.js";
 import { publicSectors, SECTORS } from "./sectors.js";
 
 export const publicRoutes = express.Router();
+
+// CORS: permite que la landing publicada en otro dominio (p. ej. Vercel) use esta API pública
+const ALLOWED = (process.env.CORS_ORIGINS ?? "*").split(",").map((s) => s.trim()).filter(Boolean);
+publicRoutes.use("/api/public", (req, res, next) => {
+  const origin = req.header("origin");
+  if (origin && (ALLOWED.includes("*") || ALLOWED.includes(origin))) {
+    res.setHeader("Access-Control-Allow-Origin", ALLOWED.includes("*") ? "*" : origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
 const json = express.json({ limit: "32kb" });
 
 const esc = (s: unknown) =>

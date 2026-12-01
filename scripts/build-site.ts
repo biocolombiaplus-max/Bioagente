@@ -1,0 +1,52 @@
+/**
+ * Construye la landing ESTÁTICA (carpeta site/) para publicarla en Vercel u otro hosting estático.
+ *
+ * Variables opcionales (en Vercel: Project Settings → Environment Variables):
+ *   BIOAGENTE_API_URL  URL del servidor de BioAgente (ej: https://app.tudominio.com).
+ *                      Con ella la landing usa la demo en vivo, guarda los prospectos y toma
+ *                      los textos/fotos/planes que edites en el panel. Sin ella funciona con
+ *                      los valores por defecto y el formulario abre WhatsApp.
+ *   AGENCY_NAME, AGENCY_WHATSAPP, AGENCY_EMAIL, AGENCY_CITY  datos de la agencia por defecto.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { DEFAULT_SITE } from "../src/site-defaults.ts";
+import { publicSectors } from "../src/sectors.ts";
+
+const out = "site";
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out, { recursive: true });
+
+const api = (process.env.BIOAGENTE_API_URL ?? "").trim().replace(/\/+$/, "");
+if (api && !/^https:\/\//.test(api) && !/^http:\/\/localhost/.test(api)) {
+  throw new Error("BIOAGENTE_API_URL debe empezar por https://");
+}
+
+const s = DEFAULT_SITE;
+const data = {
+  agency_name: process.env.AGENCY_NAME || s.agency_name,
+  agency_whatsapp: (process.env.AGENCY_WHATSAPP || s.agency_whatsapp).replace(/\D/g, ""),
+  agency_email: process.env.AGENCY_EMAIL || s.agency_email,
+  agency_city: process.env.AGENCY_CITY || s.agency_city,
+  hero_title: s.hero_title,
+  hero_subtitle: s.hero_subtitle,
+  hero_image: "",
+  logos: [],
+  gallery: [],
+  testimonials: [],
+  plans: s.plans,
+  sector_images: {},
+  section_images: {},
+  demo_live: false,
+  sectors: publicSectors(),
+};
+fs.writeFileSync(path.join(out, "site-data.json"), JSON.stringify(data));
+
+const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const html = fs
+  .readFileSync("public/landing.html", "utf8")
+  .replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`);
+fs.writeFileSync(path.join(out, "index.html"), html);
+if (fs.existsSync("public/assets")) fs.cpSync("public/assets", path.join(out, "assets"), { recursive: true });
+
+console.log(`Landing estática lista en ${out}/ ${api ? `(servidor: ${api})` : "(sin servidor: modo independiente)"}`);
