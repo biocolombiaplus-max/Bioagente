@@ -124,6 +124,66 @@ nav .btn{padding:.7rem 1.1rem}.navlinks{margin-left:auto}
 .float-tag small{display:block;color:var(--muted);font-weight:600;font-size:.7rem}
 .float-tag .dot{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:1.05rem}
 .ft1{right:-218px;bottom:170px}.ft2{right:-218px;top:110px;animation-delay:-2.5s}
+/* ---------- Conversión ---------- */
+.anchor{margin:-1rem 0 1.6rem;color:rgba(255,255,255,.72);font-size:.95rem;font-weight:600}.anchor b{color:#fff}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:46px}
+.vs>div{border-radius:26px;padding:30px}
+.vs .bad{background:#fff5f5;border:1px solid #ffd9d9}.vs .good{background:var(--night);color:#fff;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.vs .good::after{content:"";position:absolute;right:-80px;top:-80px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.35),transparent 70%)}
+.vs h3{margin:0 0 1rem;font-size:1.25rem;display:flex;align-items:center;gap:.5rem}
+.vs ul{list-style:none;padding:0;margin:0;display:grid;gap:.8rem}
+.vs li{display:flex;gap:.65rem;align-items:flex-start;line-height:1.45}
+.vs .bad li::before{content:"✕";flex:none;width:24px;height:24px;border-radius:50%;background:#ffe3e3;color:#d92d20;display:grid;place-items:center;font-weight:800;font-size:.8rem}
+.vs .good li::before{content:"✓";flex:none;width:24px;height:24px;border-radius:50%;background:rgba(37,211,102,.2);color:var(--wa);display:grid;place-items:center;font-weight:800;font-size:.8rem}
+.vs .good li{color:rgba(255,255,255,.88)}
+.roi{display:grid;grid-template-columns:1.1fr .9fr;gap:22px;margin-top:46px;align-items:stretch}
+.roi .in{background:#fff;border:1px solid var(--line);border-radius:26px;padding:28px}
+.roi label{display:flex;justify-content:space-between;font-weight:700;font-size:.95rem;margin:1.1rem 0 .45rem}.roi label:first-child{margin-top:0}
+.roi label b{color:var(--emerald-2)}
+.roi input[type=range]{width:100%;accent-color:var(--wa);height:6px}
+.roi input[type=number]{width:100%;padding:.75rem .9rem;border:1px solid var(--line);border-radius:14px;font:inherit;font-weight:700;background:var(--soft)}
+.roi .out{background:var(--night);color:#fff;border-radius:26px;padding:30px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.roi .out::before{content:"";position:absolute;inset:auto -60px -60px auto;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.35),transparent 70%)}
+.roi .big{font-size:clamp(2.2rem,5vw,3.2rem);font-weight:800;letter-spacing:-.04em;color:#fff;line-height:1.05;margin:.3rem 0 .6rem}
+.roi .big span{color:#ff8a8a}
+.roi .pay{background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.4);border-radius:16px;padding:14px 16px;margin:1rem 0 1.2rem;font-weight:600;line-height:1.45}
+.roi .pay b{color:var(--wa)}
+.roi small.disc{color:rgba(255,255,255,.5);font-size:.75rem;margin-top:.8rem}
+.plan .buy{position:relative;overflow:hidden;justify-content:center;font-size:1.02rem;padding:1.05rem 1.2rem;gap:.6rem;background:var(--wa);color:#04210f;box-shadow:0 14px 32px -12px rgba(37,211,102,.75)}
+.plan .buy::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(110deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 3.2s ease-in-out infinite}
+.plan:not(.hl) .buy{background:var(--night);color:#fff;box-shadow:none}.plan:not(.hl) .buy::after{animation-delay:1.6s;background:linear-gradient(110deg,transparent,rgba(255,255,255,.18),transparent)}
+@keyframes shine{0%{left:-60%}40%,100%{left:130%}}
+.plan.hl .buy{animation:buypulse 2.4s infinite}
+@keyframes buypulse{0%,100%{box-shadow:0 14px 32px -12px rgba(37,211,102,.75),0 0 0 0 rgba(37,211,102,.55)}50%{box-shadow:0 14px 32px -12px rgba(37,211,102,.75),0 0 0 12px rgba(37,211,102,0)}}
+.plan .micro{display:block;text-align:center;font-size:.8rem;color:var(--muted);margin-top:.7rem;font-weight:600}.plan.hl .micro{color:rgba(255,255,255,.6)}
+.plan .per-day{font-size:.85rem;color:var(--emerald-2);font-weight:700;margin-top:.2rem}.plan.hl .per-day{color:var(--mint)}
+.guar{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:30px}
+.guar div{display:flex;gap:.7rem;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px;font-weight:700;font-size:.92rem}
+.guar i{font-style:normal;font-size:1.3rem;width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#e8fff3,#d2f7e4);display:grid;place-items:center;flex:none}
+.guar small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
+.buy-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.buy-steps div{text-align:center;padding:14px;border-radius:18px;background:rgba(16,185,129,.06);border:1px dashed #bfead4;font-weight:600;font-size:.92rem}
+.buy-steps b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--wa);color:#04210f;margin-right:.4rem}
+details.cmp{margin-top:26px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:6px 18px}
+details.cmp summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:none;text-align:center;color:var(--emerald-2)}
+.cmp table{width:100%;border-collapse:collapse;margin:6px 0 16px;font-size:.92rem}
+.cmp th,.cmp td{padding:.7rem .5rem;border-bottom:1px solid var(--line);text-align:center}.cmp td:first-child,.cmp th:first-child{text-align:left;font-weight:600}
+.cmp th{font-size:.85rem}.cmp th.hl{color:var(--emerald-2)}
+.cmp .y{color:var(--emerald-2);font-weight:800}.cmp .n{color:#c5cfcb}
+.mbar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:none;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(4,17,13,.94);backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.1);transform:translateY(110%);transition:transform .35s}
+.mbar.show{transform:none}
+.mbar .t{color:#fff;font-size:.78rem;line-height:1.25;flex:1}.mbar .t b{display:block;font-size:.95rem}
+.mbar .btn{padding:.8rem 1rem;font-size:.92rem}
+.exit{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:18px;background:rgba(2,10,7,.62);backdrop-filter:blur(8px);animation:fade .3s}
+.exit[hidden]{display:none}
+.exit .box{position:relative;width:min(470px,100%);background:#fff;border-radius:28px;padding:32px 28px;text-align:center;box-shadow:0 40px 90px -20px rgba(0,0,0,.6);animation:pop .4s cubic-bezier(.2,.9,.3,1.2)}
+.exit .x{position:absolute;top:12px;right:14px;background:none;border:0;font-size:1.4rem;cursor:pointer;color:var(--muted)}
+.exit h3{font-size:1.6rem;letter-spacing:-.03em;margin:.4rem 0 .5rem}.exit p{color:var(--muted);margin:0 0 1.3rem;line-height:1.55}
+.exit .row{display:grid;gap:10px}.exit .btn{justify-content:center}
+@media (max-width:900px){.mbar{display:flex}.fab{display:none!important}footer{padding-bottom:90px}}
+@media (max-width:1024px){.vs,.roi{grid-template-columns:1fr}.guar{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.guar,.buy-steps{grid-template-columns:1fr}.cmp table{font-size:.8rem}}
+
 /* ---------- Selector de país ---------- */
 .cgate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:18px;background:rgba(2,10,7,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:fade .35s ease}
 .cgate[hidden]{display:none}
@@ -359,6 +419,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
         <a class="btn btn-wa waLink" href="#contacto" data-msg="Hola, quiero el agente de WhatsApp con IA para mi negocio">Quiero mi agente →</a>
         <a class="btn btn-ghost" href="#demo" id="tryBtn">✍️ Prueba el agente ahora</a>
       </div>
+      <div class="anchor" id="heroAnchor"></div>
       <div class="trust">
         <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>API oficial de Meta</span>
         <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>Responde en segundos</span>
@@ -415,6 +476,26 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
     <div class="feat reveal"><div class="ico">🔘</div><h3>Botones interactivos</h3><p>Opciones rápidas nativas de WhatsApp que guían al cliente hasta la compra.</p></div>
     <div class="feat reveal"><div class="ico">🔔</div><h3>Recordatorios</h3><p>Plantillas aprobadas por Meta para recordar citas, pagos y seguimientos.</p></div>
     <div class="feat reveal"><div class="ico">📊</div><h3>Panel en tiempo real</h3><p>Todas las conversaciones, citas y alertas en un solo lugar, desde el celular o el computador.</p></div>
+  </div>
+</div></section>
+
+<!-- ================= ANTES / DESPUÉS ================= -->
+<section style="padding-top:0"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● La diferencia</span>
+  <h2 class="title">Tu WhatsApp hoy vs. con Bioagente</h2></div>
+  <div class="vs">
+    <div class="bad reveal"><h3>😩 Sin Bioagente</h3><ul>
+      <li>Mensajes sin responder de noche, fines de semana y festivos</li>
+      <li>Clientes que se cansan de esperar y le compran a la competencia</li>
+      <li>Respondes 50 veces al día las mismas preguntas de precios y horarios</li>
+      <li>Citas y pedidos anotados a mano, que se pierden o se cruzan</li>
+      <li>Tú pegado al celular en vez de hacer crecer tu negocio</li></ul></div>
+    <div class="good reveal"><h3>🚀 Con Bioagente</h3><ul>
+      <li>Cada cliente recibe respuesta en segundos, 24/7</li>
+      <li>El agente agenda, cotiza y toma pedidos mientras tú descansas</li>
+      <li>Preguntas frecuentes resueltas solas, con tu información real</li>
+      <li>Todo organizado en un panel, con alertas cuando te necesitan</li>
+      <li>Tu equipo solo atiende a los clientes listos para cerrar</li></ul></div>
   </div>
 </div></section>
 
@@ -494,11 +575,42 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
 </div></section>
 
 <!-- ================= PLANS ================= -->
+<!-- ================= CALCULADORA ================= -->
+<section id="calculadora"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Calculadora</span>
+  <h2 class="title">¿Cuánto dinero pierdes por no responder a tiempo?</h2>
+  <p class="lead">Mueve los valores con los datos de tu negocio y mira cuántas ventas podrías estar dejando ir cada mes.</p></div>
+  <div class="roi reveal">
+    <div class="in">
+      <label>Mensajes que recibes al día <b id="rMsgV">30</b></label><input type="range" id="rMsg" min="5" max="200" step="5" value="30">
+      <label>% que no alcanzas a responder a tiempo <b id="rMissV">25%</b></label><input type="range" id="rMiss" min="5" max="80" step="5" value="25">
+      <label>De esos, % que te habría comprado <b id="rCloseV">20%</b></label><input type="range" id="rClose" min="5" max="60" step="5" value="20">
+      <label>Valor promedio de cada venta <b id="rCur">COP</b></label><input type="number" id="rTicket" min="1" step="1" value="80000">
+    </div>
+    <div class="out">
+      <div style="color:rgba(255,255,255,.7);font-weight:700">Podrías estar dejando de vender</div>
+      <div class="big"><span id="rLost">$0</span><small style="font-size:1rem;color:rgba(255,255,255,.6)"> /mes</small></div>
+      <div style="color:rgba(255,255,255,.75)">≈ <b id="rSales">0</b> ventas perdidas al mes por responder tarde.</div>
+      <div class="pay" id="rPay"></div>
+      <a class="btn btn-wa" id="rCta" href="#planes" style="justify-content:center">Quiero recuperar esas ventas →</a>
+      <small class="disc">Estimación con los datos que tú ingresas. No es una promesa de resultados.</small>
+    </div>
+  </div>
+</div></section>
+
 <section class="sectors-sec" id="planes"><div class="wrap">
   <div class="center reveal"><span class="eyebrow">● Planes</span>
   <h2 class="title">Una inversión que se paga sola</h2>
   <p class="lead">Mensualidad fija, sin cláusula de permanencia. Cancela con 15 días de aviso.</p></div>
   <div class="plans" id="plans"></div>
+  <div class="guar">
+    <div class="reveal"><i>🔓</i><span>Sin permanencia<small>Cancela con 15 días de aviso</small></span></div>
+    <div class="reveal"><i>🛡️</i><span>API oficial de Meta<small>Sin apps piratas</small></span></div>
+    <div class="reveal"><i>⚡</i><span>Activo en 2–7 días<small>Nosotros lo configuramos</small></span></div>
+    <div class="reveal"><i>🧾</i><span>Recibo digital<small>Pago mensual transparente</small></span></div>
+  </div>
+  <div class="buy-steps"><div><b>1</b>Elige tu plan y escríbenos</div><div><b>2</b>Configuramos y entrenamos tu agente</div><div><b>3</b>¡Listo! Responde y vende 24/7</div></div>
+  <details class="cmp" id="cmp"><summary>Comparar planes en detalle ▾</summary><div id="cmpTable"></div></details>
   <p class="note"><span id="curNote">Valores en pesos colombianos (COP).</span> Los mensajes de plantilla que cobra Meta (campañas y recordatorios fuera de la ventana de 24 h) se facturan aparte según su tarifa vigente.</p>
 </div></section>
 
@@ -512,6 +624,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
     <details><summary>¿Puedo responder yo en cualquier momento?</summary><p>Sí. Desde el panel tomas el control de cualquier chat con un clic; el agente se pausa para ese cliente hasta que se lo devuelvas.</p></details>
     <details><summary>¿Cuánto tarda la implementación?</summary><p>Normalmente entre 2 y 7 días hábiles, dependiendo de la verificación de tu negocio en Meta y de la información que nos compartas.</p></details>
     <details><summary>¿Hay costos adicionales?</summary><p>Meta no cobra por responder a quien te escribe dentro de 24 horas. Sí cobra por mensajes de plantilla (campañas, recordatorios fuera de esa ventana), según su tarifa vigente. Te lo explicamos claro antes de empezar.</p></details>
+    <details><summary>¿Tengo que saber de tecnología?</summary><p>No. Nosotros conectamos tu número, configuramos el agente y lo entrenamos con la información de tu negocio. Tú solo nos cuentas cómo vendes y revisas que todo quede a tu gusto.</p></details>
+    <details><summary>¿Hay permanencia o contratos largos?</summary><p>No. Pagas mes a mes y puedes cancelar avisando con 15 días de anticipación. Todo queda claro en un contrato digital que aceptas en línea.</p></details>
+    <details><summary>¿Puedo cambiar de plan después?</summary><p>Sí. Empiezas con el plan que necesites y subes o bajas de plan cuando tu negocio lo pida.</p></details>
+    <details><summary>¿Cómo se paga?</summary><p>Mensualidad por adelantado mediante transferencia u otros medios de pago de tu país. Cada pago genera un recibo digital. En Colombia los valores están en pesos y en Venezuela, Ecuador y México en dólares.</p></details>
+    <details><summary>¿En qué países funciona?</summary><p>Atendemos negocios en Colombia, Venezuela, Ecuador, México y el resto de Latinoamérica. Funciona con cualquier número de WhatsApp que pueda usar la API oficial de Meta.</p></details>
     <details><summary>¿Sirve para el sector salud?</summary><p>Sí. Tiene reglas especiales: no diagnostica, pide autorización de datos antes de solicitarlos y deriva emergencias a la línea 123 con alerta urgente a tu equipo.</p></details>
   </div>
 </div></section>
@@ -539,6 +656,18 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
 </div></section>
 
 <footer><div class="wrap"><div><img src="/assets/logo-full-light.webp" alt="Bioagente" style="height:54px;width:auto;margin-bottom:.6rem">Un producto de <b id="footName">BioMarketing</b> · Agentes de WhatsApp con inteligencia artificial<br><span id="footCity"></span></div><div>WhatsApp es una marca de Meta Platforms, Inc. Servicio prestado mediante la API oficial de WhatsApp Business Platform.</div></div></footer>
+
+<div class="mbar" id="mbar"><div class="t"><b id="mbarPrice">Desde $80.000/mes</b>Sin permanencia · API oficial</div>
+  <a class="btn btn-wa waLink" href="#planes" data-msg="Hola 👋 Quiero activar mi agente de WhatsApp con IA. ¿Qué plan me recomiendas para mi negocio?"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>Activar ahora</a></div>
+
+<div class="exit" id="exitBox" hidden role="dialog" aria-modal="true" aria-labelledby="exitT"><div class="box">
+  <button class="x" type="button" id="exitX" aria-label="Cerrar">✕</button>
+  <div style="font-size:2.4rem">🤔</div>
+  <h3 id="exitT">¿Te vas sin probarlo?</h3>
+  <p>Escríbele al agente <b>1 minuto</b> y mira cómo atendería a tus clientes. Es gratis y no tienes que registrarte.</p>
+  <div class="row"><button class="btn btn-wa" type="button" id="exitDemo">✍️ Probar la demo ahora</button>
+  <a class="btn btn-dark waLink" href="#contacto" data-msg="Hola 👋 Vi la página de Bioagente y quiero que me asesoren"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>Hablar con un asesor</a></div>
+</div></div>
 
 <a class="fab waLink" href="#contacto" data-msg="Hola, quiero información del agente de WhatsApp con IA" aria-label="WhatsApp"><svg width="30" height="30" viewBox="0 0 24 24" fill="#04210f"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg></a>
 
@@ -819,18 +948,72 @@ function updateWaLinks() {
     a.href = href; if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; }
   });
 }
+function planMsg(p) {
+  const cur = COUNTRY?.cur || "COP";
+  return `Hola 👋 Quiero activar el *Plan ${p.name}* de Bioagente (${price(p)} ${cur}/mes).\n\n📍 País: ${COUNTRY?.name || ""}\n🏪 Mi negocio: \n\n¿Cuáles son los siguientes pasos?`;
+}
+const perDay = (p) => {
+  const usd = COUNTRY?.cur === "USD", v = (usd ? p.price_usd : p.price) / 30;
+  return usd ? `US$${v.toFixed(2)}` : cop(Math.round(v / 100) * 100);
+};
 function renderPlans() {
   const cur = COUNTRY?.cur || "COP";
-  $("#plans").innerHTML = (SITE.plans || []).map((p) => `<div class="plan reveal in ${p.highlight ? "hl" : ""}">${p.highlight ? '<span class="badge">⭐ Más elegido</span>' : ""}
+  const plans = SITE.plans || [];
+  $("#plans").innerHTML = plans.map((p, i) => `<div class="plan reveal in ${p.highlight ? "hl" : ""}">${p.highlight ? '<span class="badge">⭐ Recomendado</span>' : ""}
       <h3>${esc(p.name)}</h3><div class="tg">${esc(p.tagline)}</div>
-      <div class="price">${price(p)}<small> ${cur} /mes</small></div>${(cur === "USD" ? p.setup_usd : p.setup) ? `<small style="opacity:.7">+ ${price(p, "setup")} de configuración (pago único)</small>` : ""}
+      <div class="price">${price(p)}<small> ${cur} /mes</small></div>
+      <div class="per-day">≈ ${perDay(p)} al día</div>${(cur === "USD" ? p.setup_usd : p.setup) ? `<small style="opacity:.7">+ ${price(p, "setup")} de configuración (pago único)</small>` : ""}
       <ul>${(p.features || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-      <a class="btn ${p.highlight ? "btn-wa" : "btn-dark"}" href="${waHref(`Hola, me interesa el plan ${p.name} (${price(p)} ${cur}/mes) del agente de WhatsApp con IA`)}" ${SITE.agency_whatsapp ? 'target="_blank" rel="noopener"' : ""}>Quiero el plan ${esc(p.name)}</a></div>`).join("");
+      <a class="btn buy" data-plan="${i}" href="${waHref(planMsg(p), true)}" ${SITE.agency_whatsapp ? 'target="_blank" rel="noopener"' : ""}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>Activar Plan ${esc(p.name)}</a>
+      <span class="micro">💬 Te respondemos en minutos por WhatsApp</span></div>`).join("");
+  $("#plans").querySelectorAll("[data-plan]").forEach((a) => a.addEventListener("click", () => {
+    const p = plans[Number(a.dataset.plan)];
+    track("InitiateCheckout", { content_name: p.name, value: COUNTRY?.cur === "USD" ? p.price_usd : p.price, currency: COUNTRY?.cur || "COP" });
+  }));
+  const minP = plans.reduce((m, p) => (!m || (COUNTRY?.cur === "USD" ? p.price_usd : p.price) < (COUNTRY?.cur === "USD" ? m.price_usd : m.price) ? p : m), null);
+  if (minP) {
+    $("#heroAnchor").innerHTML = `Planes desde <b>${price(minP)} ${cur}/mes</b> · Sin permanencia · Activo en 2–7 días`;
+    $("#mbarPrice").textContent = `Desde ${price(minP)} ${cur}/mes`;
+  }
+  renderCompare(); calcROI();
 }
+const CMP_ROWS = [
+  ["Conversaciones con IA al mes", (p) => (p.conversations ? p.conversations.toLocaleString("es-CO") : "Ilimitadas")],
+  ["Respuestas con IA 24/7", [1, 1, 1]], ["Preguntas frecuentes, precios y horarios", [1, 1, 1]], ["Panel de conversaciones", [1, 1, 1]],
+  ["Agenda de citas y toma de pedidos", [0, 1, 1]], ["Captura de clientes potenciales", [0, 1, 1]], ["Pase a asesor humano con alertas", [0, 1, 1]],
+  ["Lectura de fotos y PDF", [0, 1, 1]], ["Integración con Google Sheets / CRM", [0, 1, 1]],
+  ["Varias sedes o números", [0, 0, 1]], ["Recordatorios y campañas con plantillas", [0, 0, 1]], ["Reportes mensuales", [0, 0, 1]],
+];
+function renderCompare() {
+  const plans = SITE.plans || [];
+  if (plans.length !== 3) { $("#cmp").hidden = true; return; }
+  $("#cmpTable").innerHTML = `<table><thead><tr><th></th>${plans.map((p) => `<th class="${p.highlight ? "hl" : ""}">${esc(p.name)}<br><small>${price(p)}</small></th>`).join("")}</tr></thead><tbody>
+    ${CMP_ROWS.map(([label, v]) => `<tr><td>${label}</td>${plans.map((p, i) => `<td>${typeof v === "function" ? `<b>${v(p)}</b>` : v[i] ? '<span class="y">✓</span>' : '<span class="n">—</span>'}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+// Calculadora de ventas perdidas
+function calcROI() {
+  if (!SITE) return;
+  const usd = COUNTRY?.cur === "USD", cur = COUNTRY?.cur || "COP";
+  const t = $("#rTicket");
+  if (t.dataset.cur !== cur) { t.value = usd ? 25 : 80000; t.dataset.cur = cur; }
+  const msg = +$("#rMsg").value, miss = +$("#rMiss").value / 100, close = +$("#rClose").value / 100, ticket = Math.max(0, +t.value || 0);
+  $("#rMsgV").textContent = msg; $("#rMissV").textContent = Math.round(miss * 100) + "%"; $("#rCloseV").textContent = Math.round(close * 100) + "%"; $("#rCur").textContent = cur;
+  const sales = msg * 30 * miss * close, lost = sales * ticket;
+  const fmt = (v) => (usd ? "US$" + Math.round(v).toLocaleString("en-US") : cop(v));
+  $("#rLost").textContent = fmt(lost); $("#rSales").textContent = Math.round(sales).toLocaleString("es-CO");
+  const pro = (SITE.plans || []).find((p) => p.highlight) || (SITE.plans || [])[0];
+  if (pro) {
+    const cost = usd ? pro.price_usd : pro.price, need = ticket > 0 ? Math.max(1, Math.ceil(cost / ticket)) : 0;
+    $("#rPay").innerHTML = `El <b>Plan ${esc(pro.name)}</b> cuesta <b>${price(pro)} ${cur}/mes</b>: se paga con <b>${need} venta${need === 1 ? "" : "s"}</b> recuperada${need === 1 ? "" : "s"} al mes.`;
+    $("#rCta").href = waHref(`Hola 👋 Hice la calculadora: estoy perdiendo cerca de ${fmt(lost)} al mes por no responder a tiempo. Quiero activar el *Plan ${pro.name}*. 📍 País: ${COUNTRY?.name || ""}`, true);
+    $("#rCta").target = SITE.agency_whatsapp ? "_blank" : "";
+  }
+}
+["rMsg", "rMiss", "rClose", "rTicket"].forEach((id) => document.getElementById(id).addEventListener("input", calcROI));
 
-function waHref(msg) {
+function waHref(msg, noCountry) {
   const n = (SITE?.agency_whatsapp || "").replace(/\D/g, "");
-  if (COUNTRY) msg += ` (escribo desde ${COUNTRY.name})`;
+  if (COUNTRY && !noCountry) msg += ` (escribo desde ${COUNTRY.name})`;
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : "#contacto";
 }
 
@@ -880,6 +1063,26 @@ function setupReveal() {
 
 // En celular, el botón flotante se oculta mientras el teléfono de la demo está en pantalla
 new IntersectionObserver(([en]) => $(".fab").classList.toggle("away", en.isIntersecting && innerWidth < 900), { threshold: .25 }).observe($(".phone"));
+// Barra fija en celular: aparece al pasar la portada y se oculta en el formulario de contacto
+const heroEl = document.querySelector(".hero");
+addEventListener("scroll", () => {
+  const past = scrollY > heroEl.offsetHeight * 0.8;
+  const atForm = document.getElementById("contacto").getBoundingClientRect().top < innerHeight * 0.6;
+  $("#mbar").classList.toggle("show", past && !atForm);
+}, { passive: true });
+// Ventana de salida (solo computador, una vez por sesión)
+let exitShown = false; try { exitShown = sessionStorage.getItem("bioExit") === "1"; } catch {}
+const pageStart = Date.now();
+document.addEventListener("mouseout", (e) => {
+  if (exitShown || e.relatedTarget || e.clientY > 8 || innerWidth < 900 || Date.now() - pageStart < 8000 || INTERACTED || !$("#cgate").hidden) return;
+  exitShown = true; try { sessionStorage.setItem("bioExit", "1"); } catch {}
+  $("#exitBox").hidden = false;
+});
+const closeExit = () => ($("#exitBox").hidden = true);
+$("#exitX").onclick = closeExit; $("#exitBox").onclick = (e) => { if (e.target.id === "exitBox") closeExit(); };
+$("#exitDemo").onclick = () => { closeExit(); $("#tryBtn").click(); };
+$("#exitBox").querySelector(".waLink").addEventListener("click", closeExit);
+
 $("#tryBtn").onclick = (e) => {
   e.preventDefault();
   document.getElementById("demo").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });

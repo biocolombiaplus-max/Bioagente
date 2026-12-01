@@ -56,7 +56,7 @@ export const DEFAULT_SITE: SiteSettings = {
       features: ["1 número de WhatsApp Business (API oficial)", "Respuestas con IA 24/7", "Preguntas frecuentes, precios y horarios", "Hasta 300 conversaciones al mes", "Panel de conversaciones", "Soporte por WhatsApp"],
     },
     {
-      name: "Pro", price: 160000, setup: 250000, price_usd: 45, setup_usd: 70, conversations: 1000, tagline: "El más elegido", highlight: true,
+      name: "Pro", price: 160000, setup: 250000, price_usd: 45, setup_usd: 70, conversations: 1000, tagline: "Ideal para crecer", highlight: true,
       features: ["Todo lo del plan Esencial", "Hasta 1.000 conversaciones al mes", "Agenda de citas / toma de pedidos", "Captura de clientes potenciales", "Pase a asesor humano con alertas", "Lectura de fotos y PDF", "Integración con Google Sheets / CRM"],
     },
     {

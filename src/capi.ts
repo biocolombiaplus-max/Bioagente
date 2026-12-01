@@ -6,7 +6,7 @@
  */
 import crypto from "node:crypto";
 
-const ALLOWED_EVENTS = new Set(["PageView", "ViewContent", "Contact", "Lead", "PruebaDemo", "Pais"]);
+const ALLOWED_EVENTS = new Set(["PageView", "ViewContent", "Contact", "Lead", "InitiateCheckout", "PruebaDemo", "Pais"]);
 const sha = (v: string) => crypto.createHash("sha256").update(v.trim().toLowerCase()).digest("hex");
 const COUNTRY_CODES: Record<string, string> = { colombia: "co", venezuela: "ve", ecuador: "ec", méxico: "mx", mexico: "mx" };
 
