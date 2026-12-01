@@ -15,6 +15,7 @@ app.disable("x-powered-by");
 
 // 1) Verificación del webhook (Meta llama esto una vez al configurarlo)
 app.get("/webhook", (req, res) => {
+  if (!config.webhookVerifyToken) return res.status(503).send("Falta WEBHOOK_VERIFY_TOKEN en las variables del servidor");
   if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === config.webhookVerifyToken) {
     return res.status(200).send(String(req.query["hub.challenge"]));
   }
@@ -59,6 +60,9 @@ setInterval(runBillingCheck, 60 * 60 * 1000).unref();
 app.get(["/admin", "/admin/", "/agencia"], (_req, res) => res.redirect(302, "/panel/agencia.html"));
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
+if (!config.metaAppSecret || !config.webhookVerifyToken) {
+  console.warn("⚠ Falta META_APP_SECRET o WEBHOOK_VERIFY_TOKEN: el webhook de WhatsApp está desactivado hasta configurarlos.");
+}
 app.listen(config.port, () => {
   console.log(`BioAgente escuchando en :${config.port}`);
   console.log(`Webhook para Meta: ${config.publicUrl}/webhook`);

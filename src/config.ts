@@ -11,8 +11,9 @@ export const config = {
   publicUrl: process.env.PUBLIC_URL ?? "http://localhost:3000",
 
   // Meta / WhatsApp Cloud API (una sola App de Meta para toda la agencia)
-  metaAppSecret: required("META_APP_SECRET"),
-  webhookVerifyToken: required("WEBHOOK_VERIFY_TOKEN"),
+  // Opcionales al inicio: sin ellas el servidor arranca (panel, landing) pero el webhook de WhatsApp queda desactivado
+  metaAppSecret: (process.env.META_APP_SECRET ?? "").trim(),
+  webhookVerifyToken: (process.env.WEBHOOK_VERIFY_TOKEN ?? "").trim(),
   graphApiVersion: process.env.GRAPH_API_VERSION ?? "v23.0",
 
   // IA: "gemini" (predeterminado) o "claude". Se puede cambiar por cliente desde el panel.

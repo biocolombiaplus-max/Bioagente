@@ -23,7 +23,7 @@ export function decrypt(payload: string): string {
 
 /** Verifica la firma X-Hub-Signature-256 que Meta envía en cada webhook. */
 export function verifyMetaSignature(rawBody: Buffer, header: string | undefined): boolean {
-  if (!header?.startsWith("sha256=")) return false;
+  if (!config.metaAppSecret || !header?.startsWith("sha256=")) return false;
   const expected = crypto.createHmac("sha256", config.metaAppSecret).update(rawBody).digest("hex");
   const given = header.slice("sha256=".length);
   if (given.length !== expected.length) return false;
