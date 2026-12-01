@@ -19,7 +19,9 @@ Variables opcionales en **Vercel → Project → Settings → Environment Variab
 | `AGENCY_EMAIL` | `hola@tudominio.com` | Pie de página |
 | `AGENCY_CITY` | `Medellín, Colombia` | Pie de página |
 | `GEMINI_API_KEY` | tu llave de Google AI Studio | Activa la **demo en vivo con IA** directamente en Vercel (función `api/demo.ts`). Pon un tope de gasto en Google. |
-| `META_PIXEL_ID` | `123456789012345` | Píxel de Meta para medir clics a WhatsApp, formularios y uso de la demo en tus campañas |
+| `META_PIXEL_ID` | `123456789012345` | Píxel de Meta (ver `docs/pixel-meta.md`) |
+| `META_CAPI_TOKEN` | token de la API de conversiones | Envía los eventos también desde el servidor |
+| `META_DOMAIN_VERIFICATION` | código de verificación | Verificación del dominio en Meta |
 | `BIOAGENTE_API_URL` | `https://app.tudominio.com` | Cuando tengas el servidor: activa la demo en vivo con IA, guarda los prospectos en el panel y aplica los textos, fotos y precios que edites en el panel |
 
 Sin `BIOAGENTE_API_URL` la landing funciona sola: el chat se reproduce con los guiones y el formulario abre tu WhatsApp con los datos del prospecto.

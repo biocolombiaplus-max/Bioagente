@@ -8,7 +8,9 @@
  *                      los valores por defecto y el formulario abre WhatsApp.
  *   AGENCY_NAME, AGENCY_WHATSAPP, AGENCY_EMAIL, AGENCY_CITY  datos de la agencia por defecto.
  *   GEMINI_API_KEY     activa la demo en vivo con IA en la propia Vercel (función api/demo.ts).
- *   META_PIXEL_ID      Píxel de Meta: mide Contact (clic a WhatsApp), Lead (formulario) y PruebaDemo.
+ *   META_PIXEL_ID      Píxel de Meta: PageView, ViewContent (planes), Contact (clic a WhatsApp), Lead (formulario), PruebaDemo y Pais.
+ *   META_CAPI_TOKEN    API de Conversiones (eventos también desde el servidor, función api/capi.ts). Solo lo usa la función, no la página.
+ *   META_DOMAIN_VERIFICATION  código de verificación de dominio de Meta (meta tag facebook-domain-verification).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -53,6 +55,9 @@ const pixel = pixelId
   ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixelId}');fbq('track','PageView');</script>`
   : "";
 
+const dv = (process.env.META_DOMAIN_VERIFICATION ?? "").replace(/[^a-z0-9]/gi, "");
+const domainVerification = dv ? `<meta name="facebook-domain-verification" content="${dv}">` : "";
+
 // URL pública absoluta (WhatsApp exige la imagen de vista previa con URL completa)
 // (no se usa la URL de cada despliegue de Vercel: puede estar protegida con inicio de sesión y WhatsApp no vería la imagen)
 const siteUrl = (process.env.SITE_URL || "https://bioagente.vercel.app").replace(/\/+$/, "");
@@ -60,6 +65,7 @@ const html = fs
   .readFileSync("public/landing.html", "utf8")
   .replaceAll("__SITE_URL__", siteUrl)
   .replace("<!--META_PIXEL-->", pixel)
+  .replace("<!--META_DOMAIN_VERIFICATION-->", domainVerification)
   .replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`);
 fs.writeFileSync(path.join(out, "index.html"), html);
 if (fs.existsSync("public/assets")) fs.cpSync("public/assets", path.join(out, "assets"), { recursive: true });

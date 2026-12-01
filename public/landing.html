@@ -23,6 +23,7 @@
 <meta property="og:locale" content="es_CO">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="__SITE_URL__/assets/og-image.jpg">
+<!--META_DOMAIN_VERIFICATION-->
 <!--META_PIXEL-->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -550,7 +551,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Medición para campañas (Píxel de Meta, si está configurado)
-const track = (ev, data, custom) => { try { if (window.fbq) fbq(custom ? "trackCustom" : "track", ev, data || {}); } catch {} };
+// Cada evento va por el Píxel (navegador) y por la API de Conversiones (servidor) con el mismo event_id → Meta los deduplica
+const cookie = (n) => (document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")) || [])[1];
+function fbcValue() {
+  const c = cookie("_fbc"); if (c) return c;
+  const id = new URLSearchParams(location.search).get("fbclid");
+  return id ? `fb.1.${Date.now()}.${id}` : undefined;
+}
+function track(ev, data, custom, extra) {
+  if (!window.fbq) return; // sin Píxel configurado no se mide nada
+  const eventID = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, "");
+  try { fbq(custom ? "trackCustom" : "track", ev, data || {}, { eventID }); } catch {}
+  try {
+    fetch("/api/capi", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_name: ev, event_id: eventID, url: location.href, fbp: cookie("_fbp"), fbc: fbcValue(), country: COUNTRY?.name, custom: data || {}, ...(extra || {}) }) }).catch(() => {});
+  } catch {}
+}
 let DEMO_TRACKED = false;
 document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="https://wa.me/"]'); if (a) track("Contact", { content_name: "whatsapp" }); });
 let SITE = null, SECTOR = null, RUN = 0, LIVE = false, BUSY = false, HAS_API = false, DEMO_URL = "";
@@ -849,6 +865,8 @@ async function init() {
   sectionPhoto($("#howPhoto"), "como", scene({ id: "__how", icon: "🤝", script: [{ from: "user", text: "¡Hola! Quiero automatizar mi WhatsApp" }, { card: { title: "Agente activado", lines: ["🟢 Conectado a la API oficial", "🧠 Entrenado con tu negocio", "📊 Panel listo para tu equipo"] } }] }, true));
   sectionPhoto($("#ctaPhoto"), "cta");
   setupReveal();
+  let plansSeen = false;
+  new IntersectionObserver(([en]) => { if (en.isIntersecting && !plansSeen) { plansSeen = true; track("ViewContent", { content_name: "planes", currency: COUNTRY?.cur || "COP" }); } }, { threshold: .3 }).observe($("#planes"));
   selectSector(SITE.sectors[0].id);
   let saved = null; try { saved = localStorage.getItem("bioCountry"); } catch {}
   if (saved && COUNTRIES.some((c) => c.code === saved)) setCountry(saved);
@@ -872,7 +890,7 @@ $("#chatForm").onsubmit = (e) => { e.preventDefault(); const v = $("#chatInput")
 $("#leadForm").onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
-  track("Lead", { content_category: data.sector || "sin sector" });
+  track("Lead", { content_category: data.sector || "sin sector" }, false, { phone: data.phone, first_name: data.name });
   if (!HAS_API) { // sin servidor: el prospecto te llega directo a WhatsApp
     const txt = `Hola, soy ${data.name}${data.company ? " de " + data.company : ""}${data.sector ? " (sector " + data.sector + ")" : ""}. Quiero una demo del agente de WhatsApp con IA. ${data.message || ""}`.trim();
     const href = waHref(txt);

@@ -3,6 +3,7 @@ import { billing, contracts, fmtMoney, payments, site, webLeads } from "./agency
 import { config } from "./config.js";
 import { tenants } from "./db.js";
 import { demoReply } from "./demo.js";
+import { capiEnabled, capiInputFrom, sendCapiEvent } from "./capi.js";
 import { publicSectors, SECTORS } from "./sectors.js";
 
 export const publicRoutes = express.Router();
@@ -104,6 +105,17 @@ publicRoutes.post("/api/public/demo", json, async (req, res) => {
   } catch (e) {
     console.warn("[demo] error:", (e as Error).message);
     res.status(503).json({ error: "La demo está muy solicitada en este momento, intenta de nuevo." });
+  }
+});
+
+/** API de Conversiones de Meta cuando la landing la sirve este servidor (en Vercel: api/capi.ts). */
+publicRoutes.post("/api/capi", json, async (req, res) => {
+  if (!capiEnabled()) return res.status(204).end();
+  try {
+    const r = await sendCapiEvent(capiInputFrom(req.body, ip(req), req.header("user-agent") ?? ""));
+    res.status(r.ok ? 200 : r.status === 400 ? 400 : 502).json({ ok: r.ok });
+  } catch {
+    res.status(502).json({ ok: false });
   }
 });
 

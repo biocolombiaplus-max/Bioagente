@@ -27,6 +27,9 @@
   "functions": {
     "api/demo.ts": {
       "maxDuration": 30
+    },
+    "api/capi.ts": {
+      "maxDuration": 10
     }
   }
 }
