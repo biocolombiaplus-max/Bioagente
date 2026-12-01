@@ -44,6 +44,7 @@ Lo que depende de ti y de tus clientes: verificar el negocio en Meta, conseguir 
 - **Meta**: no cobra por responder a quien te escribe (conversaciones de servicio dentro de 24 h). Sí cobra por **plantillas** (marketing, utilidad fuera de ventana, autenticación), según el país. Consulta la tarifa vigente en la documentación de precios de WhatsApp Business Platform.
 - **Gemini API (Google)**: tiene un **nivel gratuito** con límites de uso y un nivel de pago por tokens. Importante:
   - Tu suscripción **Gemini Pro / Google AI Pro** (la app) **no incluye la API**: la llave se crea aparte en [AI Studio](https://aistudio.google.com/apikey).
+  - **El nivel gratuito solo permite unas 20 peticiones al día por modelo** (medido con tu llave): sirve para probar, no para atender clientes. **Activa la facturación** antes de lanzar.
   - Según los términos de Google, en el **nivel gratuito** Google puede usar el contenido para mejorar sus productos. Para conversaciones reales de **pacientes**, activa la **facturación** en el proyecto (nivel de pago). Usa el gratuito solo para pruebas y demos.
   - Modelo por defecto `gemini-3.5-flash` (rápido y económico). Confirma el nombre vigente en AI Studio y cámbialo con `GEMINI_MODEL` o por cliente desde el panel.
 - **Claude (Anthropic)** (opcional): pago por tokens; `claude-opus-5-5` por defecto. Útil para clientes que quieran la máxima calidad de razonamiento. Se elige por cliente en *Configuración > Motor de IA*.
@@ -74,6 +75,10 @@ En el centro de control:
 - **Contrato**: plantilla editable con variables. Haz que un abogado la revise antes de usarla.
 
 ---
+
+## Integrar el WhatsApp de cada cliente
+
+Paso a paso completo, checklist anti‑bloqueo y qué decir al vender: **[docs/integracion-whatsapp.md](docs/integracion-whatsapp.md)**.
 
 ## Instalación
 

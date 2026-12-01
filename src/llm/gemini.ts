@@ -1,5 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, type Content, type Part } from "@google/genai";
 import { config } from "../config.js";
+import { aiUsage } from "../db.js";
 import { runTool, tools } from "../tools.js";
 import { MAX_TOOL_ROUNDS, SAFE_FALLBACK, type Provider } from "./types.js";
 
@@ -95,6 +96,9 @@ export const geminiProvider: Provider = async ({ tenant, system, turnContext, hi
         }),
       },
     }));
+
+    const um = res.usageMetadata;
+    aiUsage.add(tenant.id, "gemini", um?.promptTokenCount ?? 0, (um?.candidatesTokenCount ?? 0) + (um?.thoughtsTokenCount ?? 0));
 
     const candidate = res.candidates?.[0];
     if (!candidate?.content?.parts?.length) {

@@ -153,6 +153,18 @@ export const wa = {
     );
   },
 
+  /**
+   * Registra el número en la Cloud API con un PIN de 6 dígitos (verificación en dos pasos).
+   * Es obligatorio una vez por número antes de poder enviar mensajes.
+   */
+  async register(tenant: Tenant, pin: string) {
+    if (!/^\d{6}$/.test(pin)) throw new Error("El PIN debe tener 6 dígitos");
+    return graphFetch(tenant, `/${tenant.phone_number_id}/register`, {
+      method: "POST",
+      body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+    });
+  },
+
   /** Suscribe nuestra app a la WABA del cliente para que Meta nos envíe sus mensajes al webhook. */
   async subscribeApp(tenant: Tenant) {
     if (!tenant.waba_id) throw new Error("Falta el WhatsApp Business Account ID");

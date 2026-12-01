@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config.js";
+import { aiUsage } from "../db.js";
 import { runTool, tools } from "../tools.js";
 import { MAX_TOOL_ROUNDS, SAFE_FALLBACK, type Provider } from "./types.js";
 
@@ -53,6 +54,8 @@ export const claudeProvider: Provider = async ({ tenant, system, turnContext, hi
       messages: convo,
     });
 
+    const u = response.usage;
+    aiUsage.add(tenant.id, "claude", (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens ?? 0);
     if (response.stop_reason === "refusal") return SAFE_FALLBACK;
     if (response.stop_reason === "pause_turn") {
       convo.push({ role: "assistant", content: response.content });

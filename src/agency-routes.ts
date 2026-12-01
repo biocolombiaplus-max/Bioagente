@@ -100,6 +100,17 @@ agency.post("/clients/:id/whatsapp/test", async (req, res) => {
   }
 });
 
+/** Registra el número en la Cloud API con el PIN de verificación en dos pasos (una sola vez por número). */
+agency.post("/clients/:id/whatsapp/register", async (req, res) => {
+  const t = tenants.get(req.params.id);
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  try {
+    res.json({ ok: true, result: await wa.register(t, String(req.body?.pin ?? "")) });
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
 // ---------- Pagos y recibos ----------
 agency.get("/clients/:id/payments", (req, res) => res.json(payments.forTenant(req.params.id)));
 agency.post("/clients/:id/payments", (req, res) => {
@@ -140,7 +151,7 @@ agency.put("/site", (req, res) => {
   const body = req.body ?? {};
   const allowed: (keyof SiteSettings)[] = [
     "agency_name", "agency_legal_name", "agency_nit", "agency_city", "agency_whatsapp", "agency_email",
-    "payment_instructions", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live",
+    "payment_instructions", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live", "sector_images", "section_images",
   ];
   const patch: Partial<SiteSettings> = {};
   for (const k of allowed) if (body[k] !== undefined) (patch as any)[k] = body[k];
@@ -151,6 +162,65 @@ agency.get("/leads", (_req, res) => res.json(webLeads.list()));
 agency.patch("/leads/:id", (req, res) => {
   webLeads.setStatus(Number(req.params.id), String(req.body?.status ?? "nuevo"));
   res.json({ ok: true });
+});
+
+/**
+ * Genera fotos para la landing con el modelo de imágenes de Gemini (requiere facturación activa en Google).
+ * Solo crea las que faltan, salvo que se pida `overwrite`.
+ */
+const SECTOR_PROMPTS: Record<string, string> = {
+  salud: "a friendly Latin American nurse at the reception of a modern bright clinic, helping a patient, holding a smartphone",
+  confecciones: "a Latin American fashion entrepreneur in a stylish clothing workshop with garments on racks, checking orders on her smartphone",
+  calzado: "a modern Colombian shoe store with elegant leather shoes and sneakers on wooden shelves, a young owner holding a smartphone",
+  textil: "rolls of colorful fabric in a textile warehouse, a Latin American businessman reviewing orders on a smartphone",
+  belleza: "an elegant beauty spa with a Latin American esthetician smiling, soft warm light, plants",
+  restaurantes: "a cozy modern Latin American restaurant kitchen counter with a delivery order ready, a waiter checking a smartphone",
+  inmobiliaria: "a bright modern apartment living room in Medellín with city view, a real estate agent holding a smartphone",
+  educacion: "young Latin American adults learning in a modern classroom with laptops, a teacher smiling",
+};
+const SECTION_PROMPTS: Record<string, string> = {
+  como: "a Latin American small business owner smiling at her desk, looking at a laptop dashboard and a smartphone, modern office, warm light",
+  control: "a customer service team in a modern Colombian office reviewing chats on large monitors, collaborative, bright",
+  cta: "a confident Latin American entrepreneur holding a smartphone in front of her store, golden hour, optimistic",
+};
+agency.post("/site/generate-images", async (req, res) => {
+  if (!process.env.GEMINI_API_KEY) return res.status(400).json({ error: "Falta GEMINI_API_KEY" });
+  const { GoogleGenAI } = await import("@google/genai");
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const model = process.env.GEMINI_IMAGE_MODEL ?? "gemini-3.1-flash-image";
+  const s = site.get();
+  const overwrite = !!req.body?.overwrite;
+  const jobs: { kind: "sector_images" | "section_images"; key: string; prompt: string }[] = [
+    ...Object.entries(SECTOR_PROMPTS).map(([key, prompt]) => ({ kind: "sector_images" as const, key, prompt })),
+    ...Object.entries(SECTION_PROMPTS).map(([key, prompt]) => ({ kind: "section_images" as const, key, prompt })),
+  ].filter((j) => overwrite || !s[j.kind]?.[j.key]);
+  const done: string[] = [];
+  for (const j of jobs) {
+    try {
+      const r = await ai.models.generateContent({
+        model,
+        contents: `Professional editorial commercial photograph, ${j.prompt}. Natural light, shallow depth of field, premium brand aesthetic, realistic, no text, no logos, no watermarks.`,
+        config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "4:3" } } as any,
+      });
+      const part = r.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+      if (!part?.inlineData?.data) throw new Error("El modelo no devolvió imagen");
+      const ext = MIME[part.inlineData.mimeType ?? "image/png"] ?? "png";
+      const name = `ia-${j.key}-${crypto.randomBytes(5).toString("hex")}.${ext}`;
+      fs.writeFileSync(path.join(UPLOAD_DIR, name), Buffer.from(part.inlineData.data, "base64"));
+      s[j.kind] = { ...s[j.kind], [j.key]: `/uploads/${name}` };
+      site.set({ [j.kind]: s[j.kind] });
+      done.push(j.key);
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      return res.status(status === 429 ? 402 : 502).json({
+        error: status === 429
+          ? "Google no permite generar imágenes en el nivel gratis. Activa la facturación en AI Studio y vuelve a intentarlo."
+          : `No se pudo generar la imagen (${j.key}): ${(e as Error).message}`,
+        done,
+      });
+    }
+  }
+  res.json({ ok: true, done });
 });
 
 /** Subida de imágenes para la landing (logos, galería, foto principal). Sin SVG por seguridad. */

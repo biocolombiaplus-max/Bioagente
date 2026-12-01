@@ -35,6 +35,8 @@ test("landing pública y prospectos", async () => {
   assert.ok(site.sectors.some((s: any) => s.id === "calzado"));
   assert.equal(site.sectors[0].knowledge, undefined, "no expone el conocimiento interno");
   assert.equal(site.demo_live, false, "sin GEMINI_API_KEY la demo en vivo se apaga");
+  assert.deepEqual(site.plans.map((p: any) => p.price), [80000, 160000, 350000]);
+  assert.deepEqual(site.plans.map((p: any) => p.conversations), [300, 1000, 3000]);
   assert.equal((await fetch(base + "/api/public/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Pedro", phone: "300 111 2233", sector: "Calzado" }) })).status, 200);
   const leads = await (await api("/agency/leads")).json();
   assert.equal(leads[0].name, "Pedro");
@@ -75,6 +77,9 @@ test("cliente sin WhatsApp aún, pago, recibo, vencimiento, suspensión y reacti
   c = (await (await api("/agency/clients")).json()).find((x: any) => x.id === "calzado-andino");
   assert.equal(c.active, 1);
   assert.equal(c.billing_status.status, "al_dia");
+  assert.equal(c.usage.conversations, 0);
+  assert.equal(c.usage.conversation_limit, 1000, "el plan Pro incluye 1.000 conversaciones");
+  assert.equal(c.usage.margin_cop, 490000);
   const ov = await (await api("/agency/overview")).json();
   assert.equal(ov.mrr, 490000);
 });

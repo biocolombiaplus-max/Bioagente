@@ -127,7 +127,7 @@ nav .btn{padding:.7rem 1.1rem;margin-left:auto}.navlinks+.btn{margin-left:0}
 .scard{position:relative;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;cursor:pointer;font:inherit;color:inherit;transition:all .3s;overflow:hidden}
 .scard::after{content:"";position:absolute;inset:auto -40% -60% auto;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.18),transparent 70%);transition:transform .4s}
 .scard:hover{transform:translateY(-6px);border-color:#bfead4;box-shadow:0 24px 50px -22px rgba(14,159,110,.45)}.scard:hover::after{transform:scale(1.4)}
-.scard .em{font-size:2rem}.scard h3{margin:.8rem 0 .3rem;font-size:1.12rem}.scard p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5}
+.scard h3{margin:.1rem 0 .3rem;font-size:1.12rem}.scard p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5}
 .scard .go{margin-top:1rem;font-weight:700;color:var(--emerald-2);font-size:.88rem}
 .sector-detail{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:24px;background:var(--night);color:#fff;border-radius:28px;padding:36px;position:relative;overflow:hidden}
 .sector-detail::before{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.35),transparent 65%)}
@@ -137,7 +137,29 @@ nav .btn{padding:.7rem 1.1rem;margin-left:auto}.navlinks+.btn{margin-left:0}
 .sector-detail li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;background:rgba(37,211,102,.2);color:var(--wa);display:grid;place-items:center;font-weight:800;font-size:.8rem}
 .faq-mini{display:grid;gap:.7rem;position:relative}
 .faq-mini div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px 16px}
-.faq-mini b{display:block;margin-bottom:.3rem;color:#c9ffe2}.faq-mini span{color:rgba(255,255,255,.78);font-size:.92rem;line-height:1.5}
+.faq-mini div>b{display:block;margin-bottom:.3rem;color:#c9ffe2}.faq-mini span b{color:#fff}.faq-mini span{color:rgba(255,255,255,.78);font-size:.92rem;line-height:1.5}
+
+/* ---------- VISUALES (foto o ilustración) ---------- */
+.scard{padding:0}.scard .vis{height:150px;position:relative;overflow:hidden}.scard .txt{padding:18px 22px 22px}
+.scard .vis img,.vis-photo{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s}.scard:hover .vis img{transform:scale(1.06)}
+.scene{position:relative;width:100%;height:100%;background:var(--g);overflow:hidden;isolation:isolate;container-type:size}
+.scene::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.18) 1.2px,transparent 1.3px);background-size:16px 16px;opacity:.6;z-index:-1}
+.scene::after{content:"";position:absolute;width:70%;aspect-ratio:1;border-radius:50%;right:-15%;top:-30%;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%);z-index:-1}
+.scene .big{position:absolute;right:5%;bottom:4%;font-size:min(62cqh,42cqw);line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 18px 24px rgba(0,0,0,.25))}
+.scene .mini{position:absolute;z-index:2;left:14px;top:14px;background:rgba(255,255,255,.96);color:#111b21;border-radius:12px;padding:8px 11px;font-size:.74rem;font-weight:800;box-shadow:0 12px 24px -10px rgba(0,0,0,.35);max-width:66%;line-height:1.3}
+.scene .mini small{display:block;color:#54656f;font-weight:600;margin-top:2px}
+.scene .bub{position:absolute;z-index:2;left:14px;bottom:14px;background:#d9fdd3;color:#111b21;border-radius:10px 10px 10px 2px;padding:6px 10px;font-size:.72rem;font-weight:600;box-shadow:0 10px 20px -10px rgba(0,0,0,.35);max-width:60%}
+.scene.lg .mini{font-size:.9rem;padding:14px 16px;left:24px;top:24px;border-radius:16px}.scene.lg .mini div{font-weight:600;color:#3b4a54;padding:2px 0}
+.scene.lg .bub{font-size:.88rem;left:24px;bottom:24px;padding:10px 14px}
+.sector-detail{grid-template-columns:.95fr 1fr 1fr!important}
+.sd-vis{position:relative;border-radius:20px;overflow:hidden;min-height:320px;box-shadow:0 30px 60px -25px rgba(0,0,0,.6)}
+.how-vis{margin-top:40px;display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+.how-vis .ph{border-radius:24px;overflow:hidden;min-height:300px;position:relative}
+.how-cards{display:grid;gap:12px;align-content:center}
+.how-cards div{display:flex;gap:.8rem;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;font-weight:700;box-shadow:0 18px 40px -28px rgba(13,27,22,.45)}
+.how-cards i{font-style:normal;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#e8fff3,#d2f7e4);font-size:1.2rem;flex:none}
+.how-cards small{display:block;color:var(--muted);font-weight:500}
+.cta-photo{margin-top:1.4rem;border-radius:20px;overflow:hidden;height:220px;box-shadow:0 30px 60px -25px rgba(0,0,0,.6)}
 
 /* ---------- STEPS ---------- */
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px;counter-reset:s}
@@ -216,7 +238,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
 
 @media (max-width:1024px){
   .navlinks+.btn{margin-left:auto}
-  .hero .wrap,.control .wrap,.cta,.sector-detail{grid-template-columns:1fr}
+  .hero .wrap,.control .wrap,.cta,.sector-detail,.how-vis{grid-template-columns:1fr!important}
   .features,.sgrid,.steps{grid-template-columns:repeat(2,1fr)}
   .plans,.sec-grid,.tgrid{grid-template-columns:1fr}.plan.hl{transform:none}
   .ft1,.ft2{display:none}.navlinks{display:none}
@@ -329,6 +351,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
     <div class="step reveal"><h3>Entrenamiento</h3><p>Configuramos la personalidad y el conocimiento del agente, y lo probamos contigo.</p></div>
     <div class="step reveal"><h3>Lanzamiento y mejora</h3><p>Sale en vivo y lo seguimos afinando con las conversaciones reales cada mes.</p></div>
   </div>
+  <div class="how-vis reveal">
+    <div class="ph" id="howPhoto"></div>
+    <div class="how-cards">
+      <div><i>✅</i><span>Número verificado por Meta<small>Nombre de tu negocio visible para tus clientes</small></span></div>
+      <div><i>🔗</i><span>API oficial conectada<small>Sin apps piratas ni WhatsApp Web automatizado</small></span></div>
+      <div><i>🧠</i><span>Agente entrenado con tu información<small>Productos, precios, horarios y políticas</small></span></div>
+      <div><i>🚀</i><span>En vivo en pocos días<small>Y lo mejoramos cada mes</small></span></div>
+    </div>
+  </div>
 </div></section>
 
 <!-- ================= CONTROL ================= -->
@@ -406,6 +437,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
       <h2>Agenda una demo personalizada con tu propio negocio</h2>
       <p>Déjanos tus datos y te mostramos el agente funcionando con la información de tu empresa. Sin compromiso.</p>
       <p style="margin-top:1.4rem"><a class="btn btn-wa waLink" href="#" data-msg="Hola, quiero agendar una demo del agente de WhatsApp con IA">Prefiero escribir por WhatsApp →</a></p>
+      <div class="cta-photo" id="ctaPhoto" hidden></div>
     </div>
     <form class="form" id="leadForm">
       <div class="row"><input name="name" placeholder="Tu nombre" required maxlength="120"><input name="phone" placeholder="WhatsApp (ej: 300 123 4567)" required maxlength="20"></div>
@@ -523,13 +555,36 @@ function selectSector(id, scroll) {
   $("#ftText").innerHTML = `${s.id === "salud" || s.id === "belleza" ? "Cita agendada" : s.id === "inmobiliaria" ? "Visita agendada" : s.id === "educacion" ? "Cupo reservado" : "Pedido tomado"}<small>sin intervención humana</small>`;
   $("#ask").innerHTML = `<div class="ask-label">Pregúntale:</div>` + s.faqs.map((f) => `<button class="chip-q" type="button">${esc(f.q)}</button>`).join("");
   $("#ask").querySelectorAll(".chip-q").forEach((b, i) => (b.onclick = () => userSays(s.faqs[i].q)));
-  $("#sdetail").innerHTML = `<div style="position:relative"><span class="eyebrow" style="color:var(--mint)">${esc(s.icon)} ${esc(s.name)} · ${esc(s.examples)}</span>
+  $("#sdetail").innerHTML = `<div class="sd-vis">${scene(s, true)}</div><div style="position:relative"><span class="eyebrow" style="color:var(--mint)">${esc(s.icon)} ${esc(s.name)} · ${esc(s.examples)}</span>
       <h3>${esc(s.headline)}</h3><ul>${s.benefits.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
       <p style="margin-top:1.4rem"><a class="btn btn-wa" href="${waHref(`Hola, quiero el agente de WhatsApp con IA para mi negocio del sector ${s.name}`)}" target="_blank" rel="noopener">Lo quiero para mi negocio →</a></p></div>
     <div class="faq-mini"><span class="eyebrow" style="color:var(--mint)">Preguntas que responde solo</span>${s.faqs.map((f) => `<div><b>${esc(f.q)}</b><span>${fmtWA(f.a)}</span></div>`).join("")}</div>`;
   document.querySelectorAll(".scard").forEach((c) => c.style.outline = c.dataset.id === s.id ? "2px solid var(--wa)" : "");
   playScript(s);
   if (scroll) document.getElementById("demo").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+}
+
+// Paletas por sector para las ilustraciones (cuando no hay foto subida)
+const PALETTE = {
+  salud: "linear-gradient(135deg,#0ea5a4,#0b6e8a)", confecciones: "linear-gradient(135deg,#db2777,#7c3aed)",
+  calzado: "linear-gradient(135deg,#f97316,#b45309)", textil: "linear-gradient(135deg,#4f46e5,#0e7490)",
+  belleza: "linear-gradient(135deg,#f472b6,#be185d)", restaurantes: "linear-gradient(135deg,#ef4444,#f59e0b)",
+  inmobiliaria: "linear-gradient(135deg,#0284c7,#0f766e)", educacion: "linear-gradient(135deg,#7c3aed,#2563eb)",
+};
+function scene(s, large) {
+  const photo = SITE.sector_images?.[s.id];
+  if (photo) return `<img class="vis-photo" src="${esc(photo)}" alt="${esc(s.name)}" loading="lazy">`;
+  const card = s.script.find((m) => m.card)?.card;
+  const firstUser = s.script.find((m) => m.from === "user")?.text || "";
+  return `<div class="scene ${large ? "lg" : ""}" style="--g:${PALETTE[s.id] || "linear-gradient(135deg,#10b981,#065f46)"}">
+    ${card ? `<div class="mini">✅ ${esc(card.title)}${large ? card.lines.map((l) => `<div>${esc(l)}</div>`).join("") : `<small>${esc(card.lines[0])}</small>`}</div>` : ""}
+    <div class="bub">${esc(firstUser.length > 60 && !large ? firstUser.slice(0, 58) + "…" : firstUser)}</div>
+    <div class="big">${esc(s.icon)}</div></div>`;
+}
+function sectionPhoto(el, key, fallback) {
+  const url = SITE.section_images?.[key];
+  if (url) { el.innerHTML = `<img class="vis-photo" src="${esc(url)}" alt="" loading="lazy">`; el.hidden = false; }
+  else if (fallback) el.innerHTML = fallback;
 }
 
 function waHref(msg) {
@@ -553,7 +608,7 @@ async function init() {
 
   $("#chips").innerHTML = SITE.sectors.map((s) => `<button class="chip" type="button" data-id="${esc(s.id)}">${esc(s.icon)} ${esc(s.name)}</button>`).join("");
   $("#chips").onclick = (e) => { const c = e.target.closest(".chip"); if (c) selectSector(c.dataset.id); };
-  $("#sgrid").innerHTML = SITE.sectors.map((s) => `<button class="scard reveal" type="button" data-id="${esc(s.id)}"><div class="em">${esc(s.icon)}</div><h3>${esc(s.name)}</h3><p>${esc(s.examples)}</p><div class="go">Ver al agente en acción →</div></button>`).join("");
+  $("#sgrid").innerHTML = SITE.sectors.map((s) => `<button class="scard reveal" type="button" data-id="${esc(s.id)}"><div class="vis">${scene(s)}</div><div class="txt"><h3>${esc(s.icon)} ${esc(s.name)}</h3><p>${esc(s.examples)}</p><div class="go">Ver al agente en acción →</div></div></button>`).join("");
   $("#sgrid").onclick = (e) => { const c = e.target.closest(".scard"); if (c) selectSector(c.dataset.id, true); };
   $("#leadSector").innerHTML = `<option value="">Sector</option>` + SITE.sectors.map((s) => `<option>${esc(s.name)}</option>`).join("") + "<option>Otro</option>";
 
@@ -569,6 +624,8 @@ async function init() {
       <ul>${(p.features || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
       <a class="btn ${p.highlight ? "btn-wa" : "btn-dark"}" href="${waHref(`Hola, me interesa el plan ${p.name} del agente de WhatsApp con IA`)}" ${SITE.agency_whatsapp ? 'target="_blank" rel="noopener"' : ""}>Quiero el plan ${esc(p.name)}</a></div>`).join("");
 
+  sectionPhoto($("#howPhoto"), "como", scene({ id: "__how", icon: "🤝", script: [{ from: "user", text: "¡Hola! Quiero automatizar mi WhatsApp" }, { card: { title: "Agente activado", lines: ["🟢 Conectado a la API oficial", "🧠 Entrenado con tu negocio", "📊 Panel listo para tu equipo"] } }] }, true));
+  sectionPhoto($("#ctaPhoto"), "cta");
   setupReveal();
   selectSector(SITE.sectors[0].id);
 }

@@ -3,7 +3,8 @@
  * suspensión automática por no pago, prospectos de la landing y ajustes del sitio.
  */
 import crypto from "node:crypto";
-import { db, tenants, type Tenant } from "./db.js";
+import { aiUsage, db, tenants, type Tenant } from "./db.js";
+import { config } from "./config.js";
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS billing (
@@ -242,6 +243,7 @@ export interface Plan {
   name: string;
   price: number;
   setup: number;
+  conversations: number; // conversaciones IA incluidas por mes (0 = sin límite)
   tagline: string;
   features: string[];
   highlight: boolean;
@@ -260,6 +262,8 @@ export interface SiteSettings {
   logos: string[];
   gallery: string[];
   testimonials: { name: string; role: string; text: string; photo?: string }[];
+  sector_images: Record<string, string>;   // foto por sector (si no hay, se usa la ilustración)
+  section_images: Record<string, string>;  // fotos de secciones: como, control, cta
   plans: Plan[];
   demo_live: boolean;
 }
@@ -279,18 +283,20 @@ export const DEFAULT_SITE: SiteSettings = {
   logos: [],
   gallery: [],
   testimonials: [],
+  sector_images: {},
+  section_images: {},
   plans: [
     {
-      name: "Esencial", price: 290000, setup: 0, tagline: "Para empezar a automatizar", highlight: false,
-      features: ["1 número de WhatsApp Business", "Respuestas con IA 24/7", "Preguntas frecuentes y catálogo", "Panel de conversaciones", "Soporte por WhatsApp"],
+      name: "Esencial", price: 80000, setup: 150000, conversations: 300, tagline: "Para empezar a automatizar", highlight: false,
+      features: ["1 número de WhatsApp Business (API oficial)", "Respuestas con IA 24/7", "Preguntas frecuentes, precios y horarios", "Hasta 300 conversaciones al mes", "Panel de conversaciones", "Soporte por WhatsApp"],
     },
     {
-      name: "Pro", price: 490000, setup: 0, tagline: "El más elegido", highlight: true,
-      features: ["Todo lo del plan Esencial", "Agenda de citas / toma de pedidos", "Captura de clientes potenciales", "Pase a asesor humano con alertas", "Lectura de fotos y PDF", "Integración con Google Sheets / CRM"],
+      name: "Pro", price: 160000, setup: 250000, conversations: 1000, tagline: "El más elegido", highlight: true,
+      features: ["Todo lo del plan Esencial", "Hasta 1.000 conversaciones al mes", "Agenda de citas / toma de pedidos", "Captura de clientes potenciales", "Pase a asesor humano con alertas", "Lectura de fotos y PDF", "Integración con Google Sheets / CRM"],
     },
     {
-      name: "Premium", price: 890000, setup: 0, tagline: "Para empresas con alto volumen", highlight: false,
-      features: ["Todo lo del plan Pro", "Varias sedes o números", "Recordatorios y campañas con plantillas", "Reportes mensuales", "Entrenamiento continuo del agente", "Acompañamiento prioritario"],
+      name: "Premium", price: 350000, setup: 400000, conversations: 3000, tagline: "Para empresas con alto volumen", highlight: false,
+      features: ["Todo lo del plan Pro", "Hasta 3.000 conversaciones al mes", "Varias sedes o números", "Recordatorios y campañas con plantillas", "Reportes mensuales", "Entrenamiento continuo del agente", "Acompañamiento prioritario"],
     },
   ],
   demo_live: true,
@@ -413,8 +419,14 @@ export function clientsOverview() {
       .prepare("SELECT token, accepted_at FROM contracts WHERE tenant_id = ? ORDER BY id DESC LIMIT 1")
       .get(t.id);
     const { access_token_enc, portal_key_hash, ...pub } = t;
+    const u = aiUsage.thisMonth(t.id);
+    const ai_cost_cop = Math.round(
+      ((u.input_tokens / 1e6) * config.aiPriceInUsdPerM + (u.output_tokens / 1e6) * config.aiPriceOutUsdPerM) * config.usdToCop,
+    );
+    const plan = site.get().plans.find((p) => p.name === b.plan);
     return {
       ...pub,
+      usage: { ...u, ai_cost_cop, conversation_limit: plan?.conversations ?? 0, margin_cop: (b.monthly_price || 0) - ai_cost_cop },
       whatsapp_ready: !!(t.phone_number_id && t.access_token_enc),
       has_portal_key: !!portal_key_hash,
       billing: b,

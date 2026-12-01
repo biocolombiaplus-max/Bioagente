@@ -24,6 +24,11 @@ export const config = {
   claudeModel: process.env.CLAUDE_MODEL ?? "claude-opus-5-5",
   defaultEffort: (process.env.AI_EFFORT ?? process.env.CLAUDE_EFFORT ?? "low") as "low" | "medium" | "high",
 
+  // Costos de IA para estimar rentabilidad (verifica precios vigentes en la página de precios de Google)
+  aiPriceInUsdPerM: Number(process.env.AI_PRICE_IN_USD ?? 1.5),
+  aiPriceOutUsdPerM: Number(process.env.AI_PRICE_OUT_USD ?? 9),
+  usdToCop: Number(process.env.USD_COP ?? 4000),
+
   // Seguridad
   adminApiKey: required("ADMIN_API_KEY"),
   // 32 bytes en hex (64 caracteres). Cifra los tokens de Meta de cada cliente en la base de datos.

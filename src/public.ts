@@ -44,6 +44,8 @@ publicRoutes.get("/api/public/site", (_req, res) => {
     gallery: s.gallery,
     testimonials: s.testimonials,
     plans: s.plans,
+    sector_images: s.sector_images,
+    section_images: s.section_images,
     demo_live: s.demo_live && !!process.env.GEMINI_API_KEY,
     sectors: publicSectors(),
   });

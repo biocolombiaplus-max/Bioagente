@@ -317,3 +317,42 @@ export function stats(tenantId: string) {
     open_handoffs: one("SELECT COUNT(*) n FROM handoffs WHERE tenant_id = ? AND resolved_at IS NULL"),
   };
 }
+
+// ---------- Consumo de IA por cliente y mes (para calcular costos y rentabilidad) ----------
+db.exec(`
+CREATE TABLE IF NOT EXISTS ai_usage (
+  tenant_id     TEXT NOT NULL,
+  month         TEXT NOT NULL,             -- AAAA-MM
+  provider      TEXT NOT NULL,
+  requests      INTEGER NOT NULL DEFAULT 0,
+  input_tokens  INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (tenant_id, month, provider)
+);
+`);
+
+export const aiUsage = {
+  add(tenantId: string, provider: string, input: number, output: number): void {
+    const month = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }).slice(0, 7);
+    db.prepare(
+      `INSERT INTO ai_usage (tenant_id, month, provider, requests, input_tokens, output_tokens) VALUES (?, ?, ?, 1, ?, ?)
+       ON CONFLICT(tenant_id, month, provider) DO UPDATE SET requests = requests + 1,
+         input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`,
+    ).run(tenantId, month, provider, Math.max(0, input | 0), Math.max(0, output | 0));
+  },
+  /** Consumo del mes actual y conversaciones (contactos distintos que escribieron este mes). */
+  thisMonth(tenantId: string) {
+    const month = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }).slice(0, 7);
+    const u = db
+      .prepare(
+        "SELECT COALESCE(SUM(requests),0) r, COALESCE(SUM(input_tokens),0) i, COALESCE(SUM(output_tokens),0) o FROM ai_usage WHERE tenant_id = ? AND month = ?",
+      )
+      .get(tenantId, month) as { r: number; i: number; o: number };
+    const conv = db
+      .prepare(
+        "SELECT COUNT(DISTINCT contact_id) n FROM messages WHERE tenant_id = ? AND direction = 'in' AND created_at >= ?",
+      )
+      .get(tenantId, month + "-01") as { n: number };
+    return { month, requests: u.r, input_tokens: u.i, output_tokens: u.o, conversations: conv.n };
+  },
+};
