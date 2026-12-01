@@ -363,8 +363,17 @@ details.cmp summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:non
 .form textarea{min-height:84px;resize:vertical}.form .hp{display:none}
 .form .row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
 .form .ok{background:#e8fbf1;border-radius:14px;padding:1rem;font-weight:600;color:#065f46}
-footer{padding:56px 0 40px;color:var(--muted);font-size:.9rem}
-footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:28px}
+footer{padding:64px 0 36px;color:var(--muted);font-size:.92rem;background:var(--soft);border-top:1px solid var(--line)}
+.fgrid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:28px}
+.fgrid h4{margin:0 0 .9rem;color:var(--ink);font-size:.82rem;letter-spacing:.08em;text-transform:uppercase}
+.fgrid a,.fgrid span{display:block;color:var(--muted);text-decoration:none;margin:.45rem 0;font-weight:600}
+.fgrid a:hover{color:var(--emerald-2)}
+.fbrand p{margin:.8rem 0 0;line-height:1.55;max-width:340px}.fbrand .fby{font-size:.85rem}.fbrand .fby span{display:inline;margin:0;font-weight:500}
+.admin-btn{display:inline-flex!important;align-items:center;gap:.5rem;white-space:nowrap;background:var(--night);color:#fff!important;border-radius:12px;padding:.7rem 1rem;font-weight:700;margin-top:.2rem!important;transition:transform .2s,box-shadow .2s}
+.admin-btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px -12px rgba(4,17,13,.6)}
+.fgrid small{display:block;font-size:.78rem;margin-top:.4rem}
+.flegal{margin-top:36px;padding-top:22px;border-top:1px solid var(--line);font-size:.8rem}
+@media (max-width:900px){.fgrid{grid-template-columns:1fr 1fr}.fbrand{grid-column:1/-1}}
 .fab{position:fixed;right:22px;bottom:22px;z-index:60;width:62px;height:62px;border-radius:50%;background:var(--wa);display:grid;place-items:center;box-shadow:0 18px 40px -10px rgba(37,211,102,.7);animation:float 4s ease-in-out infinite}
 .fab::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--wa);animation:ring 2s infinite}
 @keyframes ring{from{transform:scale(1);opacity:.8}to{transform:scale(1.6);opacity:0}}
@@ -655,7 +664,39 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
   </div>
 </div></section>
 
-<footer><div class="wrap"><div><img src="/assets/logo-full-light.webp" alt="Bioagente" style="height:54px;width:auto;margin-bottom:.6rem">Un producto de <b id="footName">BioMarketing</b> · Agentes de WhatsApp con inteligencia artificial<br><span id="footCity"></span></div><div>WhatsApp es una marca de Meta Platforms, Inc. Servicio prestado mediante la API oficial de WhatsApp Business Platform.</div></div></footer>
+<footer>
+  <div class="wrap fgrid">
+    <div class="fbrand">
+      <img src="/assets/logo-full-light.webp" alt="Bioagente" style="height:58px;width:auto">
+      <p>Agentes de WhatsApp con inteligencia artificial que responden, agendan y venden 24/7.</p>
+      <p class="fby">Un producto de <b id="footName">BioMarketing</b> · <span id="footCity"></span></p>
+    </div>
+    <div>
+      <h4>Explora</h4>
+      <a href="#demo">Probar la demo</a><a href="#sectores">Sectores</a><a href="#calculadora">Calculadora</a><a href="#planes">Planes y precios</a><a href="#faq">Preguntas frecuentes</a>
+    </div>
+    <div>
+      <h4>Contacto</h4>
+      <a class="waLink" href="#contacto" data-msg="Hola 👋 Quiero información de Bioagente" id="footWa">WhatsApp</a>
+      <span id="footMail"></span>
+      <a href="#contacto">Agendar una demo</a>
+    </div>
+    <div>
+      <h4>Clientes y agencia</h4>
+      <a class="admin-btn" id="adminBtn" href="/admin"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Acceso agencia</a>
+      <small>Centro de control con PIN</small>
+    </div>
+  </div>
+  <div class="wrap flegal">© <span id="year"></span> Bioagente · BioMarketing. WhatsApp es una marca de Meta Platforms, Inc. Servicio prestado mediante la API oficial de WhatsApp Business Platform.</div>
+</footer>
+
+<div class="exit" id="adminInfo" hidden role="dialog" aria-modal="true"><div class="box">
+  <button class="x" type="button" id="adminX" aria-label="Cerrar">✕</button>
+  <div style="font-size:2.2rem">🔒</div>
+  <h3>Centro de control</h3>
+  <p>El panel de la agencia se activa cuando el servidor de Bioagente está publicado (Railway, Render o VPS). Después entras desde aquí con tu PIN.</p>
+  <button class="btn btn-dark" type="button" id="adminOk" style="width:100%;justify-content:center">Entendido</button>
+</div></div>
 
 <div class="mbar" id="mbar"><div class="t"><b id="mbarPrice">Desde $80.000/mes</b>Sin permanencia · API oficial</div>
   <a class="btn btn-wa waLink" href="#planes" data-msg="Hola 👋 Quiero activar mi agente de WhatsApp con IA. ¿Qué plan me recomiendas para mi negocio?"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>Activar ahora</a></div>
@@ -1026,6 +1067,14 @@ async function init() {
   DEMO_URL = SITE.demo_url || API + "/api/public/demo";
   $("#liveText").textContent = LIVE ? "EN VIVO CON IA · escríbele" : "DEMO INTERACTIVA · pruébala";
   $("#footName").textContent = SITE.agency_name;
+  $("#year").textContent = new Date().getFullYear();
+  const waNum = (SITE.agency_whatsapp || "").replace(/\D/g, "");
+  if (waNum.startsWith("57") && waNum.length === 12) $("#footWa").textContent = `WhatsApp +57 ${waNum.slice(2, 5)} ${waNum.slice(5, 8)} ${waNum.slice(8)}`;
+  else if (waNum) $("#footWa").textContent = `WhatsApp +${waNum}`;
+  if (SITE.agency_email) $("#footMail").innerHTML = `<a href="mailto:${esc(SITE.agency_email)}" style="margin:0">${esc(SITE.agency_email)}</a>`;
+  // Acceso agencia: el panel vive en el servidor de Bioagente
+  if (API) $("#adminBtn").href = API + "/admin";
+  else if (STANDALONE) $("#adminBtn").onclick = (e) => { e.preventDefault(); $("#adminInfo").hidden = false; };
   $("#footCity").textContent = [SITE.agency_city, SITE.agency_email].filter(Boolean).join(" · ");
   if (SITE.hero_title) $("#heroTitle").innerHTML = esc(SITE.hero_title).replace(/24\/7/, "<em>24/7</em>");
   $("#heroSub").textContent = SITE.hero_subtitle;
@@ -1079,6 +1128,7 @@ document.addEventListener("mouseout", (e) => {
   $("#exitBox").hidden = false;
 });
 const closeExit = () => ($("#exitBox").hidden = true);
+$("#adminX").onclick = $("#adminOk").onclick = () => ($("#adminInfo").hidden = true);
 $("#exitX").onclick = closeExit; $("#exitBox").onclick = (e) => { if (e.target.id === "exitBox") closeExit(); };
 $("#exitDemo").onclick = () => { closeExit(); $("#tryBtn").click(); };
 $("#exitBox").querySelector(".waLink").addEventListener("click", closeExit);
