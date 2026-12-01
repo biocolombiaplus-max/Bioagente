@@ -33,7 +33,7 @@ async function throttle(phoneNumberId: string): Promise<void> {
 }
 
 async function graphFetch(tenant: Tenant, path: string, init: RequestInit = {}, attempt = 0): Promise<any> {
-  await throttle(tenant.phone_number_id);
+  await throttle(tenant.phone_number_id ?? tenant.id);
   const res = await fetch(`${GRAPH()}${path}`, {
     ...init,
     headers: {
@@ -142,6 +142,21 @@ export const wa = {
       },
     });
     return r.messages?.[0]?.id;
+  },
+
+  /** Verifica la conexión y trae los datos del número (nombre verificado, calidad, límite de mensajes). */
+  async phoneInfo(tenant: Tenant) {
+    if (!tenant.phone_number_id) throw new Error("Falta el Phone Number ID");
+    return graphFetch(
+      tenant,
+      `/${tenant.phone_number_id}?fields=display_phone_number,verified_name,quality_rating,messaging_limit_tier,code_verification_status,name_status`,
+    );
+  },
+
+  /** Suscribe nuestra app a la WABA del cliente para que Meta nos envíe sus mensajes al webhook. */
+  async subscribeApp(tenant: Tenant) {
+    if (!tenant.waba_id) throw new Error("Falta el WhatsApp Business Account ID");
+    return graphFetch(tenant, `/${tenant.waba_id}/subscribed_apps`, { method: "POST" });
   },
 
   /** Descarga un archivo multimedia (imagen, documento) recibido del usuario. */

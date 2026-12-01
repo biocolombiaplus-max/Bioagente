@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente de WhatsApp con IA para tu negocio</title>
+<meta name="description" content="Asesor virtual con inteligencia artificial para WhatsApp Business: responde 24/7, agenda citas, toma pedidos y te entrega clientes listos para cerrar. API oficial de Meta.">
+<meta property="og:title" content="Tu WhatsApp atendiendo y vendiendo 24/7 con IA">
+<meta property="og:description" content="Agente de WhatsApp Business con inteligencia artificial. API oficial, sin bloqueos por apps piratas.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#04110d;--night-2:#0a1f18;--emerald:#10b981;--emerald-2:#0e9f6e;--mint:#34d399;--wa:#25d366;--wa-dark:#075e54;
+  --ink:#0d1b16;--muted:#5b6b66;--line:#e5ece9;--soft:#f4f8f6;--card:#ffffff;--gold:#f5c76b;
+  --radius:22px;--shadow:0 30px 80px -20px rgba(4,17,13,.35);
+}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}img{max-width:100%;display:block}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;gap:.55rem;border:0;border-radius:999px;padding:.95rem 1.4rem;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;transition:transform .2s,box-shadow .2s,background .2s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px)}
+.btn-wa{background:var(--wa);color:#04210f;box-shadow:0 12px 30px -8px rgba(37,211,102,.6)}
+.btn-ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}
+.btn-dark{background:var(--night);color:#fff}
+.eyebrow{display:inline-flex;align-items:center;gap:.5rem;font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--emerald-2)}
+h2.title{font-size:clamp(1.9rem,4vw,3rem);line-height:1.08;letter-spacing:-.03em;margin:.6rem 0 1rem;font-weight:800}
+.lead{font-size:1.1rem;color:var(--muted);line-height:1.6;max-width:640px}
+section{padding:110px 0}
+.center{text-align:center}.center .lead{margin:0 auto}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .8s ease,transform .8s ease}.reveal.in{opacity:1;transform:none}
+
+/* ---------- NAV ---------- */
+nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .3s,box-shadow .3s}
+nav.solid{background:rgba(4,17,13,.82);backdrop-filter:blur(14px);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+nav .wrap{display:flex;align-items:center;gap:1.5rem;height:72px}
+.brand{display:flex;align-items:center;gap:.6rem;color:#fff;font-weight:800;font-size:1.15rem;text-decoration:none;letter-spacing:-.02em}
+.brand i{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--wa),var(--emerald-2));display:grid;place-items:center;font-style:normal;box-shadow:0 8px 20px -6px rgba(37,211,102,.7)}
+.navlinks{display:flex;gap:1.6rem;margin-left:auto}.navlinks a{color:rgba(255,255,255,.78);text-decoration:none;font-weight:600;font-size:.95rem}.navlinks a:hover{color:#fff}
+nav .btn{padding:.7rem 1.1rem;margin-left:auto}.navlinks+.btn{margin-left:0}
+
+/* ---------- HERO ---------- */
+.hero{position:relative;min-height:100vh;background:radial-gradient(1200px 600px at 80% -10%,rgba(37,211,102,.28),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(16,185,129,.18),transparent 60%),var(--night);color:#fff;padding:112px 0 70px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 75%)}
+.hero .wrap{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:.55rem;padding:.45rem .9rem .45rem .5rem;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);font-size:.85rem;font-weight:600;color:#d6fbe8}
+.pill b{background:var(--wa);color:#04210f;border-radius:999px;padding:.15rem .55rem;font-size:.72rem}
+.hero h1{font-size:clamp(2.3rem,5.2vw,4.1rem);line-height:1.02;letter-spacing:-.04em;margin:1.2rem 0 1.2rem;font-weight:800}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,#7cf5b8,var(--wa) 40%,#b8ffd9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{font-size:1.15rem;line-height:1.65;color:rgba(255,255,255,.76);max-width:560px}
+.hero .ctas{display:flex;gap:.8rem;flex-wrap:wrap;margin:2rem 0 2rem}
+.trust{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;color:rgba(255,255,255,.72);font-size:.9rem;font-weight:600}
+.trust span{display:inline-flex;align-items:center;gap:.4rem}.trust svg{color:var(--wa)}
+.sector-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.1rem;justify-content:center;max-width:520px}
+.chip{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:.42rem .75rem;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;transition:all .2s}
+.chip:hover{background:rgba(255,255,255,.14)}.chip.on{background:#fff;color:var(--night);border-color:#fff;box-shadow:0 10px 24px -10px rgba(255,255,255,.6)}
+.chip-q{border:1px dashed rgba(255,255,255,.28);background:transparent;color:#cffbe4;border-radius:12px;padding:.45rem .7rem;font:inherit;font-size:.82rem;cursor:pointer;text-align:left}
+.chip-q:hover{border-style:solid;background:rgba(255,255,255,.06)}
+.ask{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1rem;justify-content:center;max-width:430px;margin-left:auto;margin-right:auto}
+.ask-label{width:100%;text-align:center;font-size:.78rem;color:rgba(255,255,255,.55);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+
+/* ---------- PHONE / WHATSAPP ---------- */
+.stage{position:relative;display:flex;flex-direction:column;align-items:center}
+.glow{position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.45),transparent 65%);filter:blur(30px);top:18%;z-index:0}
+.phone{position:relative;z-index:1;width:340px;height:min(660px,calc(100vh - 210px));min-height:560px;border-radius:52px;background:#0b0b0b;padding:12px;box-shadow:0 0 0 2px #2a2a2a,0 0 0 9px #111,var(--shadow),0 60px 120px -30px rgba(37,211,102,.35)}
+.phone::before{content:"";position:absolute;top:22px;left:50%;transform:translateX(-50%);width:110px;height:30px;background:#000;border-radius:20px;z-index:5}
+.screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:#efeae2;display:flex;flex-direction:column}
+.statusbar{height:46px;background:var(--wa-dark);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;padding:0 26px 6px;font-size:.78rem;font-weight:700}
+.wa-head{background:var(--wa-dark);color:#fff;display:flex;align-items:center;gap:.6rem;padding:.45rem .7rem .7rem}
+.wa-head .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#fff,#d8f7e6);display:grid;place-items:center;font-size:1.2rem}
+.wa-head .nm{font-weight:700;font-size:.95rem;display:flex;align-items:center;gap:.3rem;line-height:1.1}
+.wa-head .st{font-size:.74rem;opacity:.85;min-height:1em}
+.wa-head .ic{margin-left:auto;display:flex;gap:1rem;opacity:.9}
+.chatbg{flex:1;overflow-y:auto;padding:12px 10px 8px;display:flex;flex-direction:column;gap:4px;scroll-behavior:smooth;
+  background-color:#efeae2;background-image:radial-gradient(rgba(0,0,0,.045) 1.2px,transparent 1.3px),radial-gradient(rgba(0,0,0,.03) 1px,transparent 1.1px);background-size:22px 22px,13px 13px;background-position:0 0,7px 9px}
+.chatbg::-webkit-scrollbar{width:0}
+.day{align-self:center;background:#fff;color:#54656f;font-size:.7rem;font-weight:600;padding:.25rem .6rem;border-radius:8px;margin:4px 0 8px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.secure{align-self:center;background:#ffeecd;color:#54656f;font-size:.68rem;text-align:center;padding:.4rem .6rem;border-radius:8px;margin-bottom:8px;max-width:88%;line-height:1.35}
+.msg{max-width:84%;padding:6px 8px 4px 9px;border-radius:9px;font-size:.86rem;line-height:1.38;position:relative;box-shadow:0 1px .5px rgba(11,20,26,.13);animation:pop .28s ease;word-wrap:break-word;color:#111b21}
+.msg .meta{float:right;margin:6px 0 -2px 10px;font-size:.64rem;color:#667781;display:inline-flex;align-items:center;gap:2px}
+.msg.in{align-self:flex-start;background:#fff;border-top-left-radius:0}
+.msg.out{align-self:flex-end;background:#d9fdd3;border-top-right-radius:0}
+.msg.in.first::before,.msg.out.first::before{content:"";position:absolute;top:0;width:8px;height:12px}
+.msg.in.first::before{left:-7px;background:linear-gradient(225deg,#fff 50%,transparent 50%)}
+.msg.out.first::before{right:-7px;background:linear-gradient(135deg,#d9fdd3 50%,transparent 50%)}
+.ticks{color:#53bdeb}
+.btns{align-self:flex-start;width:84%;display:flex;flex-direction:column;gap:3px;margin-top:-1px;animation:pop .28s ease}
+.btns button{background:#fff;border:0;border-radius:9px;padding:.55rem;font:inherit;font-size:.84rem;font-weight:600;color:#027eb5;box-shadow:0 1px .5px rgba(11,20,26,.13);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.35rem}
+.btns button:hover{background:#f5f6f6}
+.card-msg{margin-top:4px;border-radius:8px;overflow:hidden;border:1px solid #e9edef}
+.card-msg .ct{background:linear-gradient(135deg,#075e54,#128c7e);color:#fff;padding:.5rem .65rem;font-weight:700;font-size:.82rem}
+.card-msg .cl{padding:.45rem .65rem;font-size:.8rem;background:#f7f8fa}.card-msg .cl div{padding:.12rem 0}
+.typing{align-self:flex-start;background:#fff;border-radius:9px;border-top-left-radius:0;padding:10px 12px;box-shadow:0 1px .5px rgba(11,20,26,.13);display:flex;gap:4px}
+.typing i{width:7px;height:7px;border-radius:50%;background:#8696a0;animation:blink 1.2s infinite}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+.wa-input{display:flex;align-items:center;gap:6px;padding:6px 8px 14px;background:#f0f2f5}
+.wa-input .box{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border-radius:22px;padding:.55rem .8rem;color:#8696a0}
+.wa-input input{flex:1;border:0;outline:0;font:inherit;font-size:.88rem;background:transparent;color:#111b21;min-width:0}
+.wa-input .send{width:42px;height:42px;border-radius:50%;background:#00a884;border:0;display:grid;place-items:center;color:#fff;cursor:pointer;flex:none}
+.live-badge{position:absolute;z-index:2;top:-14px;right:-8px;background:var(--gold);color:#3b2600;font-size:.72rem;font-weight:800;padding:.35rem .7rem;border-radius:999px;box-shadow:0 10px 20px -8px rgba(245,199,107,.8);transform:rotate(4deg)}
+.float-tag{position:absolute;z-index:2;background:#fff;color:var(--ink);border-radius:16px;padding:.7rem .9rem;font-size:.8rem;font-weight:700;box-shadow:0 20px 40px -12px rgba(0,0,0,.35);display:flex;align-items:center;gap:.55rem;animation:float 5s ease-in-out infinite}
+.float-tag small{display:block;color:var(--muted);font-weight:600;font-size:.7rem}
+.float-tag .dot{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:1.05rem}
+.ft1{left:-96px;bottom:120px}.ft2{right:-92px;top:120px;animation-delay:-2.5s}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+/* ---------- LOGOS ---------- */
+.logos{padding:46px 0;border-bottom:1px solid var(--line)}
+.logos p{text-align:center;color:var(--muted);font-weight:700;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;margin:0 0 22px}
+.marquee{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.track{display:flex;gap:64px;align-items:center;width:max-content;animation:scroll 40s linear infinite}
+.track img{height:44px;width:auto;filter:grayscale(1);opacity:.7;transition:all .3s}.track img:hover{filter:none;opacity:1}
+@keyframes scroll{to{transform:translateX(-50%)}}
+
+/* ---------- FEATURES ---------- */
+.features{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px}
+.feat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px;transition:transform .3s,box-shadow .3s}
+.feat:hover{transform:translateY(-6px);box-shadow:0 24px 50px -20px rgba(13,27,22,.25)}
+.feat .ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:1.4rem;background:linear-gradient(135deg,#e8fff3,#d2f7e4);margin-bottom:16px}
+.feat h3{margin:0 0 .45rem;font-size:1.05rem}.feat p{margin:0;color:var(--muted);font-size:.93rem;line-height:1.55}
+
+/* ---------- SECTORS ---------- */
+.sectors-sec{background:var(--soft)}
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:50px}
+.scard{position:relative;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;cursor:pointer;font:inherit;color:inherit;transition:all .3s;overflow:hidden}
+.scard::after{content:"";position:absolute;inset:auto -40% -60% auto;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.18),transparent 70%);transition:transform .4s}
+.scard:hover{transform:translateY(-6px);border-color:#bfead4;box-shadow:0 24px 50px -22px rgba(14,159,110,.45)}.scard:hover::after{transform:scale(1.4)}
+.scard .em{font-size:2rem}.scard h3{margin:.8rem 0 .3rem;font-size:1.12rem}.scard p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5}
+.scard .go{margin-top:1rem;font-weight:700;color:var(--emerald-2);font-size:.88rem}
+.sector-detail{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:24px;background:var(--night);color:#fff;border-radius:28px;padding:36px;position:relative;overflow:hidden}
+.sector-detail::before{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.35),transparent 65%)}
+.sector-detail h3{font-size:1.6rem;margin:.3rem 0 .6rem;letter-spacing:-.02em}
+.sector-detail ul{list-style:none;padding:0;margin:0;display:grid;gap:.7rem}
+.sector-detail li{display:flex;gap:.6rem;align-items:flex-start;color:rgba(255,255,255,.85)}
+.sector-detail li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;background:rgba(37,211,102,.2);color:var(--wa);display:grid;place-items:center;font-weight:800;font-size:.8rem}
+.faq-mini{display:grid;gap:.7rem;position:relative}
+.faq-mini div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px 16px}
+.faq-mini b{display:block;margin-bottom:.3rem;color:#c9ffe2}.faq-mini span{color:rgba(255,255,255,.78);font-size:.92rem;line-height:1.5}
+
+/* ---------- STEPS ---------- */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px;counter-reset:s}
+.step{position:relative;padding:28px 24px;border-radius:var(--radius);border:1px solid var(--line);background:#fff}
+.step::before{counter-increment:s;content:"0" counter(s);font-size:2.4rem;font-weight:800;letter-spacing:-.04em;background:linear-gradient(135deg,var(--emerald),#a7f3d0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.step h3{margin:.6rem 0 .4rem;font-size:1.08rem}.step p{margin:0;color:var(--muted);font-size:.93rem;line-height:1.55}
+
+/* ---------- CONTROL (panel preview) ---------- */
+.control{background:linear-gradient(180deg,#fff,var(--soft))}
+.control .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;align-items:center}
+.checks{list-style:none;padding:0;margin:1.6rem 0 0;display:grid;gap:.9rem}
+.checks li{display:flex;gap:.7rem;align-items:flex-start;font-weight:600}.checks li span{color:var(--muted);font-weight:500;display:block;font-size:.93rem}
+.checks li::before{content:"";flex:none;width:24px;height:24px;border-radius:8px;background:var(--wa) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304210f' stroke-width='3'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/14px no-repeat}
+.dash{background:#0b1713;border-radius:24px;padding:14px;box-shadow:var(--shadow);color:#e6f2ee}
+.dash .bar{display:flex;gap:6px;padding:4px 6px 12px}.dash .bar i{width:11px;height:11px;border-radius:50%;background:#2b3a35}.dash .bar i:first-child{background:#ff5f57}.dash .bar i:nth-child(2){background:#febc2e}.dash .bar i:nth-child(3){background:#28c840}
+.dash .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.dash .kp div{background:#122520;border-radius:12px;padding:10px}.dash .kp small{color:#8fb3a8;font-size:.68rem;font-weight:700}.dash .kp b{display:block;font-size:1.25rem}
+.dash .bd{display:grid;grid-template-columns:.9fr 1.3fr;gap:8px}
+.dash .ls{background:#122520;border-radius:12px;padding:6px}
+.dash .ls div{padding:8px;border-radius:9px;font-size:.78rem}.dash .ls div.on{background:#1b3a31}.dash .ls small{display:block;color:#8fb3a8}
+.dash .cv{background:#122520;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:.76rem}
+.dash .cv .h{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.dash .cv .h span{background:#f59e0b;color:#2b1700;border-radius:8px;padding:3px 8px;font-size:.68rem}
+.dash .b1{align-self:flex-start;background:#1e332d;border-radius:9px;padding:6px 8px;max-width:85%}.dash .b2{align-self:flex-end;background:#14532d;border-radius:9px;padding:6px 8px;max-width:85%}
+.tagu{display:inline-block;background:#ef4444;color:#fff;border-radius:6px;padding:1px 6px;font-size:.62rem;font-weight:800;margin-right:4px}
+
+/* ---------- SECURITY ---------- */
+.sec-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:50px}
+.sec{border-radius:var(--radius);padding:28px;background:var(--night);color:#fff;position:relative;overflow:hidden}
+.sec::after{content:"";position:absolute;right:-60px;bottom:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(37,211,102,.28),transparent 70%)}
+.sec .ico{font-size:1.6rem}.sec h3{margin:.8rem 0 .4rem}.sec p{margin:0;color:rgba(255,255,255,.72);line-height:1.55;font-size:.94rem}
+
+/* ---------- TESTIMONIALS / GALLERY ---------- */
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:46px}
+.tcard{border:1px solid var(--line);border-radius:var(--radius);padding:26px;background:#fff}
+.tcard p{margin:0 0 1rem;line-height:1.6;font-size:1rem}.tcard .who{display:flex;gap:.7rem;align-items:center}
+.tcard .who img,.tcard .who .ph{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--soft);display:grid;place-items:center;font-weight:800}
+.tcard small{color:var(--muted)}
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:36px}
+.gallery img{border-radius:18px;aspect-ratio:4/3;object-fit:cover;width:100%}
+
+/* ---------- PLANS ---------- */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:56px;align-items:stretch}
+.plan{border:1px solid var(--line);border-radius:28px;padding:32px;background:#fff;display:flex;flex-direction:column}
+.plan.hl{background:var(--night);color:#fff;border-color:transparent;box-shadow:var(--shadow),0 0 0 2px rgba(37,211,102,.5);transform:translateY(-12px);position:relative}
+.plan.hl .badge{position:absolute;top:-14px;left:32px;background:var(--wa);color:#04210f;font-weight:800;font-size:.75rem;padding:.35rem .8rem;border-radius:999px}
+.plan h3{margin:0;font-size:1.3rem}.plan .tg{color:var(--muted);font-size:.93rem;margin:.3rem 0 1.2rem}.plan.hl .tg{color:rgba(255,255,255,.65)}
+.price{font-size:2.6rem;font-weight:800;letter-spacing:-.04em}.price small{font-size:.95rem;font-weight:600;color:var(--muted)}.plan.hl .price small{color:rgba(255,255,255,.6)}
+.plan ul{list-style:none;padding:0;margin:1.4rem 0 1.8rem;display:grid;gap:.7rem;flex:1}
+.plan li{display:flex;gap:.6rem;font-size:.95rem}.plan li::before{content:"✓";color:var(--emerald-2);font-weight:800}.plan.hl li::before{color:var(--wa)}
+.plan .btn{justify-content:center}
+.note{text-align:center;color:var(--muted);font-size:.88rem;margin-top:26px}
+
+/* ---------- FAQ ---------- */
+.faq{max-width:820px;margin:46px auto 0;display:grid;gap:12px}
+.faq details{border:1px solid var(--line);border-radius:18px;padding:18px 22px;background:#fff;transition:box-shadow .3s}
+.faq details[open]{box-shadow:0 20px 40px -24px rgba(13,27,22,.3)}
+.faq summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:1rem;font-size:1.02rem}
+.faq summary::after{content:"+";font-size:1.4rem;line-height:1;color:var(--emerald-2);transition:transform .3s}.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{color:var(--muted);line-height:1.65;margin:.8rem 0 0}
+
+/* ---------- CTA / FORM ---------- */
+.cta{background:radial-gradient(800px 400px at 90% 0%,rgba(37,211,102,.3),transparent 60%),var(--night);color:#fff;border-radius:36px;padding:56px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.cta h2{font-size:clamp(1.8rem,3.6vw,2.7rem);letter-spacing:-.03em;line-height:1.1;margin:0 0 1rem}
+.cta p{color:rgba(255,255,255,.75);line-height:1.6}
+.form{background:#fff;color:var(--ink);border-radius:24px;padding:26px;display:grid;gap:.75rem}
+.form input,.form select,.form textarea{width:100%;padding:.85rem 1rem;border:1px solid var(--line);border-radius:14px;font:inherit;background:var(--soft)}
+.form textarea{min-height:84px;resize:vertical}.form .hp{display:none}
+.form .row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.form .ok{background:#e8fbf1;border-radius:14px;padding:1rem;font-weight:600;color:#065f46}
+footer{padding:56px 0 40px;color:var(--muted);font-size:.9rem}
+footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:28px}
+.fab{position:fixed;right:22px;bottom:22px;z-index:60;width:62px;height:62px;border-radius:50%;background:var(--wa);display:grid;place-items:center;box-shadow:0 18px 40px -10px rgba(37,211,102,.7);animation:float 4s ease-in-out infinite}
+.fab::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--wa);animation:ring 2s infinite}
+@keyframes ring{from{transform:scale(1);opacity:.8}to{transform:scale(1.6);opacity:0}}
+
+@media (max-width:1024px){
+  .navlinks+.btn{margin-left:auto}
+  .hero .wrap,.control .wrap,.cta,.sector-detail{grid-template-columns:1fr}
+  .features,.sgrid,.steps{grid-template-columns:repeat(2,1fr)}
+  .plans,.sec-grid,.tgrid{grid-template-columns:1fr}.plan.hl{transform:none}
+  .ft1,.ft2{display:none}.navlinks{display:none}
+  .hero{padding-top:120px}.hero .copy{text-align:center}.hero p.sub{margin:0 auto}.hero .ctas,.trust{justify-content:center}
+}
+@media (max-width:600px){
+  section{padding:80px 0}.features,.sgrid,.steps,.gallery{grid-template-columns:1fr}
+  .phone{width:min(330px,calc(100vw - 32px));height:640px}
+  .cta{padding:30px 20px;border-radius:26px}.form .row{grid-template-columns:1fr}
+  nav .btn span{display:none}.dash .kp{grid-template-columns:repeat(2,1fr)}.dash .bd{grid-template-columns:1fr}
+  .sector-detail{padding:24px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav id="nav"><div class="wrap">
+  <a class="brand" href="#"><i>💬</i><span id="brandName">BioMarketing</span></a>
+  <div class="navlinks"><a href="#sectores">Sectores</a><a href="#como">Cómo funciona</a><a href="#planes">Planes</a><a href="#faq">Preguntas</a></div>
+  <a class="btn btn-wa waLink" href="#contacto" data-msg="Hola, quiero información del agente de WhatsApp con IA">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>
+    <span>Hablar con un asesor</span></a>
+</div></nav>
+
+<!-- ================= HERO ================= -->
+<header class="hero">
+  <div class="wrap">
+    <div class="copy">
+      <span class="pill"><b>NUEVO</b> API oficial de WhatsApp Business + IA</span>
+      <h1 id="heroTitle">Tu WhatsApp atendiendo y vendiendo <em>24/7</em> con inteligencia artificial</h1>
+      <p class="sub" id="heroSub"></p>
+      <div class="ctas">
+        <a class="btn btn-wa waLink" href="#contacto" data-msg="Hola, quiero el agente de WhatsApp con IA para mi negocio">Quiero mi agente →</a>
+        <a class="btn btn-ghost" href="#sectores">Ver cómo funciona en mi sector</a>
+      </div>
+      <div class="trust">
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>API oficial de Meta</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>Responde en segundos</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>Humano cuando se necesita</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>Datos cifrados</span>
+      </div>
+    </div>
+
+    <div class="stage" id="demo">
+      <div class="sector-chips" id="chips"></div>
+      <div class="glow"></div>
+      <div style="position:relative">
+        <span class="live-badge" id="liveBadge" hidden>● DEMO EN VIVO · escríbele</span>
+        <div class="float-tag ft1"><span class="dot" style="background:#e8fff3">⚡</span><div>Respuesta en segundos<small>24 horas, 7 días</small></div></div>
+        <div class="float-tag ft2"><span class="dot" style="background:#fff4dc">📅</span><div id="ftText">Cita agendada<small>sin intervención humana</small></div></div>
+        <div class="phone"><div class="screen">
+          <div class="statusbar"><span id="clock">9:41</span><span>▂▄▆ 🔋</span></div>
+          <div class="wa-head">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+            <div class="av" id="avatar">🩺</div>
+            <div><div class="nm"><span id="bizName">Clínica Vital</span>
+              <svg width="15" height="15" viewBox="0 0 24 24"><path fill="#25d366" d="M12 1l2.6 2.2 3.4-.4 1 3.3 3 1.7-1 3.3 1 3.2-3 1.7-1 3.3-3.4-.4L12 23l-2.6-2.1-3.4.4-1-3.3-3-1.7 1-3.3-1-3.2 3-1.7 1-3.3 3.4.4z"/><path d="M7.5 12.2l3 3 6-6" stroke="#fff" stroke-width="2.2" fill="none"/></svg></div>
+              <div class="st" id="status">en línea</div></div>
+            <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg></div>
+          </div>
+          <div class="chatbg" id="chat"></div>
+          <form class="wa-input" id="chatForm" autocomplete="off">
+            <div class="box"><span>🙂</span><input id="chatInput" placeholder="Escribe un mensaje" maxlength="400"><span>📎</span></div>
+            <button class="send" aria-label="Enviar"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+          </form>
+        </div></div>
+      </div>
+      <div class="ask" id="ask"></div>
+    </div>
+  </div>
+</header>
+
+<div class="logos" id="logosSec" hidden><div class="wrap"><p>Empresas que ya automatizan su WhatsApp con nosotros</p><div class="marquee"><div class="track" id="logos"></div></div></div></div>
+
+<!-- ================= FEATURES ================= -->
+<section id="beneficios"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Qué hace tu agente</span>
+  <h2 class="title">Un asesor que nunca duerme,<br>nunca deja en visto y siempre vende</h2>
+  <p class="lead">Entrenado con la información real de tu negocio. Habla como tu mejor asesor y sabe cuándo pasarle el cliente a tu equipo.</p></div>
+  <div class="features">
+    <div class="feat reveal"><div class="ico">⚡</div><h3>Respuesta inmediata 24/7</h3><p>Cada cliente recibe atención en segundos, también de noche, fines de semana y festivos.</p></div>
+    <div class="feat reveal"><div class="ico">📅</div><h3>Agenda y toma pedidos</h3><p>Registra citas, reservas, cotizaciones y pedidos completos, listos para tu equipo.</p></div>
+    <div class="feat reveal"><div class="ico">🎯</div><h3>Captura clientes potenciales</h3><p>Guarda nombre, ciudad e interés de cada persona para que tu equipo cierre la venta.</p></div>
+    <div class="feat reveal"><div class="ico">🙋</div><h3>Pasa a un humano</h3><p>Quejas, pagos o casos especiales llegan a tu equipo con un resumen y alerta inmediata.</p></div>
+    <div class="feat reveal"><div class="ico">📸</div><h3>Lee fotos y PDF</h3><p>Entiende órdenes, comprobantes, referencias de productos y documentos que te envían.</p></div>
+    <div class="feat reveal"><div class="ico">🔘</div><h3>Botones interactivos</h3><p>Opciones rápidas nativas de WhatsApp que guían al cliente hasta la compra.</p></div>
+    <div class="feat reveal"><div class="ico">🔔</div><h3>Recordatorios</h3><p>Plantillas aprobadas por Meta para recordar citas, pagos y seguimientos.</p></div>
+    <div class="feat reveal"><div class="ico">📊</div><h3>Panel en tiempo real</h3><p>Todas las conversaciones, citas y alertas en un solo lugar, desde el celular o el computador.</p></div>
+  </div>
+</div></section>
+
+<!-- ================= SECTORS ================= -->
+<section class="sectors-sec" id="sectores"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Elige tu sector</span>
+  <h2 class="title">¿Qué negocio quieres automatizar?</h2>
+  <p class="lead">Selecciona tu sector y mira al agente atendiendo un cliente real en el teléfono de arriba. Luego, escríbele tú mismo.</p></div>
+  <div class="sgrid" id="sgrid"></div>
+  <div class="sector-detail reveal" id="sdetail"></div>
+</div></section>
+
+<!-- ================= HOW ================= -->
+<section id="como"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Cómo funciona</span>
+  <h2 class="title">Tu agente funcionando en pocos días</h2>
+  <p class="lead">Nosotros hacemos todo el trabajo técnico. Tú solo nos cuentas cómo funciona tu negocio.</p></div>
+  <div class="steps">
+    <div class="step reveal"><h3>Diagnóstico</h3><p>Entendemos tus preguntas frecuentes, productos, precios y procesos de venta o agenda.</p></div>
+    <div class="step reveal"><h3>Conexión oficial</h3><p>Conectamos tu número a la API oficial de WhatsApp Business de Meta, con tu nombre verificado.</p></div>
+    <div class="step reveal"><h3>Entrenamiento</h3><p>Configuramos la personalidad y el conocimiento del agente, y lo probamos contigo.</p></div>
+    <div class="step reveal"><h3>Lanzamiento y mejora</h3><p>Sale en vivo y lo seguimos afinando con las conversaciones reales cada mes.</p></div>
+  </div>
+</div></section>
+
+<!-- ================= CONTROL ================= -->
+<section class="control"><div class="wrap">
+  <div class="reveal">
+    <span class="eyebrow">● Tú tienes el control</span>
+    <h2 class="title">La IA atiende. Tu equipo cierra.</h2>
+    <p class="lead">Un panel profesional con todas las conversaciones. Toma el control de cualquier chat con un clic y devuélveselo al agente cuando quieras.</p>
+    <ul class="checks">
+      <li><div>Bandeja de entrada en tiempo real<span>Mira cada conversación mientras ocurre.</span></div></li>
+      <li><div>Alertas de casos urgentes<span>El agente te avisa cuando un cliente necesita a una persona.</span></div></li>
+      <li><div>Citas y pedidos organizados<span>Confirma, atiende o cancela desde el panel.</span></div></li>
+      <li><div>Conexión con tus herramientas<span>Google Sheets, CRM, n8n, Make o Zapier.</span></div></li>
+    </ul>
+  </div>
+  <div class="dash reveal">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="kp"><div><small>Conversaciones</small><b>128</b></div><div><small>Respuestas IA</small><b>342</b></div><div><small>Citas</small><b>27</b></div><div><small>Para humano</small><b>3</b></div></div>
+    <div class="bd">
+      <div class="ls"><div class="on"><b>Laura Gómez</b><small>Sí, el sábado temprano</small></div><div><b><span class="tagu">URGENTE</span>Carlos R.</b><small>Necesito hablar con alguien</small></div><div><b>Tienda La 70</b><small>¿Precio por 24 unidades?</small></div><div><b>Andrea M.</b><small>¡Gracias! 🙌</small></div></div>
+      <div class="cv"><div class="h">Laura Gómez <span>✋ Tomar control</span></div>
+        <div class="b1">¿Necesito ayuno para el perfil lipídico?</div>
+        <div class="b2">Sí, 12 horas de ayuno 🧪 ¿Te agendo la toma de muestra?</div>
+        <div class="b1">Sí, el sábado temprano</div>
+        <div class="b2">¡Listo Laura! ✅ Solicitud #1048 registrada.</div></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ================= SECURITY ================= -->
+<section style="padding-top:40px"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Confianza y seguridad</span>
+  <h2 class="title">Profesional, legal y sin riesgos para tu número</h2></div>
+  <div class="sec-grid">
+    <div class="sec reveal"><div class="ico">🛡️</div><h3>API oficial de Meta</h3><p>Nada de apps piratas ni WhatsApp Web automatizado, que son las que provocan bloqueos. Usamos la plataforma oficial de WhatsApp Business.</p></div>
+    <div class="sec reveal"><div class="ico">🔒</div><h3>Datos protegidos</h3><p>Credenciales cifradas, verificación de cada mensaje y manejo de datos personales conforme a la Ley 1581 de 2012 (Habeas Data).</p></div>
+    <div class="sec reveal"><div class="ico">🤝</div><h3>IA con supervisión humana</h3><p>El agente responde solo con tu información, no inventa precios y pasa a tu equipo lo que no puede resolver.</p></div>
+  </div>
+</div></section>
+
+<section id="testimonios" hidden><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Clientes</span><h2 class="title">Lo que dicen nuestros clientes</h2></div>
+  <div class="tgrid" id="tgrid"></div>
+  <div class="gallery" id="gallery"></div>
+</div></section>
+
+<!-- ================= PLANS ================= -->
+<section class="sectors-sec" id="planes"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Planes</span>
+  <h2 class="title">Una inversión que se paga sola</h2>
+  <p class="lead">Mensualidad fija, sin cláusula de permanencia. Cancela con 15 días de aviso.</p></div>
+  <div class="plans" id="plans"></div>
+  <p class="note">Valores en pesos colombianos. Los mensajes de plantilla que cobra Meta (campañas y recordatorios fuera de la ventana de 24 h) se facturan aparte según su tarifa vigente.</p>
+</div></section>
+
+<!-- ================= FAQ ================= -->
+<section id="faq"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">● Preguntas frecuentes</span><h2 class="title">Resolvemos tus dudas</h2></div>
+  <div class="faq">
+    <details><summary>¿Me pueden bloquear el número?</summary><p>Los bloqueos ocurren casi siempre por usar aplicaciones no oficiales o por enviar mensajes masivos que la gente reporta. Nosotros usamos la API oficial de Meta, respetamos la ventana de 24 horas, las plantillas aprobadas y las solicitudes de "BAJA". Así el riesgo es mínimo, siempre que se cumplan las políticas de WhatsApp.</p></details>
+    <details><summary>¿Necesito un número nuevo?</summary><p>Puedes usar tu número actual o uno nuevo. Ese número queda conectado a la API oficial y ya no se usa en la app de WhatsApp Business del celular. Tu equipo atiende desde nuestro panel.</p></details>
+    <details><summary>¿Qué pasa si la IA no sabe responder algo?</summary><p>No inventa: lo dice con naturalidad, toma los datos del cliente y te lo pasa con una alerta para que tu equipo continúe la conversación.</p></details>
+    <details><summary>¿Puedo responder yo en cualquier momento?</summary><p>Sí. Desde el panel tomas el control de cualquier chat con un clic; el agente se pausa para ese cliente hasta que se lo devuelvas.</p></details>
+    <details><summary>¿Cuánto tarda la implementación?</summary><p>Normalmente entre 2 y 7 días hábiles, dependiendo de la verificación de tu negocio en Meta y de la información que nos compartas.</p></details>
+    <details><summary>¿Hay costos adicionales?</summary><p>Meta no cobra por responder a quien te escribe dentro de 24 horas. Sí cobra por mensajes de plantilla (campañas, recordatorios fuera de esa ventana), según su tarifa vigente. Te lo explicamos claro antes de empezar.</p></details>
+    <details><summary>¿Sirve para el sector salud?</summary><p>Sí. Tiene reglas especiales: no diagnostica, pide autorización de datos antes de solicitarlos y deriva emergencias a la línea 123 con alerta urgente a tu equipo.</p></details>
+  </div>
+</div></section>
+
+<!-- ================= CTA ================= -->
+<section id="contacto" style="padding-top:20px"><div class="wrap">
+  <div class="cta reveal">
+    <div>
+      <span class="eyebrow" style="color:var(--mint)">● Empieza hoy</span>
+      <h2>Agenda una demo personalizada con tu propio negocio</h2>
+      <p>Déjanos tus datos y te mostramos el agente funcionando con la información de tu empresa. Sin compromiso.</p>
+      <p style="margin-top:1.4rem"><a class="btn btn-wa waLink" href="#" data-msg="Hola, quiero agendar una demo del agente de WhatsApp con IA">Prefiero escribir por WhatsApp →</a></p>
+    </div>
+    <form class="form" id="leadForm">
+      <div class="row"><input name="name" placeholder="Tu nombre" required maxlength="120"><input name="phone" placeholder="WhatsApp (ej: 300 123 4567)" required maxlength="20"></div>
+      <div class="row"><input name="company" placeholder="Empresa" maxlength="120"><select name="sector" id="leadSector"></select></div>
+      <textarea name="message" placeholder="¿Qué te gustaría automatizar?" maxlength="1000"></textarea>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off">
+      <button class="btn btn-dark" style="justify-content:center">Quiero mi demo personalizada</button>
+      <div id="leadMsg"></div>
+    </form>
+  </div>
+</div></section>
+
+<footer><div class="wrap"><div><b id="footName">BioMarketing</b> · Agentes de WhatsApp con inteligencia artificial<br><span id="footCity"></span></div><div>WhatsApp es una marca de Meta Platforms, Inc. Servicio prestado mediante la API oficial de WhatsApp Business Platform.</div></div></footer>
+
+<a class="fab waLink" href="#contacto" data-msg="Hola, quiero información del agente de WhatsApp con IA" aria-label="WhatsApp"><svg width="30" height="30" viewBox="0 0 24 24" fill="#04210f"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg></a>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmtWA = (t) => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(^|\s)_([^_\n]+)_/g, "$1<i>$2</i>").replace(/\n/g, "<br>");
+const cop = (n) => "$" + Math.round(n).toLocaleString("es-CO");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let SITE = null, SECTOR = null, RUN = 0, LIVE = false, BUSY = false;
+const chats = {}; // por sector: [{from, text}]
+
+function now() { return new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" }).replace(/\s?([ap])\.?\s?m\.?/i, " $1. m."); }
+function setStatus(t) { $("#status").textContent = t; }
+
+function bubble(from, text, opts = {}) {
+  const chat = $("#chat");
+  const last = chat.lastElementChild;
+  const first = !(last && last.classList.contains("msg") && last.classList.contains(from === "user" ? "out" : "in"));
+  const el = document.createElement("div");
+  el.className = `msg ${from === "user" ? "out" : "in"}${first ? " first" : ""}`;
+  let html = fmtWA(text);
+  if (opts.card) html += `<div class="card-msg"><div class="ct">${esc(opts.card.title)}</div><div class="cl">${opts.card.lines.map((l) => `<div>${esc(l)}</div>`).join("")}</div></div>`;
+  html += `<span class="meta">${now()}${from === "user" ? ' <svg class="ticks" width="16" height="11" viewBox="0 0 16 11"><path d="M11.1.6 4.8 7 2.4 4.6l-1 1L4.8 9l7.3-7.4zM14.6.6 8.3 7l-.7-.7-1 1L8.3 9l7.3-7.4z" fill="currentColor"/></svg>' : ""}</span>`;
+  el.innerHTML = html;
+  chat.appendChild(el);
+  if (opts.buttons?.length) {
+    const b = document.createElement("div");
+    b.className = "btns";
+    b.innerHTML = opts.buttons.map((x) => `<button type="button">↩ ${esc(x)}</button>`).join("");
+    b.querySelectorAll("button").forEach((btn, i) => (btn.onclick = () => userSays(opts.buttons[i])));
+    chat.appendChild(b);
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+function typing(on) {
+  const chat = $("#chat");
+  chat.querySelector(".typing")?.remove();
+  setStatus(on ? "escribiendo…" : "en línea");
+  if (on) { const t = document.createElement("div"); t.className = "typing"; t.innerHTML = "<i></i><i></i><i></i>"; chat.appendChild(t); chat.scrollTop = chat.scrollHeight; }
+}
+
+function resetChat() {
+  $("#chat").innerHTML = `<div class="day">HOY</div><div class="secure">🔒 Los mensajes y llamadas están cifrados de extremo a extremo. Esta es una conversación de demostración.</div>`;
+}
+
+async function playScript(sector) {
+  const run = ++RUN;
+  resetChat(); setStatus("en línea");
+  chats[sector.id] = [];
+  await sleep(500);
+  for (const m of sector.script) {
+    if (run !== RUN) return;
+    if (m.from === "user") {
+      await sleep(reduce ? 100 : 900 + m.text.length * 12);
+      if (run !== RUN) return;
+    } else {
+      typing(true);
+      await sleep(reduce ? 150 : Math.min(2600, 900 + m.text.length * 14));
+      if (run !== RUN) return;
+      typing(false);
+    }
+    if (run !== RUN) return;
+    bubble(m.from, m.text, m);
+    chats[sector.id].push({ from: m.from, text: m.card ? m.text + "\n" + m.card.title + ": " + m.card.lines.join(", ") : m.text });
+    await sleep(reduce ? 100 : 500);
+  }
+  if (run === RUN) { $("#chatInput").placeholder = LIVE ? "Escríbele tú… (demo en vivo)" : "Escribe un mensaje"; }
+}
+
+async function userSays(text) {
+  text = String(text).trim();
+  if (!text || BUSY || !SECTOR) return;
+  RUN++; // detiene el guion si estaba corriendo
+  typing(false);
+  const h = (chats[SECTOR.id] ||= []);
+  bubble("user", text); h.push({ from: "user", text });
+  BUSY = true;
+  await sleep(350); typing(true);
+  let reply = null;
+  const faq = SECTOR.faqs.find((f) => f.q.toLowerCase() === text.toLowerCase());
+  if (faq && !LIVE) { await sleep(1200); reply = faq.a; }
+  else if (LIVE) {
+    try {
+      const r = await fetch("/api/public/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sector: SECTOR.id, messages: h.slice(-10) }) });
+      const j = await r.json(); reply = j.reply || j.error;
+    } catch { reply = null; }
+  }
+  if (!reply) { await sleep(900); reply = faq ? faq.a : `¡Gracias por escribir! 😊 Esta es una demostración. Para ver el agente respondiendo con *la información de tu negocio*, escríbenos y te lo mostramos en vivo.`; }
+  typing(false); bubble("bot", reply); h.push({ from: "bot", text: reply });
+  BUSY = false;
+}
+
+function selectSector(id, scroll) {
+  const s = SITE.sectors.find((x) => x.id === id) || SITE.sectors[0];
+  SECTOR = s;
+  document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.id === s.id));
+  $("#avatar").textContent = s.icon;
+  $("#bizName").textContent = s.demoBusiness.replace(/\s*\(demo\)\s*/i, "");
+  $("#ftText").innerHTML = `${s.id === "salud" || s.id === "belleza" ? "Cita agendada" : s.id === "inmobiliaria" ? "Visita agendada" : s.id === "educacion" ? "Cupo reservado" : "Pedido tomado"}<small>sin intervención humana</small>`;
+  $("#ask").innerHTML = `<div class="ask-label">Pregúntale:</div>` + s.faqs.map((f) => `<button class="chip-q" type="button">${esc(f.q)}</button>`).join("");
+  $("#ask").querySelectorAll(".chip-q").forEach((b, i) => (b.onclick = () => userSays(s.faqs[i].q)));
+  $("#sdetail").innerHTML = `<div style="position:relative"><span class="eyebrow" style="color:var(--mint)">${esc(s.icon)} ${esc(s.name)} · ${esc(s.examples)}</span>
+      <h3>${esc(s.headline)}</h3><ul>${s.benefits.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+      <p style="margin-top:1.4rem"><a class="btn btn-wa" href="${waHref(`Hola, quiero el agente de WhatsApp con IA para mi negocio del sector ${s.name}`)}" target="_blank" rel="noopener">Lo quiero para mi negocio →</a></p></div>
+    <div class="faq-mini"><span class="eyebrow" style="color:var(--mint)">Preguntas que responde solo</span>${s.faqs.map((f) => `<div><b>${esc(f.q)}</b><span>${fmtWA(f.a)}</span></div>`).join("")}</div>`;
+  document.querySelectorAll(".scard").forEach((c) => c.style.outline = c.dataset.id === s.id ? "2px solid var(--wa)" : "");
+  playScript(s);
+  if (scroll) document.getElementById("demo").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+}
+
+function waHref(msg) {
+  const n = (SITE?.agency_whatsapp || "").replace(/\D/g, "");
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : "#contacto";
+}
+
+async function init() {
+  try { SITE = await (await fetch("/api/public/site")).json(); } catch { return; }
+  LIVE = !!SITE.demo_live;
+  $("#liveBadge").hidden = !LIVE;
+  document.title = `${SITE.agency_name} · Agente de WhatsApp con IA para tu negocio`;
+  ["#brandName", "#footName"].forEach((s) => ($(s).textContent = SITE.agency_name));
+  $("#footCity").textContent = [SITE.agency_city, SITE.agency_email].filter(Boolean).join(" · ");
+  if (SITE.hero_title) $("#heroTitle").innerHTML = esc(SITE.hero_title).replace(/24\/7/, "<em>24/7</em>");
+  $("#heroSub").textContent = SITE.hero_subtitle;
+  document.querySelectorAll(".waLink").forEach((a) => {
+    const href = waHref(a.dataset.msg || "Hola");
+    a.href = href; if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; }
+  });
+
+  $("#chips").innerHTML = SITE.sectors.map((s) => `<button class="chip" type="button" data-id="${esc(s.id)}">${esc(s.icon)} ${esc(s.name)}</button>`).join("");
+  $("#chips").onclick = (e) => { const c = e.target.closest(".chip"); if (c) selectSector(c.dataset.id); };
+  $("#sgrid").innerHTML = SITE.sectors.map((s) => `<button class="scard reveal" type="button" data-id="${esc(s.id)}"><div class="em">${esc(s.icon)}</div><h3>${esc(s.name)}</h3><p>${esc(s.examples)}</p><div class="go">Ver al agente en acción →</div></button>`).join("");
+  $("#sgrid").onclick = (e) => { const c = e.target.closest(".scard"); if (c) selectSector(c.dataset.id, true); };
+  $("#leadSector").innerHTML = `<option value="">Sector</option>` + SITE.sectors.map((s) => `<option>${esc(s.name)}</option>`).join("") + "<option>Otro</option>";
+
+  if (SITE.logos?.length) { $("#logosSec").hidden = false; const imgs = SITE.logos.map((u) => `<img src="${esc(u)}" alt="Logo de cliente" loading="lazy">`).join(""); $("#logos").innerHTML = imgs + imgs; }
+  if (SITE.testimonials?.length || SITE.gallery?.length) {
+    $("#testimonios").hidden = false;
+    $("#tgrid").innerHTML = (SITE.testimonials || []).map((t) => `<div class="tcard reveal"><p>“${esc(t.text)}”</p><div class="who">${t.photo ? `<img src="${esc(t.photo)}" alt="">` : `<div class="ph">${esc((t.name || "?")[0])}</div>`}<div><b>${esc(t.name)}</b><br><small>${esc(t.role)}</small></div></div></div>`).join("");
+    $("#gallery").innerHTML = (SITE.gallery || []).map((u) => `<img src="${esc(u)}" alt="" loading="lazy" class="reveal">`).join("");
+  }
+  $("#plans").innerHTML = (SITE.plans || []).map((p) => `<div class="plan reveal ${p.highlight ? "hl" : ""}">${p.highlight ? '<span class="badge">⭐ Más elegido</span>' : ""}
+      <h3>${esc(p.name)}</h3><div class="tg">${esc(p.tagline)}</div>
+      <div class="price">${cop(p.price)}<small> /mes</small></div>${p.setup ? `<small style="opacity:.7">+ ${cop(p.setup)} de configuración</small>` : ""}
+      <ul>${(p.features || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
+      <a class="btn ${p.highlight ? "btn-wa" : "btn-dark"}" href="${waHref(`Hola, me interesa el plan ${p.name} del agente de WhatsApp con IA`)}" ${SITE.agency_whatsapp ? 'target="_blank" rel="noopener"' : ""}>Quiero el plan ${esc(p.name)}</a></div>`).join("");
+
+  setupReveal();
+  selectSector(SITE.sectors[0].id);
+}
+
+function setupReveal() {
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+  document.querySelectorAll(".reveal:not(.in)").forEach((el) => io.observe(el));
+}
+
+$("#chatForm").onsubmit = (e) => { e.preventDefault(); const v = $("#chatInput").value; $("#chatInput").value = ""; userSays(v); };
+$("#leadForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  const r = await fetch("/api/public/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  const j = await r.json().catch(() => ({}));
+  $("#leadMsg").innerHTML = r.ok ? `<div class="ok">✅ ¡Gracias, ${esc(data.name)}! Te escribiremos por WhatsApp muy pronto.</div>` : `<div style="color:#b91c1c">${esc(j.error || "No se pudo enviar")}</div>`;
+  if (r.ok) e.target.reset();
+};
+addEventListener("scroll", () => $("#nav").classList.toggle("solid", scrollY > 30), { passive: true });
+setInterval(() => ($("#clock").textContent = new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", hour12: false })), 10000);
+$("#clock").textContent = new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", hour12: false });
+init();
+</script>
+</body>
+</html>

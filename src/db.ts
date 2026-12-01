@@ -14,9 +14,9 @@ CREATE TABLE IF NOT EXISTS tenants (
   id               TEXT PRIMARY KEY,           -- slug del cliente, ej: "lab-vida"
   name             TEXT NOT NULL,              -- nombre comercial
   business_type    TEXT NOT NULL DEFAULT 'salud',
-  phone_number_id  TEXT NOT NULL UNIQUE,       -- de Meta > WhatsApp > API Setup
+  phone_number_id  TEXT UNIQUE,                -- de Meta > WhatsApp > API Setup (puede quedar vacío al crear el cliente)
   waba_id          TEXT,
-  access_token_enc TEXT NOT NULL,              -- token permanente (System User), cifrado
+  access_token_enc TEXT,                       -- token permanente (System User), cifrado
   agent_name       TEXT NOT NULL DEFAULT 'Asistente',
   tone             TEXT NOT NULL DEFAULT 'cálido, profesional y breve',
   knowledge        TEXT NOT NULL DEFAULT '',   -- servicios, precios, preparación de exámenes, FAQs...
@@ -99,9 +99,9 @@ export interface Tenant {
   id: string;
   name: string;
   business_type: string;
-  phone_number_id: string;
+  phone_number_id: string | null;
   waba_id: string | null;
-  access_token_enc: string;
+  access_token_enc: string | null;
   agent_name: string;
   tone: string;
   knowledge: string;
@@ -162,6 +162,7 @@ export const tenants = {
     return db.prepare("SELECT * FROM tenants ORDER BY created_at DESC").all() as Tenant[];
   },
   accessToken(t: Tenant): string {
+    if (!t.access_token_enc) throw new Error(`El cliente ${t.id} no tiene token de WhatsApp configurado`);
     return decrypt(t.access_token_enc);
   },
   upsert(input: Partial<Omit<Tenant, "access_token_enc">> & { id: string; access_token?: string }): Tenant {
@@ -169,9 +170,10 @@ export const tenants = {
     const fields: Record<string, unknown> = { ...input };
     delete fields.access_token;
     if (input.access_token) fields.access_token_enc = encrypt(input.access_token);
+    if (fields.phone_number_id === "") fields.phone_number_id = null;
     if (!existing) {
-      if (!fields.access_token_enc) throw new Error("access_token es obligatorio al crear un cliente");
-      if (!fields.phone_number_id || !fields.name) throw new Error("name y phone_number_id son obligatorios");
+      if (!fields.name) throw new Error("El nombre del cliente es obligatorio");
+      if (!fields.phone_number_id) fields.phone_number_id = null;
       const cols = Object.keys(fields);
       db.prepare(`INSERT INTO tenants (${cols.join(",")}) VALUES (${cols.map((c) => "@" + c).join(",")})`).run(fields);
     } else {

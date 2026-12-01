@@ -10,7 +10,7 @@ function gemini(): GoogleGenAI {
     client = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY,
       httpOptions: {
-        timeout: 20_000, // nunca dejar a un paciente esperando indefinidamente
+        timeout: Number(process.env.GEMINI_TIMEOUT_MS ?? 12_000), // por intento: si se cuelga, reintenta rápido
         ...(process.env.GEMINI_API_BASE && { baseUrl: process.env.GEMINI_API_BASE }),
       },
     });

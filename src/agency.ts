@@ -1,0 +1,426 @@
+/**
+ * Módulo de la agencia: facturación mensual de cada cliente, recibos, contratos,
+ * suspensión automática por no pago, prospectos de la landing y ajustes del sitio.
+ */
+import crypto from "node:crypto";
+import { db, tenants, type Tenant } from "./db.js";
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS billing (
+  tenant_id      TEXT PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  legal_name     TEXT NOT NULL DEFAULT '',   -- razón social
+  nit            TEXT NOT NULL DEFAULT '',
+  contact_name   TEXT NOT NULL DEFAULT '',
+  contact_phone  TEXT NOT NULL DEFAULT '',   -- WhatsApp del dueño/encargado (para cobros y recibos)
+  contact_email  TEXT NOT NULL DEFAULT '',
+  city           TEXT NOT NULL DEFAULT '',
+  sector         TEXT NOT NULL DEFAULT '',
+  plan           TEXT NOT NULL DEFAULT 'Pro',
+  monthly_price  INTEGER NOT NULL DEFAULT 0, -- en pesos
+  setup_fee      INTEGER NOT NULL DEFAULT 0,
+  start_date     TEXT,
+  next_due_date  TEXT,                       -- AAAA-MM-DD
+  grace_days     INTEGER NOT NULL DEFAULT 3,
+  auto_suspend   INTEGER NOT NULL DEFAULT 1,
+  suspended_at   TEXT,
+  notes          TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id   TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  number      TEXT NOT NULL UNIQUE,          -- RC-000001
+  concept     TEXT NOT NULL,
+  amount      INTEGER NOT NULL,
+  method      TEXT NOT NULL DEFAULT 'Transferencia',
+  reference   TEXT NOT NULL DEFAULT '',
+  period_from TEXT,
+  period_to   TEXT,
+  paid_at     TEXT NOT NULL DEFAULT (date('now')),
+  token       TEXT NOT NULL UNIQUE,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS contracts (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id     TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  token         TEXT NOT NULL UNIQUE,
+  title         TEXT NOT NULL,
+  body          TEXT NOT NULL,               -- copia congelada del contrato con los datos del cliente
+  accepted_at   TEXT,
+  accepted_name TEXT,
+  accepted_doc  TEXT,
+  accepted_ip   TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS web_leads (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL,
+  phone      TEXT NOT NULL,
+  company    TEXT NOT NULL DEFAULT '',
+  sector     TEXT NOT NULL DEFAULT '',
+  message    TEXT NOT NULL DEFAULT '',
+  status     TEXT NOT NULL DEFAULT 'nuevo',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+
+// ---------------- Utilidades de fechas (zona Colombia) ----------------
+export function today(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }); // AAAA-MM-DD
+}
+export function addDays(date: string, days: number): string {
+  const d = new Date(date + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+export function daysBetween(from: string, to: string): number {
+  return Math.round((new Date(to + "T12:00:00Z").getTime() - new Date(from + "T12:00:00Z").getTime()) / 86_400_000);
+}
+export const money = (n: number) => "$" + Math.round(n).toLocaleString("es-CO");
+export const token = () => crypto.randomBytes(18).toString("base64url");
+
+// ---------------- Facturación ----------------
+export interface Billing {
+  tenant_id: string;
+  legal_name: string;
+  nit: string;
+  contact_name: string;
+  contact_phone: string;
+  contact_email: string;
+  city: string;
+  sector: string;
+  plan: string;
+  monthly_price: number;
+  setup_fee: number;
+  start_date: string | null;
+  next_due_date: string | null;
+  grace_days: number;
+  auto_suspend: number;
+  suspended_at: string | null;
+  notes: string;
+}
+
+export const BILLING_FIELDS = [
+  "legal_name", "nit", "contact_name", "contact_phone", "contact_email", "city", "sector", "plan",
+  "monthly_price", "setup_fee", "start_date", "next_due_date", "grace_days", "auto_suspend", "notes",
+] as const;
+
+export type BillingStatus = "al_dia" | "por_vencer" | "vence_hoy" | "en_gracia" | "suspendido" | "sin_fecha";
+
+export function billingStatus(b: Billing, t: Tenant): { status: BillingStatus; days: number | null } {
+  if (b.suspended_at && !t.active) return { status: "suspendido", days: b.next_due_date ? daysBetween(today(), b.next_due_date) : null };
+  if (!b.next_due_date) return { status: "sin_fecha", days: null };
+  const days = daysBetween(today(), b.next_due_date);
+  if (days > 5) return { status: "al_dia", days };
+  if (days > 0) return { status: "por_vencer", days };
+  if (days === 0) return { status: "vence_hoy", days };
+  return { status: "en_gracia", days };
+}
+
+export const billing = {
+  get(tenantId: string): Billing {
+    db.prepare("INSERT OR IGNORE INTO billing (tenant_id) VALUES (?)").run(tenantId);
+    return db.prepare("SELECT * FROM billing WHERE tenant_id = ?").get(tenantId) as Billing;
+  },
+  update(tenantId: string, patch: Partial<Billing>): Billing {
+    billing.get(tenantId);
+    const cols = Object.keys(patch).filter((k) => (BILLING_FIELDS as readonly string[]).includes(k));
+    if (cols.length) {
+      db.prepare(`UPDATE billing SET ${cols.map((c) => `${c} = @${c}`).join(", ")} WHERE tenant_id = @tenant_id`).run({
+        ...Object.fromEntries(cols.map((c) => [c, (patch as any)[c] === "" && /date/.test(c) ? null : (patch as any)[c]])),
+        tenant_id: tenantId,
+      });
+    }
+    return billing.get(tenantId);
+  },
+};
+
+function nextReceiptNumber(): string {
+  const row = db.prepare("SELECT MAX(id) AS n FROM payments").get() as { n: number | null };
+  return "RC-" + String((row.n ?? 0) + 1).padStart(6, "0");
+}
+
+export interface Payment {
+  id: number;
+  tenant_id: string;
+  number: string;
+  concept: string;
+  amount: number;
+  method: string;
+  reference: string;
+  period_from: string | null;
+  period_to: string | null;
+  paid_at: string;
+  token: string;
+  created_at: string;
+}
+
+/**
+ * Registra un pago: genera el recibo, corre la próxima fecha de cobro N×30 días
+ * y reactiva el agente si estaba suspendido por falta de pago.
+ */
+export function registerPayment(
+  tenantId: string,
+  input: { amount: number; method?: string; reference?: string; months?: number; concept?: string; paid_at?: string },
+): Payment {
+  const t = tenants.get(tenantId);
+  if (!t) throw new Error("Cliente no encontrado");
+  const b = billing.get(tenantId);
+  const months = Math.max(0, Math.min(12, Math.floor(input.months ?? 1)));
+  const amount = Math.round(Number(input.amount));
+  if (!(amount > 0)) throw new Error("El valor del pago debe ser mayor a 0");
+
+  return db.transaction(() => {
+    let from: string | null = null;
+    let to: string | null = null;
+    if (months > 0) {
+      // Si está al día, el nuevo periodo empieza en la fecha de corte; si estaba vencido o sin fecha, desde hoy
+      from = b.next_due_date && b.next_due_date >= today() ? b.next_due_date : today();
+      to = addDays(from, 30 * months);
+      billing.update(tenantId, { next_due_date: to, ...(b.start_date ? {} : { start_date: from }) });
+      db.prepare("UPDATE billing SET suspended_at = NULL WHERE tenant_id = ?").run(tenantId);
+      if (b.suspended_at) tenants.upsert({ id: tenantId, active: 1 });
+    }
+    const p = {
+      tenant_id: tenantId,
+      number: nextReceiptNumber(),
+      concept: input.concept || (months > 0 ? `Mensualidad agente WhatsApp IA – Plan ${b.plan}${months > 1 ? ` (${months} meses)` : ""}` : "Pago"),
+      amount,
+      method: input.method || "Transferencia",
+      reference: input.reference || "",
+      period_from: from,
+      period_to: to,
+      paid_at: input.paid_at || today(),
+      token: token(),
+    };
+    const res = db
+      .prepare(
+        `INSERT INTO payments (tenant_id, number, concept, amount, method, reference, period_from, period_to, paid_at, token)
+         VALUES (@tenant_id, @number, @concept, @amount, @method, @reference, @period_from, @period_to, @paid_at, @token)`,
+      )
+      .run(p);
+    return db.prepare("SELECT * FROM payments WHERE id = ?").get(res.lastInsertRowid) as Payment;
+  })();
+}
+
+export const payments = {
+  forTenant: (tenantId: string) =>
+    db.prepare("SELECT * FROM payments WHERE tenant_id = ? ORDER BY id DESC").all(tenantId) as Payment[],
+  byToken: (tok: string) => db.prepare("SELECT * FROM payments WHERE token = ?").get(tok) as Payment | undefined,
+  monthTotal: () =>
+    (db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE paid_at >= date('now','start of month')").get() as {
+      s: number;
+    }).s,
+};
+
+/** Suspende los agentes con pago vencido más allá de los días de gracia. Se ejecuta cada hora. */
+export function runBillingCheck(): string[] {
+  const suspended: string[] = [];
+  const rows = db
+    .prepare(
+      `SELECT b.*, t.active FROM billing b JOIN tenants t ON t.id = b.tenant_id
+       WHERE b.auto_suspend = 1 AND b.next_due_date IS NOT NULL AND t.active = 1`,
+    )
+    .all() as (Billing & { active: number })[];
+  for (const b of rows) {
+    if (daysBetween(b.next_due_date!, today()) > b.grace_days) {
+      tenants.upsert({ id: b.tenant_id, active: 0 });
+      db.prepare("UPDATE billing SET suspended_at = datetime('now') WHERE tenant_id = ?").run(b.tenant_id);
+      suspended.push(b.tenant_id);
+      console.warn(`[cobros] ${b.tenant_id} suspendido por falta de pago (vencía ${b.next_due_date})`);
+    }
+  }
+  return suspended;
+}
+
+// ---------------- Ajustes del sitio / landing ----------------
+export interface Plan {
+  name: string;
+  price: number;
+  setup: number;
+  tagline: string;
+  features: string[];
+  highlight: boolean;
+}
+export interface SiteSettings {
+  agency_name: string;
+  agency_legal_name: string;
+  agency_nit: string;
+  agency_city: string;
+  agency_whatsapp: string; // número para el botón "Hablar con un asesor" (con indicativo, sin +)
+  agency_email: string;
+  payment_instructions: string;
+  hero_title: string;
+  hero_subtitle: string;
+  hero_image: string;
+  logos: string[];
+  gallery: string[];
+  testimonials: { name: string; role: string; text: string; photo?: string }[];
+  plans: Plan[];
+  demo_live: boolean;
+}
+
+export const DEFAULT_SITE: SiteSettings = {
+  agency_name: "BioMarketing",
+  agency_legal_name: "",
+  agency_nit: "",
+  agency_city: "Colombia",
+  agency_whatsapp: "",
+  agency_email: "",
+  payment_instructions: "Transferencia o Nequi a nombre de la agencia. Envía el comprobante por WhatsApp.",
+  hero_title: "Tu WhatsApp atendiendo y vendiendo 24/7 con inteligencia artificial",
+  hero_subtitle:
+    "Un asesor virtual que responde en segundos, agenda citas, toma pedidos y te pasa los clientes listos para cerrar. Con la API oficial de WhatsApp Business: sin riesgo de bloqueos por apps piratas.",
+  hero_image: "",
+  logos: [],
+  gallery: [],
+  testimonials: [],
+  plans: [
+    {
+      name: "Esencial", price: 290000, setup: 0, tagline: "Para empezar a automatizar", highlight: false,
+      features: ["1 número de WhatsApp Business", "Respuestas con IA 24/7", "Preguntas frecuentes y catálogo", "Panel de conversaciones", "Soporte por WhatsApp"],
+    },
+    {
+      name: "Pro", price: 490000, setup: 0, tagline: "El más elegido", highlight: true,
+      features: ["Todo lo del plan Esencial", "Agenda de citas / toma de pedidos", "Captura de clientes potenciales", "Pase a asesor humano con alertas", "Lectura de fotos y PDF", "Integración con Google Sheets / CRM"],
+    },
+    {
+      name: "Premium", price: 890000, setup: 0, tagline: "Para empresas con alto volumen", highlight: false,
+      features: ["Todo lo del plan Pro", "Varias sedes o números", "Recordatorios y campañas con plantillas", "Reportes mensuales", "Entrenamiento continuo del agente", "Acompañamiento prioritario"],
+    },
+  ],
+  demo_live: true,
+};
+
+export const site = {
+  get(): SiteSettings {
+    const row = db.prepare("SELECT value FROM settings WHERE key = 'site'").get() as { value: string } | undefined;
+    return { ...DEFAULT_SITE, ...(row ? JSON.parse(row.value) : {}) };
+  },
+  set(patch: Partial<SiteSettings>): SiteSettings {
+    const merged = { ...site.get(), ...patch };
+    db.prepare("INSERT INTO settings (key, value) VALUES ('site', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
+      JSON.stringify(merged),
+    );
+    return merged;
+  },
+};
+
+// ---------------- Contratos ----------------
+export const DEFAULT_CONTRACT = `CONTRATO DE PRESTACIÓN DE SERVICIOS DE AGENTE VIRTUAL DE WHATSAPP CON INTELIGENCIA ARTIFICIAL
+
+Entre {{agencia}}{{agencia_nit}}, en adelante EL PRESTADOR, y {{cliente}}{{cliente_nit}}, representada por {{contacto}}, en adelante EL CLIENTE, se celebra el presente contrato, que se rige por las siguientes cláusulas:
+
+PRIMERA – OBJETO. EL PRESTADOR configurará, pondrá en funcionamiento y mantendrá un agente virtual con inteligencia artificial conectado a la línea de WhatsApp Business de EL CLIENTE mediante la API oficial de WhatsApp Business Platform (Meta), bajo el plan {{plan}}.
+
+SEGUNDA – VALOR Y FORMA DE PAGO. EL CLIENTE pagará una mensualidad de {{valor}} por periodos de treinta (30) días, de forma anticipada, a partir del {{fecha_inicio}}. {{instalacion}}Los cargos que Meta cobre por mensajes de plantilla y los costos de uso de los proveedores de inteligencia artificial que superen lo incluido en el plan se informarán previamente a EL CLIENTE.
+
+TERCERA – SUSPENSIÓN. Si el pago no se recibe dentro de los {{gracia}} días siguientes a la fecha de corte, el servicio se suspenderá automáticamente y se reactivará al registrarse el pago.
+
+CUARTA – OBLIGACIONES DE EL CLIENTE. Suministrar información veraz sobre sus productos y servicios; mantener activa su cuenta de WhatsApp Business y su verificación en Meta; obtener la autorización de sus usuarios antes de enviar mensajes promocionales; cumplir las políticas de WhatsApp Business y la normatividad aplicable.
+
+QUINTA – DATOS PERSONALES. EL CLIENTE es el Responsable del tratamiento de los datos de sus usuarios y EL PRESTADOR actúa como Encargado, conforme a la Ley 1581 de 2012 y sus decretos reglamentarios. EL PRESTADOR tratará los datos únicamente para prestar el servicio, aplicará medidas de seguridad razonables y no los compartirá con terceros distintos de los proveedores tecnológicos necesarios para la operación (Meta y el proveedor de inteligencia artificial).
+
+SEXTA – ALCANCE DE LA INTELIGENCIA ARTIFICIAL. El agente responde con base en la información entregada por EL CLIENTE. Puede cometer errores y no reemplaza el criterio profesional (médico, legal, financiero u otro). EL CLIENTE podrá revisar y tomar el control de las conversaciones en cualquier momento desde el panel.
+
+SÉPTIMA – DURACIÓN Y TERMINACIÓN. El contrato es de duración indefinida y cualquiera de las partes puede terminarlo avisando por escrito con quince (15) días de anticipación. No hay reembolso de periodos ya iniciados.
+
+OCTAVA – ACEPTACIÓN ELECTRÓNICA. Las partes aceptan que este contrato se perfecciona mediante aceptación electrónica, que queda registrada con nombre, documento, fecha, hora y dirección IP, con plena validez conforme a la Ley 527 de 1999.
+
+Ciudad: {{ciudad}}. Fecha de emisión: {{fecha}}.`;
+
+export function contractTemplate(): string {
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'contract_template'").get() as { value: string } | undefined;
+  return row?.value ?? DEFAULT_CONTRACT;
+}
+export function setContractTemplate(text: string): void {
+  db.prepare(
+    "INSERT INTO settings (key, value) VALUES ('contract_template', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).run(text);
+}
+
+export interface Contract {
+  id: number;
+  tenant_id: string;
+  token: string;
+  title: string;
+  body: string;
+  accepted_at: string | null;
+  accepted_name: string | null;
+  accepted_doc: string | null;
+  accepted_ip: string | null;
+  created_at: string;
+}
+
+export const contracts = {
+  create(tenantId: string): Contract {
+    const t = tenants.get(tenantId);
+    if (!t) throw new Error("Cliente no encontrado");
+    const b = billing.get(tenantId);
+    const s = site.get();
+    const vars: Record<string, string> = {
+      agencia: s.agency_legal_name || s.agency_name,
+      agencia_nit: s.agency_nit ? `, identificada con NIT ${s.agency_nit}` : "",
+      cliente: b.legal_name || t.name,
+      cliente_nit: b.nit ? `, identificada con NIT/C.C. ${b.nit}` : "",
+      contacto: b.contact_name || "su representante legal",
+      plan: b.plan,
+      valor: `${money(b.monthly_price)} COP`,
+      fecha_inicio: b.start_date || b.next_due_date || today(),
+      instalacion: b.setup_fee ? `Adicionalmente pagará un valor único de configuración de ${money(b.setup_fee)} COP. ` : "",
+      gracia: String(b.grace_days),
+      ciudad: b.city || s.agency_city,
+      fecha: today(),
+    };
+    const body = contractTemplate().replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
+    const res = db
+      .prepare("INSERT INTO contracts (tenant_id, token, title, body) VALUES (?, ?, ?, ?)")
+      .run(tenantId, token(), `Contrato de servicio – ${t.name}`, body);
+    return db.prepare("SELECT * FROM contracts WHERE id = ?").get(res.lastInsertRowid) as Contract;
+  },
+  forTenant: (tenantId: string) =>
+    db.prepare("SELECT * FROM contracts WHERE tenant_id = ? ORDER BY id DESC").all(tenantId) as Contract[],
+  byToken: (tok: string) => db.prepare("SELECT * FROM contracts WHERE token = ?").get(tok) as Contract | undefined,
+  accept(tok: string, name: string, doc: string, ip: string): void {
+    db.prepare(
+      "UPDATE contracts SET accepted_at = datetime('now'), accepted_name = ?, accepted_doc = ?, accepted_ip = ? WHERE token = ? AND accepted_at IS NULL",
+    ).run(name, doc, ip, tok);
+  },
+};
+
+// ---------------- Prospectos de la landing ----------------
+export const webLeads = {
+  create(l: { name: string; phone: string; company?: string; sector?: string; message?: string }): number {
+    const res = db
+      .prepare("INSERT INTO web_leads (name, phone, company, sector, message) VALUES (@name, @phone, @company, @sector, @message)")
+      .run({ company: "", sector: "", message: "", ...l });
+    return Number(res.lastInsertRowid);
+  },
+  list: () => db.prepare("SELECT * FROM web_leads ORDER BY id DESC LIMIT 500").all(),
+  setStatus: (id: number, status: string) => db.prepare("UPDATE web_leads SET status = ? WHERE id = ?").run(status, id),
+};
+
+/** Resumen de todos los clientes para el tablero de la agencia. */
+export function clientsOverview() {
+  return tenants.list().map((t) => {
+    const b = billing.get(t.id);
+    const last = db.prepare("SELECT number, amount, paid_at, token FROM payments WHERE tenant_id = ? ORDER BY id DESC LIMIT 1").get(t.id);
+    const contract = db
+      .prepare("SELECT token, accepted_at FROM contracts WHERE tenant_id = ? ORDER BY id DESC LIMIT 1")
+      .get(t.id);
+    const { access_token_enc, portal_key_hash, ...pub } = t;
+    return {
+      ...pub,
+      whatsapp_ready: !!(t.phone_number_id && t.access_token_enc),
+      has_portal_key: !!portal_key_hash,
+      billing: b,
+      billing_status: billingStatus(b, t),
+      last_payment: last ?? null,
+      contract: contract ?? null,
+    };
+  });
+}

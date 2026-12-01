@@ -2,6 +2,9 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { admin } from "./admin.js";
+import { runBillingCheck } from "./agency.js";
+import { UPLOAD_DIR } from "./agency-routes.js";
+import { publicRoutes } from "./public.js";
 import { config } from "./config.js";
 import { verifyMetaSignature } from "./crypto.js";
 import { processWebhook } from "./webhook.js";
@@ -34,11 +37,21 @@ app.post("/webhook", express.raw({ type: "*/*", limit: "5mb" }), (req, res) => {
   processWebhook(body).catch((e) => console.error("[webhook] error:", e));
 });
 
-// 3) API de administración + panel web
+// 3) Landing, demo, recibos y contratos (públicos)
+app.use(publicRoutes);
+
+// 4) API de administración + paneles
 app.use("/api", admin);
 const here = path.dirname(fileURLToPath(import.meta.url));
-app.use("/panel", express.static(path.join(here, "..", "public")));
-app.get("/", (_req, res) => res.redirect("/panel/"));
+const pub = path.join(here, "..", "public");
+app.use("/panel", express.static(pub));
+app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d" }));
+app.use("/assets", express.static(path.join(pub, "assets"), { maxAge: "1h" }));
+app.get("/", (_req, res) => res.sendFile(path.join(pub, "landing.html")));
+
+// 5) Cobros: suspende agentes con pago vencido (al arrancar y cada hora)
+runBillingCheck();
+setInterval(runBillingCheck, 60 * 60 * 1000).unref();
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
 app.listen(config.port, () => {

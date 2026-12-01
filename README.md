@@ -53,6 +53,28 @@ Así puedes cobrar a tus clientes una mensualidad premium con un margen alto.
 
 ---
 
+## Landing de ventas y módulo de la agencia
+
+| Página | Para qué sirve |
+|---|---|
+| `/` | **Landing premium** para vender el agente: teléfono con chat estilo WhatsApp que se reproduce solo, selector por **sectores** (salud, confecciones, calzado, textil, belleza, restaurantes, inmobiliarias, educación), preguntas frecuentes que el agente responde, **demo en vivo con IA** (el visitante le escribe), planes, preguntas frecuentes y formulario de contacto. |
+| `/panel/agencia.html` | **Centro de control de la agencia** (con `ADMIN_API_KEY`). |
+| `/panel/` | Bandeja de conversaciones de cada cliente. |
+| `/r/<código>` | Recibo de pago (para enviar al cliente; se imprime en PDF). |
+| `/c/<código>` | Contrato con **aceptación electrónica** (nombre, documento, fecha, hora e IP). |
+
+En el centro de control:
+
+- **Resumen**: ingreso mensual recurrente, lo cobrado en el mes, clientes por cobrar, vencidos y suspendidos.
+- **Clientes**: crea el cliente aunque todavía no tenga WhatsApp; luego, en la pestaña **WhatsApp**, pegas el Phone Number ID, el WABA ID y el token, y el botón **Guardar y probar** verifica el número con Meta y suscribe la app.
+- **Cobros cada 30 días**: al registrar un pago se genera el recibo y la próxima fecha de cobro se corre 30 días (o los meses pagados). Si se pasa de los días de gracia sin pagar, **el agente se suspende automáticamente** (revisión cada hora) y se reactiva al registrar el pago.
+- **Botones de WhatsApp**: recordatorio de cobro, envío del recibo y envío del contrato con un clic (abren WhatsApp con el mensaje listo).
+- **Prospectos**: lo que llega del formulario de la landing, con botón para escribirles.
+- **Landing**: nombre, WhatsApp de ventas, textos, **logos de clientes**, galería, testimonios reales y planes/precios, sin tocar código.
+- **Contrato**: plantilla editable con variables. Haz que un abogado la revise antes de usarla.
+
+---
+
 ## Instalación
 
 Requisitos: Node.js 20+ (o Docker) y un dominio con HTTPS (Meta exige HTTPS para el webhook).
@@ -145,8 +167,14 @@ src/
   prompt.ts    personalidad y reglas de salud por cliente
   whatsapp.ts  cliente de la API oficial (texto, botones, plantillas, multimedia, límite de velocidad)
   admin.ts     API del panel con roles agencia / cliente
+  agency.ts    cobros, recibos, contratos, suspensión automática, ajustes de la landing
+  agency-routes.ts  API del centro de control de la agencia
+  public.ts    landing: datos, prospectos, demo en vivo, páginas de recibo y contrato
+  sectors.ts   sectores de la landing (guiones, preguntas frecuentes, negocios demo)
   db.ts        SQLite (clientes, contactos, mensajes, citas, escalamientos)
-public/index.html  panel web
+public/landing.html  landing de ventas
+public/agencia.html  centro de control de la agencia
+public/index.html    bandeja de conversaciones
 test/e2e.test.ts   prueba de punta a punta con Meta, Gemini y Claude simulados
 ```
 
