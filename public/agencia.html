@@ -54,7 +54,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 .help ol{margin:.3rem 0 0 1.1rem;padding:0}
 .code{font-family:ui-monospace,monospace;background:var(--line);padding:.15rem .4rem;border-radius:6px;font-size:.85rem;word-break:break-all}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--night);color:#fff;padding:.75rem 1.1rem;border-radius:12px;z-index:90;font-weight:600;box-shadow:0 20px 40px rgba(0,0,0,.3)}
-.thumbs{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.5rem}.thumbs div{position:relative}.thumbs img{height:72px;border-radius:10px;border:1px solid var(--line);background:#fff}
+.thumbs{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:.7rem}.thumbs div{position:relative}.thumbs img{height:72px;max-width:160px;object-fit:contain;padding:8px;border-radius:12px;border:1px solid var(--line);background:#fff}
 .thumbs button{position:absolute;top:-8px;right:-8px;padding:.1rem .4rem;border-radius:50%;background:var(--bad);font-size:.75rem}
 .plan-ed{border:1px solid var(--line);border-radius:14px;padding:.8rem;margin-bottom:.8rem}
 #login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:radial-gradient(700px 500px at 50% 0%,rgba(37,211,102,.28),transparent 60%),#04110d}
@@ -421,7 +421,7 @@ function renderSite() {
     <p class="muted" style="margin:.3rem 0 0">Si un sector no tiene foto se muestra una ilustración. Sube fotos propias (o de bancos gratuitos como Unsplash o Pexels) o genéralas con IA (requiere facturación activa en Google).</p>
     <div class="grid3" style="margin-top:.4rem">${SECTOR_LIST.map((x) => imgSlot("sector_images", x.id, x.icon + " " + x.name)).join("")}
       ${imgSlot("section_images", "como", "Sección “Cómo funciona”")}${imgSlot("section_images", "cta", "Bloque final de contacto")}</div><div id="genRes"></div></div>
-  <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Logos de clientes</h3><p class="muted" style="margin:0">Se muestran en una franja animada. Usa solo logos de clientes que te autorizaron. PNG/JPG/WEBP, máx 4 MB.</p>
+  <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Logos de clientes</h3><p class="muted" style="margin:0">Se muestran en una franja animada en la landing y <b>se guardan al instante</b>. Puedes elegir varios a la vez. Usa solo logos de clientes que te autorizaron. Ideal: PNG con fondo transparente, máx 4 MB.</p>
     ${thumbs(s.logos, "logos")}<input type="file" accept="image/png,image/jpeg,image/webp" multiple data-up="logos" style="margin-top:.6rem"></div>
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Galería (casos, eventos, equipo)</h3>${thumbs(s.gallery, "gallery")}<input type="file" accept="image/png,image/jpeg,image/webp" multiple data-up="gallery" style="margin-top:.6rem"></div>
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Testimonios reales</h3><p class="muted" style="margin:0">Publica solo testimonios reales y con autorización del cliente.</p><div id="testis"></div><button type="button" class="ghost sm" id="addT">+ Agregar testimonio</button></div>
@@ -444,12 +444,20 @@ function renderSite() {
     catch (err) { $("#genRes").innerHTML = `<p style="color:var(--bad)">✖ ${esc(err.message)}</p>`; SITE = await api("/agency/site"); }
   };
   $("#siteForm").onclick = (e) => {
-    if (e.target.dataset.rmimg) { collect(); const [k, key] = e.target.dataset.rmimg.split(":"); s[k] = { ...s[k] }; delete s[k][key]; renderSite(); return; }
+    if (e.target.dataset.rmimg) { collect(); const [k, key] = e.target.dataset.rmimg.split(":"); s[k] = { ...s[k] }; delete s[k][key]; saveImages("✓ Foto quitada"); return; }
     const rm = e.target.dataset.rm, trm = e.target.dataset.trm, prm = e.target.dataset.prm;
-    if (rm) { collect(); const [k, i] = rm.split(":"); s[k].splice(Number(i), 1); renderSite(); }
+    if (rm) { collect(); const [k, i] = rm.split(":"); s[k].splice(Number(i), 1); saveImages("✓ Imagen quitada"); }
     if (trm) { collect(); s.testimonials.splice(Number(trm), 1); testis(); }
     if (prm) { collect(); s.plans.splice(Number(prm), 1); plans(); }
   };
+  // Las imágenes se guardan al instante (no hace falta tocar "Guardar cambios")
+  async function saveImages(msg) {
+    try {
+      const saved = await post("/agency/site", { logos: s.logos, gallery: s.gallery, sector_images: s.sector_images, section_images: s.section_images, testimonials: s.testimonials }, "PUT");
+      for (const k of ["logos", "gallery", "sector_images", "section_images", "testimonials"]) SITE[k] = saved[k];
+      toast(msg); renderSite();
+    } catch (err) { toast("✖ No se pudo guardar: " + err.message); }
+  }
   $("#siteForm").onchange = async (e) => {
     const up = e.target.dataset.up, tp = e.target.dataset.tphoto, slot = e.target.dataset.slot;
     if (!up && tp === undefined && !slot) return;
@@ -460,8 +468,9 @@ function renderSite() {
         if (slot) { const [k, key] = slot.split(":"); s[k] = { ...(s[k] || {}), [key]: url }; }
         else if (up) s[up].push(url); else s.testimonials[Number(tp)].photo = url;
       }
-      toast("✓ Imagen subida — recuerda Guardar cambios"); renderSite();
+      await saveImages("✓ Imagen guardada");
     } catch (err) { toast("✖ " + err.message); }
+    e.target.value = "";
   };
   $("#siteForm").onsubmit = async (e) => { e.preventDefault(); collect(); try { SITE = await post("/agency/site", s, "PUT"); $("#agName").textContent = SITE.agency_name; toast("✓ Landing actualizada"); renderSite(); } catch (err) { toast("✖ " + err.message); } };
 }
