@@ -1,0 +1,176 @@
+import crypto from "node:crypto";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { config } from "./config.js";
+import {
+  appointments, contacts, handoffs, messages, stats, tenants, TENANT_EDITABLE_FIELDS, type Tenant,
+} from "./db.js";
+import { wa, WhatsAppError } from "./whatsapp.js";
+
+export const admin = express.Router();
+admin.use(express.json({ limit: "1mb" }));
+
+const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
+const safeEqual = (a: string, b: string) =>
+  a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+type Role = { kind: "admin" } | { kind: "tenant"; tenantId: string };
+
+/** Autenticación: llave de la agencia (ve todo) o llave de portal de un cliente (solo ve lo suyo). */
+admin.use((req: Request, res: Response, next: NextFunction) => {
+  const token = (req.header("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return res.status(401).json({ error: "Falta Authorization: Bearer <llave>" });
+  if (safeEqual(token, config.adminApiKey)) {
+    res.locals.role = { kind: "admin" } satisfies Role;
+    return next();
+  }
+  const t = tenants.byPortalKeyHash(sha256(token));
+  if (t) {
+    res.locals.role = { kind: "tenant", tenantId: t.id } satisfies Role;
+    return next();
+  }
+  return res.status(401).json({ error: "Llave inválida" });
+});
+
+const isAdmin = (res: Response) => (res.locals.role as Role).kind === "admin";
+function onlyAdmin(_req: Request, res: Response, next: NextFunction) {
+  if (!isAdmin(res)) return res.status(403).json({ error: "Solo la agencia puede hacer esto" });
+  next();
+}
+
+/** Carga el cliente de la URL y verifica que el usuario tenga acceso a él. */
+function loadTenant(req: Request, res: Response, next: NextFunction) {
+  const role = res.locals.role as Role;
+  const id = String(req.params.tenantId);
+  if (role.kind === "tenant" && role.tenantId !== id) return res.status(403).json({ error: "Sin acceso" });
+  const t = tenants.get(id);
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  res.locals.tenant = t;
+  next();
+}
+
+function publicTenant(t: Tenant) {
+  const { access_token_enc, portal_key_hash, ...rest } = t;
+  return { ...rest, has_portal_key: !!portal_key_hash };
+}
+
+function loadContact(req: Request, res: Response) {
+  const t = res.locals.tenant as Tenant;
+  const c = contacts.get(Number(req.params.contactId));
+  if (!c || c.tenant_id !== t.id) {
+    res.status(404).json({ error: "Contacto no encontrado" });
+    return undefined;
+  }
+  return c;
+}
+
+const within24h = (iso: string | null) =>
+  !!iso && Date.now() - new Date(iso.replace(" ", "T") + (iso.includes("Z") ? "" : "Z")).getTime() < 24 * 3600 * 1000;
+
+function sendError(res: Response, e: unknown) {
+  if (e instanceof WhatsAppError) return res.status(502).json({ error: "WhatsApp rechazó el envío", detail: e.body });
+  return res.status(400).json({ error: (e as Error).message });
+}
+
+// ---------------- Rutas ----------------
+
+admin.get("/me", (_req, res) => res.json(res.locals.role));
+
+admin.get("/tenants", (_req, res) => {
+  const role = res.locals.role as Role;
+  const list = role.kind === "admin" ? tenants.list() : [tenants.get(role.tenantId)!];
+  res.json(list.map(publicTenant));
+});
+
+/** Crear o actualizar un cliente (solo agencia). */
+admin.post("/tenants", onlyAdmin, (req, res) => {
+  try {
+    const body = req.body ?? {};
+    if (!/^[a-z0-9-]{2,40}$/.test(body.id ?? "")) throw new Error("id inválido: usa minúsculas, números y guiones (ej: lab-vida)");
+    const input: Record<string, unknown> = { id: body.id };
+    for (const f of TENANT_EDITABLE_FIELDS) if (body[f] !== undefined) input[f] = body[f];
+    if (body.access_token) input.access_token = body.access_token;
+    res.json(publicTenant(tenants.upsert(input as any)));
+  } catch (e) {
+    sendError(res, e);
+  }
+});
+
+/** Genera (o rota) la llave de portal del cliente. Se muestra UNA sola vez. */
+admin.post("/tenants/:tenantId/portal-key", onlyAdmin, loadTenant, (_req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const key = "bio_" + crypto.randomBytes(24).toString("base64url");
+  tenants.upsert({ id: t.id, portal_key_hash: sha256(key) });
+  res.json({ portal_key: key, note: "Guárdala: no se puede volver a mostrar." });
+});
+
+admin.get("/tenants/:tenantId", loadTenant, (_req, res) => res.json(publicTenant(res.locals.tenant)));
+admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json(stats(res.locals.tenant.id)));
+admin.get("/tenants/:tenantId/contacts", loadTenant, (_req, res) => res.json(contacts.listForTenant(res.locals.tenant.id)));
+admin.get("/tenants/:tenantId/appointments", loadTenant, (_req, res) =>
+  res.json(appointments.listForTenant(res.locals.tenant.id)),
+);
+admin.patch("/tenants/:tenantId/appointments/:id", loadTenant, (req, res) => {
+  const status = String(req.body?.status ?? "");
+  if (!["pendiente", "confirmada", "cancelada", "atendida"].includes(status)) return res.status(400).json({ error: "estado inválido" });
+  appointments.setStatus(Number(req.params.id), res.locals.tenant.id, status);
+  res.json({ ok: true });
+});
+admin.get("/tenants/:tenantId/handoffs", loadTenant, (_req, res) => res.json(handoffs.openForTenant(res.locals.tenant.id)));
+
+admin.get("/tenants/:tenantId/contacts/:contactId/messages", loadTenant, (req, res) => {
+  const c = loadContact(req, res);
+  if (c) res.json({ contact: c, messages: messages.recent(c.id, 200), window_open: within24h(c.last_inbound_at) });
+});
+
+/** Pausar / reanudar el bot para un contacto (tomar el control humano). */
+admin.post("/tenants/:tenantId/contacts/:contactId/pause", loadTenant, (req, res) => {
+  const c = loadContact(req, res);
+  if (!c) return;
+  const paused = !!req.body?.paused;
+  contacts.update(c.id, { bot_paused: paused ? 1 : 0 });
+  if (!paused) handoffs.resolveForContact(c.id);
+  res.json({ ok: true, bot_paused: paused });
+});
+
+/** Mensaje manual de un asesor. Solo texto libre dentro de la ventana de 24h (regla de Meta). */
+admin.post("/tenants/:tenantId/contacts/:contactId/send", loadTenant, async (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const c = loadContact(req, res);
+  if (!c) return;
+  const text = String(req.body?.text ?? "").trim();
+  if (!text) return res.status(400).json({ error: "Texto vacío" });
+  if (!within24h(c.last_inbound_at)) {
+    return res.status(409).json({ error: "Pasaron más de 24h desde el último mensaje del contacto: usa una plantilla aprobada." });
+  }
+  try {
+    const ids = await wa.sendText(t, c.wa_id, text);
+    messages.insert({ tenant_id: t.id, contact_id: c.id, direction: "out", sender: "human", type: "text", body: text, wa_message_id: ids[0] ?? null });
+    // Si un humano responde, el bot se pausa para no pisarlo
+    contacts.update(c.id, { bot_paused: 1 });
+    res.json({ ok: true });
+  } catch (e) {
+    sendError(res, e);
+  }
+});
+
+/**
+ * Enviar plantilla aprobada (recordatorios, resultados listos, seguimiento).
+ * Para plantillas de marketing se respeta el opt-out del contacto.
+ */
+admin.post("/tenants/:tenantId/template", loadTenant, async (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const { to, name, language = "es", params = [], category = "utility" } = req.body ?? {};
+  if (!to || !name) return res.status(400).json({ error: "to y name son obligatorios" });
+  const waId = String(to).replace(/\D/g, "");
+  const c = contacts.upsert(t.id, waId);
+  if (category === "marketing" && c.opted_out_at) {
+    return res.status(409).json({ error: "El contacto pidió no recibir mensajes promocionales (opt-out)." });
+  }
+  try {
+    const id = await wa.sendTemplate(t, waId, name, language, params.map(String));
+    messages.insert({ tenant_id: t.id, contact_id: c.id, direction: "out", sender: "system", type: "template", body: `[Plantilla ${name}] ${params.join(" | ")}`, wa_message_id: id });
+    res.json({ ok: true, id });
+  } catch (e) {
+    sendError(res, e);
+  }
+});

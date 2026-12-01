@@ -1,0 +1,309 @@
+import Database from "better-sqlite3";
+import fs from "node:fs";
+import path from "node:path";
+import { config } from "./config.js";
+import { decrypt, encrypt } from "./crypto.js";
+
+fs.mkdirSync(path.dirname(config.databasePath), { recursive: true });
+export const db = new Database(config.databasePath);
+db.pragma("journal_mode = WAL");
+db.pragma("foreign_keys = ON");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS tenants (
+  id               TEXT PRIMARY KEY,           -- slug del cliente, ej: "lab-vida"
+  name             TEXT NOT NULL,              -- nombre comercial
+  business_type    TEXT NOT NULL DEFAULT 'salud',
+  phone_number_id  TEXT NOT NULL UNIQUE,       -- de Meta > WhatsApp > API Setup
+  waba_id          TEXT,
+  access_token_enc TEXT NOT NULL,              -- token permanente (System User), cifrado
+  agent_name       TEXT NOT NULL DEFAULT 'Asistente',
+  tone             TEXT NOT NULL DEFAULT 'cálido, profesional y breve',
+  knowledge        TEXT NOT NULL DEFAULT '',   -- servicios, precios, preparación de exámenes, FAQs...
+  business_hours   TEXT NOT NULL DEFAULT '',
+  address          TEXT NOT NULL DEFAULT '',
+  website          TEXT NOT NULL DEFAULT '',
+  privacy_url      TEXT NOT NULL DEFAULT '',   -- política de tratamiento de datos (Ley 1581)
+  notify_webhook   TEXT NOT NULL DEFAULT '',   -- URL de n8n/Make/Zapier para avisos al equipo
+  portal_key_hash  TEXT,                       -- llave del portal del cliente (solo ve SU WhatsApp)
+  model            TEXT,
+  effort           TEXT,
+  active           INTEGER NOT NULL DEFAULT 1,
+  created_at       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS contacts (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  wa_id           TEXT NOT NULL,
+  profile_name    TEXT,
+  full_name       TEXT,
+  email           TEXT,
+  city            TEXT,
+  interest        TEXT,
+  consent_at      TEXT,            -- aceptó tratamiento de datos
+  opted_out_at    TEXT,            -- pidió no recibir más mensajes
+  bot_paused      INTEGER NOT NULL DEFAULT 0, -- 1 = lo atiende un humano
+  last_inbound_at TEXT,            -- abre la ventana de 24h de Meta
+  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (tenant_id, wa_id)
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id     TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  contact_id    INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+  direction     TEXT NOT NULL CHECK (direction IN ('in','out')),
+  sender        TEXT NOT NULL CHECK (sender IN ('contact','bot','human','system')),
+  type          TEXT NOT NULL DEFAULT 'text',
+  body          TEXT NOT NULL DEFAULT '',
+  wa_message_id TEXT UNIQUE,
+  status        TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_messages_contact ON messages(contact_id, id);
+
+CREATE TABLE IF NOT EXISTS appointments (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id      TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  contact_id     INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+  patient_name   TEXT NOT NULL,
+  document_id    TEXT,
+  service        TEXT NOT NULL,
+  preferred_date TEXT,
+  notes          TEXT,
+  status         TEXT NOT NULL DEFAULT 'pendiente',
+  created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS handoffs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id   TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  contact_id  INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+  reason      TEXT NOT NULL,
+  urgent      INTEGER NOT NULL DEFAULT 0,
+  resolved_at TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+
+// ---------- Tipos ----------
+export interface Tenant {
+  id: string;
+  name: string;
+  business_type: string;
+  phone_number_id: string;
+  waba_id: string | null;
+  access_token_enc: string;
+  agent_name: string;
+  tone: string;
+  knowledge: string;
+  business_hours: string;
+  address: string;
+  website: string;
+  privacy_url: string;
+  notify_webhook: string;
+  portal_key_hash: string | null;
+  model: string | null;
+  effort: string | null;
+  active: number;
+  created_at: string;
+}
+
+export interface Contact {
+  id: number;
+  tenant_id: string;
+  wa_id: string;
+  profile_name: string | null;
+  full_name: string | null;
+  email: string | null;
+  city: string | null;
+  interest: string | null;
+  consent_at: string | null;
+  opted_out_at: string | null;
+  bot_paused: number;
+  last_inbound_at: string | null;
+  created_at: string;
+}
+
+export interface MessageRow {
+  id: number;
+  tenant_id: string;
+  contact_id: number;
+  direction: "in" | "out";
+  sender: "contact" | "bot" | "human" | "system";
+  type: string;
+  body: string;
+  wa_message_id: string | null;
+  status: string | null;
+  created_at: string;
+}
+
+// ---------- Tenants ----------
+export const tenants = {
+  byPhoneNumberId(phoneNumberId: string): Tenant | undefined {
+    return db.prepare("SELECT * FROM tenants WHERE phone_number_id = ?").get(phoneNumberId) as Tenant | undefined;
+  },
+  get(id: string): Tenant | undefined {
+    return db.prepare("SELECT * FROM tenants WHERE id = ?").get(id) as Tenant | undefined;
+  },
+  byPortalKeyHash(hash: string): Tenant | undefined {
+    return db.prepare("SELECT * FROM tenants WHERE portal_key_hash = ?").get(hash) as Tenant | undefined;
+  },
+  list(): Tenant[] {
+    return db.prepare("SELECT * FROM tenants ORDER BY created_at DESC").all() as Tenant[];
+  },
+  accessToken(t: Tenant): string {
+    return decrypt(t.access_token_enc);
+  },
+  upsert(input: Partial<Omit<Tenant, "access_token_enc">> & { id: string; access_token?: string }): Tenant {
+    const existing = tenants.get(input.id);
+    const fields: Record<string, unknown> = { ...input };
+    delete fields.access_token;
+    if (input.access_token) fields.access_token_enc = encrypt(input.access_token);
+    if (!existing) {
+      if (!fields.access_token_enc) throw new Error("access_token es obligatorio al crear un cliente");
+      if (!fields.phone_number_id || !fields.name) throw new Error("name y phone_number_id son obligatorios");
+      const cols = Object.keys(fields);
+      db.prepare(`INSERT INTO tenants (${cols.join(",")}) VALUES (${cols.map((c) => "@" + c).join(",")})`).run(fields);
+    } else {
+      delete fields.id;
+      const cols = Object.keys(fields);
+      if (cols.length) {
+        db.prepare(`UPDATE tenants SET ${cols.map((c) => `${c} = @${c}`).join(", ")} WHERE id = @id`).run({
+          ...fields,
+          id: input.id,
+        });
+      }
+    }
+    return tenants.get(input.id)!;
+  },
+};
+
+export const TENANT_EDITABLE_FIELDS = [
+  "name", "business_type", "phone_number_id", "waba_id", "agent_name", "tone", "knowledge",
+  "business_hours", "address", "website", "privacy_url", "notify_webhook", "model", "effort", "active",
+] as const;
+
+// ---------- Contactos ----------
+export const contacts = {
+  upsert(tenantId: string, waId: string, profileName?: string): Contact {
+    db.prepare(
+      `INSERT INTO contacts (tenant_id, wa_id, profile_name) VALUES (?, ?, ?)
+       ON CONFLICT(tenant_id, wa_id) DO UPDATE SET profile_name = COALESCE(excluded.profile_name, profile_name)`,
+    ).run(tenantId, waId, profileName ?? null);
+    return contacts.find(tenantId, waId)!;
+  },
+  find(tenantId: string, waId: string): Contact | undefined {
+    return db.prepare("SELECT * FROM contacts WHERE tenant_id = ? AND wa_id = ?").get(tenantId, waId) as
+      | Contact
+      | undefined;
+  },
+  get(id: number): Contact | undefined {
+    return db.prepare("SELECT * FROM contacts WHERE id = ?").get(id) as Contact | undefined;
+  },
+  update(id: number, patch: Partial<Contact>): void {
+    const cols = Object.keys(patch);
+    if (!cols.length) return;
+    db.prepare(`UPDATE contacts SET ${cols.map((c) => `${c} = @${c}`).join(", ")} WHERE id = @id`).run({ ...patch, id });
+  },
+  touchInbound(id: number): void {
+    db.prepare("UPDATE contacts SET last_inbound_at = datetime('now') WHERE id = ?").run(id);
+  },
+  listForTenant(tenantId: string) {
+    return db
+      .prepare(
+        `SELECT c.*, (SELECT body FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+                (SELECT created_at FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_at
+         FROM contacts c WHERE c.tenant_id = ? ORDER BY last_at DESC LIMIT 500`,
+      )
+      .all(tenantId);
+  },
+};
+
+// ---------- Mensajes ----------
+export const messages = {
+  /** Devuelve false si el mensaje ya existía (Meta reintenta webhooks: evita respuestas duplicadas). */
+  insert(m: Omit<MessageRow, "id" | "created_at" | "status"> & { status?: string | null }): boolean {
+    const res = db
+      .prepare(
+        `INSERT OR IGNORE INTO messages (tenant_id, contact_id, direction, sender, type, body, wa_message_id, status)
+         VALUES (@tenant_id, @contact_id, @direction, @sender, @type, @body, @wa_message_id, @status)`,
+      )
+      .run({ status: null, ...m });
+    return res.changes > 0;
+  },
+  recent(contactId: number, limit: number): MessageRow[] {
+    const rows = db
+      .prepare("SELECT * FROM messages WHERE contact_id = ? ORDER BY id DESC LIMIT ?")
+      .all(contactId, limit) as MessageRow[];
+    return rows.reverse();
+  },
+  updateStatus(waMessageId: string, status: string): void {
+    db.prepare("UPDATE messages SET status = ? WHERE wa_message_id = ?").run(status, waMessageId);
+  },
+};
+
+// ---------- Citas y escalamientos ----------
+export const appointments = {
+  create(a: {
+    tenant_id: string; contact_id: number; patient_name: string; document_id?: string;
+    service: string; preferred_date?: string; notes?: string;
+  }): number {
+    const res = db
+      .prepare(
+        `INSERT INTO appointments (tenant_id, contact_id, patient_name, document_id, service, preferred_date, notes)
+         VALUES (@tenant_id, @contact_id, @patient_name, @document_id, @service, @preferred_date, @notes)`,
+      )
+      .run({ document_id: null, preferred_date: null, notes: null, ...a });
+    return Number(res.lastInsertRowid);
+  },
+  listForTenant(tenantId: string) {
+    return db
+      .prepare(
+        `SELECT a.*, c.wa_id FROM appointments a JOIN contacts c ON c.id = a.contact_id
+         WHERE a.tenant_id = ? ORDER BY a.id DESC LIMIT 500`,
+      )
+      .all(tenantId);
+  },
+  setStatus(id: number, tenantId: string, status: string): void {
+    db.prepare("UPDATE appointments SET status = ? WHERE id = ? AND tenant_id = ?").run(status, id, tenantId);
+  },
+};
+
+export const handoffs = {
+  create(tenantId: string, contactId: number, reason: string, urgent: boolean): number {
+    const res = db
+      .prepare("INSERT INTO handoffs (tenant_id, contact_id, reason, urgent) VALUES (?, ?, ?, ?)")
+      .run(tenantId, contactId, reason, urgent ? 1 : 0);
+    return Number(res.lastInsertRowid);
+  },
+  openForTenant(tenantId: string) {
+    return db
+      .prepare(
+        `SELECT h.*, c.wa_id, COALESCE(c.full_name, c.profile_name) AS name FROM handoffs h
+         JOIN contacts c ON c.id = h.contact_id WHERE h.tenant_id = ? AND h.resolved_at IS NULL ORDER BY h.urgent DESC, h.id DESC`,
+      )
+      .all(tenantId);
+  },
+  resolveForContact(contactId: number): void {
+    db.prepare("UPDATE handoffs SET resolved_at = datetime('now') WHERE contact_id = ? AND resolved_at IS NULL").run(
+      contactId,
+    );
+  },
+};
+
+export function stats(tenantId: string) {
+  const one = (sql: string) => (db.prepare(sql).get(tenantId) as { n: number }).n;
+  return {
+    contacts: one("SELECT COUNT(*) n FROM contacts WHERE tenant_id = ?"),
+    messages_today: one(
+      "SELECT COUNT(*) n FROM messages WHERE tenant_id = ? AND created_at >= date('now')",
+    ),
+    bot_replies_today: one(
+      "SELECT COUNT(*) n FROM messages WHERE tenant_id = ? AND sender = 'bot' AND created_at >= date('now')",
+    ),
+    pending_appointments: one("SELECT COUNT(*) n FROM appointments WHERE tenant_id = ? AND status = 'pendiente'"),
+    open_handoffs: one("SELECT COUNT(*) n FROM handoffs WHERE tenant_id = ? AND resolved_at IS NULL"),
+  };
+}

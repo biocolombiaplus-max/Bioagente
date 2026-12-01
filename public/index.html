@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BioAgente · Panel</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#14231f;--muted:#5d6f6a;--line:#e1e8e5;--brand:#0f8f6f;--brand-2:#0b6e56;--brand-soft:#e3f4ee;--warn:#b54708;--warn-soft:#fef0e4;--danger:#c0262d;--bubble-in:#fff;--bubble-out:#d9f6e8;--bubble-human:#e5ecff}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1513;--card:#15201d;--ink:#e6efec;--muted:#93a7a1;--line:#24332f;--brand:#2fc597;--brand-2:#25a37c;--brand-soft:#173a30;--warn:#f5a25d;--warn-soft:#3a2615;--danger:#f06b70;--bubble-in:#1c2926;--bubble-out:#164234;--bubble-human:#1e2a4a}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:.55rem .9rem;background:var(--brand);color:#fff;font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button.warn{background:var(--warn)}
+input,select,textarea{width:100%;padding:.55rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{min-height:90px;resize:vertical}label{display:block;font-size:.8rem;color:var(--muted);margin:.7rem 0 .25rem;font-weight:600}
+header{display:flex;align-items:center;gap:1rem;padding:.8rem 1.2rem;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+.logo{font-weight:800;letter-spacing:-.02em;font-size:1.15rem}.logo span{color:var(--brand)}
+header select{max-width:260px}.spacer{flex:1}
+main{padding:1.2rem;max-width:1300px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.8rem;margin-bottom:1rem}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem}.kpi b{display:block;font-size:1.6rem}.kpi small{color:var(--muted)}
+.tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}.tabs button{background:transparent;color:var(--muted);border:1px solid var(--line)}.tabs button.on{background:var(--brand-soft);color:var(--brand-2);border-color:var(--brand)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem}
+.inbox{display:grid;grid-template-columns:320px 1fr;gap:.8rem;height:calc(100vh - 290px);min-height:420px}
+.list{overflow:auto;padding:0}.item{padding:.75rem 1rem;border-bottom:1px solid var(--line);cursor:pointer}.item:hover,.item.on{background:var(--brand-soft)}
+.item .n{font-weight:600;display:flex;justify-content:space-between;gap:.5rem}.item .p{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:.7rem;padding:.1rem .45rem;border-radius:99px;background:var(--warn-soft);color:var(--warn);font-weight:700}
+.chat{display:flex;flex-direction:column;padding:0}.chat-h{padding:.8rem 1rem;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.msgs{flex:1;overflow:auto;padding:1rem;display:flex;flex-direction:column;gap:.45rem}
+.b{max-width:75%;padding:.5rem .75rem;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.b.in{background:var(--bubble-in);border:1px solid var(--line);align-self:flex-start}.b.out{background:var(--bubble-out);align-self:flex-end}.b.human{background:var(--bubble-human)}
+.b small{display:block;color:var(--muted);font-size:.7rem;margin-top:.2rem}
+.send{display:flex;gap:.5rem;padding:.7rem;border-top:1px solid var(--line)}.send input{flex:1}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:.78rem;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}.muted{color:var(--muted)}.hide{display:none!important}
+#login{max-width:420px;margin:12vh auto}
+@media (max-width:800px){.inbox{grid-template-columns:1fr;height:auto}.list{max-height:260px}.grid2{grid-template-columns:1fr}.b{max-width:90%}}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <div class="logo">Bio<span>Agente</span></div>
+  <p class="muted">Agente de WhatsApp Business con IA · API oficial de Meta</p>
+  <label>Llave de acceso (agencia o portal del cliente)</label>
+  <input id="key" type="password" placeholder="Pega tu llave">
+  <p><button id="enter">Entrar</button></p>
+  <p id="loginErr" class="muted"></p>
+</div>
+
+<div id="app" class="hide">
+<header>
+  <div class="logo">Bio<span>Agente</span></div>
+  <select id="tenantSel"></select>
+  <div class="spacer"></div>
+  <button class="ghost" id="logout">Salir</button>
+</header>
+<main>
+  <div class="kpis" id="kpis"></div>
+  <div class="tabs" id="tabs">
+    <button data-t="inbox" class="on">Conversaciones</button>
+    <button data-t="appts">Citas</button>
+    <button data-t="handoffs">Escalamientos</button>
+    <button data-t="settings" class="adm">Configuración</button>
+    <button data-t="new" class="adm">+ Nuevo cliente</button>
+  </div>
+
+  <section id="t-inbox" class="inbox">
+    <div class="card list" id="clist"></div>
+    <div class="card chat">
+      <div class="chat-h"><b id="chatName">Selecciona una conversación</b><span id="chatTag"></span><div class="spacer"></div>
+        <button class="ghost hide" id="toggleBot"></button></div>
+      <div class="msgs" id="msgs"></div>
+      <form class="send hide" id="sendForm"><input id="sendText" placeholder="Escribe como asesor (pausa el bot)…" autocomplete="off"><button>Enviar</button></form>
+    </div>
+  </section>
+
+  <section id="t-appts" class="card hide"><table><thead><tr><th>#</th><th>Paciente</th><th>Servicio</th><th>Preferencia</th><th>WhatsApp</th><th>Notas</th><th>Estado</th></tr></thead><tbody id="appts"></tbody></table></section>
+  <section id="t-handoffs" class="card hide"><table><thead><tr><th>Contacto</th><th>Motivo</th><th>Desde</th><th></th></tr></thead><tbody id="handoffs"></tbody></table></section>
+
+  <section id="t-settings" class="card hide"><form id="settingsForm"></form></section>
+  <section id="t-new" class="card hide"><form id="newForm"></form></section>
+</main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let KEY = ""; try { KEY = localStorage.getItem("bioKey") || ""; } catch {}
+let ROLE = null, TENANT = null, CONTACT = null, pollTimer = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch("/api" + path, { ...opts, headers: { "Content-Type": "application/json", Authorization: "Bearer " + KEY } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+const FIELDS = [
+  ["id", "ID (slug, ej: lab-vida)", "text", true], ["name", "Nombre comercial"],
+  ["business_type", "Tipo de negocio", ["laboratorio", "clinica", "consultorio", "odontologia", "estetica", "auditoria", "salud", "general"]],
+  ["phone_number_id", "Phone Number ID (Meta)"], ["waba_id", "WhatsApp Business Account ID"],
+  ["access_token", "Token permanente de Meta (System User) — se guarda cifrado", "password"],
+  ["agent_name", "Nombre del asistente"], ["tone", "Tono"],
+  ["business_hours", "Horario"], ["address", "Dirección"], ["website", "Sitio web"],
+  ["privacy_url", "URL política de tratamiento de datos"], ["notify_webhook", "Webhook de avisos (n8n / Make / Zapier)"],
+  ["model", "Modelo de Claude (vacío = predeterminado)"], ["effort", "Esfuerzo", ["", "low", "medium", "high"]],
+  ["knowledge", "Base de conocimiento: servicios, precios, preparación de exámenes, convenios, FAQs", "area"],
+];
+
+function formHtml(t, isNew) {
+  let h = '<div class="grid2">';
+  for (const [k, label, type, onlyNew] of FIELDS) {
+    if (onlyNew && !isNew) continue;
+    const v = t?.[k] ?? "";
+    const full = type === "area" ? ' style="grid-column:1/-1"' : "";
+    h += `<div${full}><label>${esc(label)}</label>`;
+    if (Array.isArray(type)) h += `<select name="${k}">${type.map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    else if (type === "area") h += `<textarea name="${k}" style="min-height:260px">${esc(v)}</textarea>`;
+    else h += `<input name="${k}" type="${type || "text"}" value="${type === "password" ? "" : esc(v)}" ${type === "password" && !isNew ? 'placeholder="(sin cambios)"' : ""}>`;
+    h += "</div>";
+  }
+  h += "</div>";
+  if (!isNew) h += `<label><input type="checkbox" name="active" style="width:auto" ${t.active ? "checked" : ""}> Agente activo</label>`;
+  h += `<p><button>${isNew ? "Crear cliente" : "Guardar cambios"}</button> ${!isNew ? '<button type="button" class="ghost" id="portalBtn">Generar llave de portal para el cliente</button>' : ""}</p><p class="muted" id="formMsg"></p>`;
+  return h;
+}
+
+function readForm(form, isNew) {
+  const fd = new FormData(form), body = {};
+  for (const [k] of FIELDS) { const v = fd.get(k); if (v !== null && (v !== "" || ["model", "effort"].includes(k))) body[k] = v === "" ? null : v; }
+  if (!isNew) { body.id = TENANT.id; body.active = fd.get("active") ? 1 : 0; }
+  return body;
+}
+
+async function boot() {
+  try { ROLE = await api("/me"); } catch (e) { $("#loginErr").textContent = e.message; return; }
+  $("#login").classList.add("hide"); $("#app").classList.remove("hide");
+  document.querySelectorAll(".adm").forEach((b) => b.classList.toggle("hide", ROLE.kind !== "admin"));
+  const list = await api("/tenants");
+  $("#tenantSel").innerHTML = list.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}${t.active ? "" : " (inactivo)"}</option>`).join("");
+  if (list.length) selectTenant(list[0].id); else showTab("new");
+}
+
+async function selectTenant(id) {
+  TENANT = await api("/tenants/" + id); CONTACT = null;
+  $("#chatName").textContent = "Selecciona una conversación"; $("#msgs").innerHTML = ""; $("#sendForm").classList.add("hide"); $("#toggleBot").classList.add("hide");
+  refresh();
+  $("#settingsForm").innerHTML = formHtml(TENANT, false);
+  const pb = $("#portalBtn"); if (pb) pb.onclick = async () => { const r = await api(`/tenants/${TENANT.id}/portal-key`, { method: "POST" }); prompt("Llave del portal (cópiala, no se vuelve a mostrar):", r.portal_key); };
+}
+
+async function refresh() {
+  if (!TENANT) return;
+  const id = TENANT.id;
+  const [s, cl, ap, ho] = await Promise.all([api(`/tenants/${id}/stats`), api(`/tenants/${id}/contacts`), api(`/tenants/${id}/appointments`), api(`/tenants/${id}/handoffs`)]);
+  $("#kpis").innerHTML = [["Contactos", s.contacts], ["Mensajes hoy", s.messages_today], ["Respuestas IA hoy", s.bot_replies_today], ["Citas pendientes", s.pending_appointments], ["Requieren humano", s.open_handoffs]]
+    .map(([l, v]) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join("");
+  $("#clist").innerHTML = cl.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div></div>`).join("") || '<p class="muted" style="padding:1rem">Aún no hay conversaciones.</p>';
+  $("#appts").innerHTML = ap.map((a) => `<tr><td>${a.id}</td><td>${esc(a.patient_name)}<br><small class="muted">${esc(a.document_id)}</small></td><td>${esc(a.service)}</td><td>${esc(a.preferred_date)}</td><td>+${esc(a.wa_id)}</td><td>${esc(a.notes)}</td><td><select data-a="${a.id}">${["pendiente", "confirmada", "atendida", "cancelada"].map((o) => `<option ${o === a.status ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("") || '<tr><td colspan="7" class="muted">Sin solicitudes.</td></tr>';
+  $("#handoffs").innerHTML = ho.map((h) => `<tr><td>${h.urgent ? '<span class="tag" style="background:var(--danger);color:#fff">URGENTE</span> ' : ""}${esc(h.name || "+" + h.wa_id)}</td><td>${esc(h.reason)}</td><td>${esc(h.created_at)}</td><td><button class="ghost" data-open="${h.contact_id}">Abrir chat</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nada pendiente 🎉</td></tr>';
+  if (CONTACT) openChat(CONTACT, true);
+}
+
+async function openChat(cid, silent) {
+  CONTACT = cid;
+  const r = await api(`/tenants/${TENANT.id}/contacts/${cid}/messages`);
+  const c = r.contact;
+  $("#chatName").textContent = (c.full_name || c.profile_name || "") + "  +" + c.wa_id;
+  $("#chatTag").innerHTML = (c.consent_at ? '<span class="tag" style="background:var(--brand-soft);color:var(--brand-2)">Datos autorizados</span> ' : "") + (r.window_open ? "" : '<span class="tag">Ventana 24h cerrada</span>');
+  const tb = $("#toggleBot"); tb.classList.remove("hide");
+  tb.textContent = c.bot_paused ? "▶ Devolver al bot" : "✋ Tomar control"; tb.className = c.bot_paused ? "" : "warn";
+  tb.onclick = async () => { await api(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { method: "POST", body: JSON.stringify({ paused: !c.bot_paused }) }); refresh(); };
+  $("#sendForm").classList.toggle("hide", !r.window_open);
+  const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.innerHTML = r.messages.map((m) => `<div class="b ${m.direction} ${m.sender === "human" ? "human" : ""}">${esc(m.body)}<small>${m.sender === "bot" ? "IA" : m.sender === "human" ? "Asesor" : m.sender === "system" ? "Sistema" : ""} · ${esc(m.created_at)} ${m.status ? "· " + esc(m.status) : ""}</small></div>`).join("");
+  if (!silent || atBottom) box.scrollTop = box.scrollHeight;
+  document.querySelectorAll(".item").forEach((i) => i.classList.toggle("on", Number(i.dataset.c) === cid));
+}
+
+function showTab(t) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  for (const s of ["inbox", "appts", "handoffs", "settings", "new"]) $("#t-" + s).classList.toggle("hide", s !== t);
+}
+
+$("#enter").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.setItem("bioKey", KEY); } catch {} boot(); };
+$("#logout").onclick = () => { try { localStorage.removeItem("bioKey"); } catch {} location.reload(); };
+$("#tenantSel").onchange = (e) => selectTenant(e.target.value);
+$("#tabs").onclick = (e) => e.target.dataset.t && showTab(e.target.dataset.t);
+$("#clist").onclick = (e) => { const i = e.target.closest(".item"); if (i) openChat(Number(i.dataset.c)); };
+$("#handoffs").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) { showTab("inbox"); openChat(Number(b.dataset.open)); } };
+$("#appts").onchange = async (e) => { const a = e.target.dataset.a; if (a) await api(`/tenants/${TENANT.id}/appointments/${a}`, { method: "PATCH", body: JSON.stringify({ status: e.target.value }) }); refresh(); };
+$("#sendForm").onsubmit = async (e) => {
+  e.preventDefault(); const text = $("#sendText").value.trim(); if (!text) return;
+  try { await api(`/tenants/${TENANT.id}/contacts/${CONTACT}/send`, { method: "POST", body: JSON.stringify({ text }) }); $("#sendText").value = ""; refresh(); } catch (err) { alert(err.message); }
+};
+$("#settingsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api("/tenants", { method: "POST", body: JSON.stringify(readForm(e.target, false)) }); $("#formMsg").textContent = "✔ Guardado"; } catch (err) { $("#formMsg").textContent = "✖ " + err.message; }
+};
+$("#newForm").innerHTML = formHtml({}, true);
+$("#newForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try { const t = await api("/tenants", { method: "POST", body: JSON.stringify(readForm(e.target, true)) }); await boot(); $("#tenantSel").value = t.id; selectTenant(t.id); showTab("settings"); }
+  catch (err) { e.target.querySelector("#formMsg").textContent = "✖ " + err.message; }
+};
+pollTimer = setInterval(() => !document.hidden && refresh().catch(() => {}), 5000);
+if (KEY) boot();
+</script>
+</body>
+</html>

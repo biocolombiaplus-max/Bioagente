@@ -1,0 +1,33 @@
+import "dotenv/config";
+
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Falta la variable de entorno ${name} (revisa tu archivo .env)`);
+  return v;
+}
+
+export const config = {
+  port: Number(process.env.PORT ?? 3000),
+  publicUrl: process.env.PUBLIC_URL ?? "http://localhost:3000",
+
+  // Meta / WhatsApp Cloud API (una sola App de Meta para toda la agencia)
+  metaAppSecret: required("META_APP_SECRET"),
+  webhookVerifyToken: required("WEBHOOK_VERIFY_TOKEN"),
+  graphApiVersion: process.env.GRAPH_API_VERSION ?? "v23.0",
+
+  // Claude
+  defaultModel: process.env.CLAUDE_MODEL ?? "claude-opus-5-5",
+  defaultEffort: (process.env.CLAUDE_EFFORT ?? "low") as "low" | "medium" | "high",
+
+  // Seguridad
+  adminApiKey: required("ADMIN_API_KEY"),
+  // 32 bytes en hex (64 caracteres). Cifra los tokens de Meta de cada cliente en la base de datos.
+  masterKey: required("MASTER_KEY"),
+
+  databasePath: process.env.DATABASE_PATH ?? "data/bioagente.db",
+
+  // Comportamiento anti-bloqueo
+  debounceMs: Number(process.env.DEBOUNCE_MS ?? 2500), // agrupa mensajes seguidos del mismo contacto
+  maxMessagesPerSecondPerNumber: Number(process.env.MAX_MPS ?? 20),
+  historyLimit: Number(process.env.HISTORY_LIMIT ?? 30),
+};
