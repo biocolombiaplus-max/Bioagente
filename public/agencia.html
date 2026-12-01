@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -62,14 +63,14 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 </head>
 <body>
 <div id="login" class="card hide">
-  <div class="brand" style="color:var(--ink)"><i>💬</i> Centro de control de la agencia</div>
+  <div class="brand" style="color:var(--ink)"><img src="/assets/logo-icon-256.webp" alt="" style="width:40px;height:40px"> Centro de control de la agencia</div>
   <label>Llave de la agencia (ADMIN_API_KEY)</label><input id="key" type="password">
   <p><button id="enter">Entrar</button> <span id="lerr" class="muted"></span></p>
 </div>
 
 <div id="app" class="hide">
 <header><div class="in">
-  <div class="brand"><i>💬</i><span id="agName">Agencia</span></div>
+  <div class="brand"><img src="/assets/logo-icon-256.webp" alt="" style="width:34px;height:34px"><span id="agName">Agencia</span></div>
   <nav class="tabs" id="tabs">
     <button data-t="home" class="on">Resumen</button><button data-t="clients">Clientes</button><button data-t="leads">Prospectos</button><button data-t="site">Landing</button><button data-t="contract">Contrato</button>
   </nav>

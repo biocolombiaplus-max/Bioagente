@@ -1,4 +1,5 @@
 import express from "express";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { admin } from "./admin.js";
@@ -47,7 +48,9 @@ const pub = path.join(here, "..", "public");
 app.use("/panel", express.static(pub));
 app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d" }));
 app.use("/assets", express.static(path.join(pub, "assets"), { maxAge: "1h" }));
-app.get("/", (_req, res) => res.sendFile(path.join(pub, "landing.html")));
+const landingHtml = () =>
+  fs.readFileSync(path.join(pub, "landing.html"), "utf8").replaceAll("__SITE_URL__", config.publicUrl.replace(/\/+$/, ""));
+app.get("/", (_req, res) => res.type("html").send(landingHtml()));
 
 // 5) Cobros: suspende agentes con pago vencido (al arrancar y cada hora)
 runBillingCheck();

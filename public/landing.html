@@ -3,10 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agente de WhatsApp con IA para tu negocio</title>
+<title>Bioagente · Agente de IA para WhatsApp</title>
 <meta name="description" content="Asesor virtual con inteligencia artificial para WhatsApp Business: responde 24/7, agenda citas, toma pedidos y te entrega clientes listos para cerrar. API oficial de Meta.">
-<meta property="og:title" content="Tu WhatsApp atendiendo y vendiendo 24/7 con IA">
-<meta property="og:description" content="Agente de WhatsApp Business con inteligencia artificial. API oficial, sin bloqueos por apps piratas.">
+<meta name="theme-color" content="#04110d">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<!-- Vista previa al compartir (WhatsApp, Facebook, LinkedIn, X) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bioagente">
+<meta property="og:url" content="__SITE_URL__/">
+<meta property="og:title" content="Bioagente · Tu WhatsApp vendiendo 24/7 con IA">
+<meta property="og:description" content="Pruébalo gratis: escríbele al agente y mira cómo responde, agenda y vende por ti. API oficial de WhatsApp Business.">
+<meta property="og:image" content="__SITE_URL__/assets/og-image.jpg">
+<meta property="og:image:secure_url" content="__SITE_URL__/assets/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bioagente, agente de IA para WhatsApp">
+<meta property="og:locale" content="es_CO">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="__SITE_URL__/assets/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +53,10 @@ nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .3s,box-sha
 nav.solid{background:rgba(4,17,13,.82);backdrop-filter:blur(14px);box-shadow:0 1px 0 rgba(255,255,255,.06)}
 nav .wrap{display:flex;align-items:center;gap:1.5rem;height:72px}
 .brand{display:flex;align-items:center;gap:.6rem;color:#fff;font-weight:800;font-size:1.15rem;text-decoration:none;letter-spacing:-.02em}
-.brand i{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--wa),var(--emerald-2));display:grid;place-items:center;font-style:normal;box-shadow:0 8px 20px -6px rgba(37,211,102,.7)}
+.brand img{width:48px;height:48px;filter:drop-shadow(0 6px 16px rgba(37,211,102,.55));transition:transform .4s}.brand:hover img{transform:rotate(-8deg) scale(1.06)}
+.wm{font-weight:800;font-size:1.5rem;letter-spacing:-.04em}.wm b{background:linear-gradient(90deg,#34d399,var(--wa));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand>span{line-height:1}
+.brand-sub{display:block;font-size:.58rem;font-weight:700;letter-spacing:.2em;color:#9ff3c9;margin-top:1px}
 .navlinks{display:flex;gap:1.6rem;margin-left:auto}.navlinks a{color:rgba(255,255,255,.78);text-decoration:none;font-weight:600;font-size:.95rem}.navlinks a:hover{color:#fff}
 nav .btn{padding:.7rem 1.1rem;margin-left:auto}.navlinks+.btn{margin-left:0}
 
@@ -273,6 +293,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
   .hero{padding-top:120px}.hero .copy{text-align:center}.hero p.sub{margin:0 auto}.hero .ctas,.trust{justify-content:center}
 }
 @media (max-width:600px){
+  .brand-sub{display:none}.wm{font-size:1.15rem}.brand img{width:34px;height:34px}
   section{padding:80px 0}.features,.sgrid,.steps,.gallery{grid-template-columns:1fr}
   .phone{width:min(330px,calc(100vw - 32px));height:640px}
   .cta{padding:30px 20px;border-radius:26px}.form .row{grid-template-columns:1fr}
@@ -285,7 +306,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
 <body>
 
 <nav id="nav"><div class="wrap">
-  <a class="brand" href="#"><i>💬</i><span id="brandName">BioMarketing</span></a>
+  <a class="brand" href="#" aria-label="Bioagente"><img src="/assets/logo-icon-256.webp" alt="" width="40" height="40"><span><span class="wm"><b>Bio</b>agente</span><span class="brand-sub">AGENTE DE IA PARA WHATSAPP</span></span></a>
   <div class="navlinks"><a href="#sectores">Sectores</a><a href="#como">Cómo funciona</a><a href="#planes">Planes</a><a href="#faq">Preguntas</a></div>
   <a class="btn btn-wa waLink" href="#contacto" data-msg="Hola, quiero información del agente de WhatsApp con IA">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>
@@ -481,7 +502,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
   </div>
 </div></section>
 
-<footer><div class="wrap"><div><b id="footName">BioMarketing</b> · Agentes de WhatsApp con inteligencia artificial<br><span id="footCity"></span></div><div>WhatsApp es una marca de Meta Platforms, Inc. Servicio prestado mediante la API oficial de WhatsApp Business Platform.</div></div></footer>
+<footer><div class="wrap"><div><img src="/assets/logo-full-light.webp" alt="Bioagente" style="height:54px;width:auto;margin-bottom:.6rem">Un producto de <b id="footName">BioMarketing</b> · Agentes de WhatsApp con inteligencia artificial<br><span id="footCity"></span></div><div>WhatsApp es una marca de Meta Platforms, Inc. Servicio prestado mediante la API oficial de WhatsApp Business Platform.</div></div></footer>
 
 <a class="fab waLink" href="#contacto" data-msg="Hola, quiero información del agente de WhatsApp con IA" aria-label="WhatsApp"><svg width="30" height="30" viewBox="0 0 24 24" fill="#04210f"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg></a>
 
@@ -713,8 +734,7 @@ async function init() {
   LIVE = !!SITE.demo_live;
   DEMO_URL = SITE.demo_url || API + "/api/public/demo";
   $("#liveText").textContent = LIVE ? "EN VIVO CON IA · escríbele" : "DEMO INTERACTIVA · pruébala";
-  document.title = `${SITE.agency_name} · Agente de WhatsApp con IA para tu negocio`;
-  ["#brandName", "#footName"].forEach((s) => ($(s).textContent = SITE.agency_name));
+  $("#footName").textContent = SITE.agency_name;
   $("#footCity").textContent = [SITE.agency_city, SITE.agency_email].filter(Boolean).join(" · ");
   if (SITE.hero_title) $("#heroTitle").innerHTML = esc(SITE.hero_title).replace(/24\/7/, "<em>24/7</em>");
   $("#heroSub").textContent = SITE.hero_subtitle;
