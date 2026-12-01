@@ -23,6 +23,7 @@
 <meta property="og:locale" content="es_CO">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="__SITE_URL__/assets/og-image.jpg">
+<!--META_PIXEL-->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -513,6 +514,10 @@ const cop = (n) => "$" + Math.round(n).toLocaleString("es-CO");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// Medición para campañas (Píxel de Meta, si está configurado)
+const track = (ev, data, custom) => { try { if (window.fbq) fbq(custom ? "trackCustom" : "track", ev, data || {}); } catch {} };
+let DEMO_TRACKED = false;
+document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="https://wa.me/"]'); if (a) track("Contact", { content_name: "whatsapp" }); });
 let SITE = null, SECTOR = null, RUN = 0, LIVE = false, BUSY = false, HAS_API = false, DEMO_URL = "";
 // Servidor de BioAgente: el mismo dominio, o el indicado al publicar la landing en Vercel
 const META_API = document.querySelector('meta[name="bioagente-api"]');
@@ -650,6 +655,7 @@ async function userSays(text) {
   if (!text || BUSY || !SECTOR) return;
   RUN++; // detiene el guion si estaba corriendo
   INTERACTED = true;
+  if (!DEMO_TRACKED) { DEMO_TRACKED = true; track("PruebaDemo", { sector: SECTOR.id }, true); }
   $("#tryCallout").classList.add("hide"); $("#chatForm").classList.remove("invite");
   $("#chat").querySelectorAll(".notice,.sugg").forEach((e) => e.remove());
   typing(false);
@@ -783,6 +789,7 @@ $("#chatForm").onsubmit = (e) => { e.preventDefault(); const v = $("#chatInput")
 $("#leadForm").onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
+  track("Lead", { content_category: data.sector || "sin sector" });
   if (!HAS_API) { // sin servidor: el prospecto te llega directo a WhatsApp
     const txt = `Hola, soy ${data.name}${data.company ? " de " + data.company : ""}${data.sector ? " (sector " + data.sector + ")" : ""}. Quiero una demo del agente de WhatsApp con IA. ${data.message || ""}`.trim();
     const href = waHref(txt);
