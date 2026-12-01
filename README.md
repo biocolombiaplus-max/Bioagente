@@ -80,6 +80,13 @@ En el centro de control:
 
 Paso a paso completo, checklist anti‑bloqueo y qué decir al vender: **[docs/integracion-whatsapp.md](docs/integracion-whatsapp.md)**.
 
+## App del cliente y Proveedor de tecnología
+
+- `/app`: app del cliente **estilo WhatsApp Business** (chats, tomar/devolver al asistente, citas, plantillas, respuestas rápidas con "/", alertas, instalable en el celular). Acceso de un toque desde el panel → cliente → Agente IA.
+- `/conectar`: botón oficial de Meta para que el cliente conecte su WhatsApp solo, **con coexistencia** (sigue usando la app del celular).
+- Páginas legales: `/privacidad`, `/terminos`, `/eliminacion-datos`.
+- Guía completa: **[docs/proveedor-tecnologia.md](docs/proveedor-tecnologia.md)**.
+
 ## Publicar (Vercel + servidor)
 
 La landing se publica en **Vercel** y el agente en un servidor 24/7 (Railway, Render o VPS). Paso a paso: **[docs/publicar.md](docs/publicar.md)**.

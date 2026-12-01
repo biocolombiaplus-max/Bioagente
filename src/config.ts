@@ -14,6 +14,9 @@ export const config = {
   // Opcionales al inicio: sin ellas el servidor arranca (panel, landing) pero el webhook de WhatsApp queda desactivado
   metaAppSecret: (process.env.META_APP_SECRET ?? "").trim(),
   webhookVerifyToken: (process.env.WEBHOOK_VERIFY_TOKEN ?? "").trim(),
+  // Registro integrado de Meta (Embedded Signup) para Proveedores de tecnología
+  metaAppId: (process.env.META_APP_ID ?? "").trim(),
+  metaEsConfigId: (process.env.META_ES_CONFIG_ID ?? "").trim(),
   graphApiVersion: process.env.GRAPH_API_VERSION ?? "v23.0",
 
   // IA: "gemini" (predeterminado) o "claude". Se puede cambiar por cliente desde el panel.

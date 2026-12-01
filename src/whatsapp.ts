@@ -171,6 +171,43 @@ export const wa = {
     return graphFetch(tenant, `/${tenant.waba_id}/subscribed_apps`, { method: "POST" });
   },
 
+  /** Plantillas de mensaje de la cuenta (WABA) del cliente. */
+  async listTemplates(tenant: Tenant) {
+    if (!tenant.waba_id) throw new Error("Falta el WhatsApp Business Account ID del cliente");
+    const r = await graphFetch(tenant, `/${tenant.waba_id}/message_templates?fields=name,status,category,language,components,rejected_reason&limit=200`);
+    return r.data ?? [];
+  },
+
+  /**
+   * Crea una plantilla y la envía a aprobación de Meta.
+   * body admite variables {{1}}, {{2}}... con sus ejemplos (obligatorios para la aprobación).
+   */
+  async createTemplate(
+    tenant: Tenant,
+    t: { name: string; category: "UTILITY" | "MARKETING" | "AUTHENTICATION"; language: string; header?: string; body: string; footer?: string; examples?: string[]; buttons?: string[] },
+  ) {
+    if (!tenant.waba_id) throw new Error("Falta el WhatsApp Business Account ID del cliente");
+    const vars = (t.body.match(/\{\{\d+\}\}/g) ?? []).length;
+    const components: Record<string, unknown>[] = [];
+    if (t.header) components.push({ type: "HEADER", format: "TEXT", text: t.header });
+    components.push({
+      type: "BODY",
+      text: t.body,
+      ...(vars ? { example: { body_text: [Array.from({ length: vars }, (_, i) => t.examples?.[i] || `ejemplo ${i + 1}`)] } } : {}),
+    });
+    if (t.footer) components.push({ type: "FOOTER", text: t.footer });
+    if (t.buttons?.length) components.push({ type: "BUTTONS", buttons: t.buttons.slice(0, 3).map((text) => ({ type: "QUICK_REPLY", text: text.slice(0, 25) })) });
+    return graphFetch(tenant, `/${tenant.waba_id}/message_templates`, {
+      method: "POST",
+      body: JSON.stringify({ name: t.name, category: t.category, language: t.language, components }),
+    });
+  },
+
+  async deleteTemplate(tenant: Tenant, name: string) {
+    if (!tenant.waba_id) throw new Error("Falta el WhatsApp Business Account ID del cliente");
+    return graphFetch(tenant, `/${tenant.waba_id}/message_templates?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+  },
+
   /** Descarga un archivo multimedia (imagen, documento) recibido del usuario. */
   async downloadMedia(tenant: Tenant, mediaId: string): Promise<{ data: Buffer; mimeType: string }> {
     const meta = await graphFetch(tenant, `/${mediaId}`);

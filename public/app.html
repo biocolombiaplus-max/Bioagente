@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#008069">
+<meta name="robots" content="noindex">
+<title>Bioagente · Chats</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bioagente">
+<style>
+:root{--teal:#008069;--teal-d:#005c4b;--green:#25d366;--send:#00a884;--bg:#fff;--bg2:#f0f2f5;--panel:#fff;--ink:#111b21;--muted:#667781;--line:#e9edef;
+  --in:#fff;--out:#d9fdd3;--wall:#efeae2;--blue:#53bdeb;--badge:#25d366;--warn:#fff3c4;--warnk:#8a6d00;--danger:#ea0038;--chip:#f0f2f5;--chipon:#d9fdd3;--chiponk:#008069}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--teal:#202c33;--teal-d:#111b21;--bg:#111b21;--bg2:#0b141a;--panel:#111b21;--ink:#e9edef;--muted:#8696a0;--line:#222d34;
+  --in:#202c33;--out:#005c4b;--wall:#0b141a;--warn:#2a2f1c;--warnk:#e6c86e;--chip:#202c33;--chipon:#0a332c;--chiponk:#00a884}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font:15px/1.35 "Segoe UI",Helvetica,Arial,"Noto Sans",sans-serif;background:var(--bg2);color:var(--ink);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.hide{display:none!important}
+.ic{width:24px;height:24px;display:block}
+/* ---------- Estructura (celular: una vista; computador: dos columnas como WhatsApp Web) ---------- */
+#shell{display:grid;grid-template-columns:minmax(320px,420px) 1fr;height:100%;max-width:1600px;margin:0 auto;background:var(--panel)}
+#side{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0;min-width:0;background:var(--panel)}
+#main{display:flex;flex-direction:column;min-height:0;background:var(--wall);position:relative}
+@media (max-width:820px){#shell{grid-template-columns:minmax(0,1fr)}#main{position:fixed;inset:0;z-index:20;transform:translateX(100%);transition:transform .22s ease}body.chat-open #main{transform:none}}
+/* ---------- Barra superior ---------- */
+.top{background:var(--teal);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 0}
+@media (min-width:821px){.top{background:var(--bg2);color:var(--ink);padding-top:10px}}
+.top-row{display:flex;align-items:center;gap:10px;min-height:44px}
+.top h1{font-size:1.25rem;font-weight:600;margin:0;flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+.top h1 img{width:30px;height:30px}
+.top h1 small{display:block;font-size:.72rem;font-weight:400;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .btn-i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:inherit}
+.top .btn-i:hover{background:rgba(255,255,255,.12)}
+.tabs{display:flex;margin-top:6px}
+.tabs button{flex:1;padding:12px 4px 11px;color:rgba(255,255,255,.75);font-weight:600;font-size:.88rem;text-transform:uppercase;letter-spacing:.02em;border-bottom:3px solid transparent;position:relative}
+.tabs button.on{color:#fff;border-color:#fff}
+.tabs .cnt{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#fff;color:var(--teal);font-size:.7rem;margin-left:4px}
+@media (min-width:821px){.tabs button{color:var(--muted)}.tabs button.on{color:var(--teal);border-color:var(--teal)}.tabs .cnt{background:var(--badge);color:#fff}}
+@media (min-width:821px) and (prefers-color-scheme:dark){.tabs button.on{color:#00a884;border-color:#00a884}}
+/* ---------- Búsqueda y filtros ---------- */
+.search{padding:8px 12px 4px;background:var(--panel)}
+.search input{width:100%;border:0;border-radius:10px;background:var(--bg2);padding:9px 14px 9px 38px;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23667781' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}
+.chips{display:flex;gap:6px;padding:6px 12px 8px;overflow-x:auto;scrollbar-width:none;background:var(--panel)}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;background:var(--chip);color:var(--muted);border-radius:16px;padding:5px 12px;font-size:.85rem;font-weight:500}
+.chips button.on{background:var(--chipon);color:var(--chiponk)}
+/* ---------- Lista de chats ---------- */
+.list{flex:1;overflow-y:auto;background:var(--panel)}
+.row{display:flex;gap:12px;padding:0 14px;align-items:center;cursor:pointer;position:relative}
+.row:hover,.row.sel{background:var(--bg2)}
+.av{width:49px;height:49px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:1.05rem}
+.row .mid{flex:1;min-width:0;padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.row .l1,.row .l2{display:flex;align-items:center;gap:6px}
+.row .nm{flex:1;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tm{font-size:.75rem;color:var(--muted);flex:none}
+.row.unread .tm{color:var(--badge);font-weight:600}
+.row .pv{flex:1;color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:3px}
+.row.unread .pv{color:var(--ink);font-weight:500}
+.dot{flex:none;min-width:20px;height:20px;border-radius:10px;background:var(--badge);color:#fff;font-size:.72rem;font-weight:700;display:grid;place-items:center;padding:0 6px}
+.tag{flex:none;font-size:.68rem;font-weight:700;border-radius:6px;padding:2px 6px}
+.tag.h{background:#ffe2e8;color:var(--danger)}.tag.b{background:var(--chipon);color:var(--chiponk)}.tag.t{background:#e7f0ff;color:#1d4ed8}
+.empty{padding:40px 24px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:6px}
+/* ---------- Chat ---------- */
+.chat-h{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;background:var(--teal);color:#fff;min-height:60px}
+@media (min-width:821px){.chat-h{background:var(--bg2);color:var(--ink);padding:8px 16px}.chat-h .back{display:none!important}}
+.chat-h .av{width:40px;height:40px;font-size:.9rem}
+.chat-h .back{color:inherit;width:36px;height:40px;display:grid;place-items:center}
+.chat-h .who{flex:1;min-width:0}.chat-h .who b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chat-h .who small{opacity:.85;font-size:.78rem}
+.banner{display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:.85rem;background:var(--warn);color:var(--warnk);border-bottom:1px solid rgba(0,0,0,.05)}
+.banner.ai{background:var(--chipon);color:var(--chiponk)}
+.banner span{flex:1;line-height:1.3}
+.banner button{flex:none;background:var(--teal);color:#fff;border-radius:18px;padding:7px 14px;font-weight:600;font-size:.82rem}
+.banner.ai button{background:var(--send)}
+.msgs{flex:1;overflow-y:auto;padding:12px 4% 8px;display:flex;flex-direction:column;gap:2px;
+  background-color:var(--wall);background-image:radial-gradient(rgba(0,0,0,.05) 1.3px,transparent 1.4px),radial-gradient(rgba(0,0,0,.035) 1px,transparent 1.1px);background-size:24px 24px,14px 14px;background-position:0 0,7px 9px}
+@media (prefers-color-scheme:dark){.msgs{background-image:radial-gradient(rgba(255,255,255,.04) 1.3px,transparent 1.4px)}}
+.day{align-self:center;background:var(--panel);color:var(--muted);font-size:.75rem;padding:5px 12px;border-radius:8px;margin:10px 0 6px;box-shadow:0 1px .5px rgba(11,20,26,.13);text-transform:uppercase}
+.b{max-width:min(78%,560px);padding:6px 8px 7px 9px;border-radius:8px;box-shadow:0 1px .5px rgba(11,20,26,.13);word-wrap:break-word;white-space:pre-wrap;position:relative;margin-top:2px}
+.b.in{align-self:flex-start;background:var(--in)}
+.b.out{align-self:flex-end;background:var(--out)}
+.b.first.in{border-top-left-radius:0;margin-top:8px}.b.first.out{border-top-right-radius:0;margin-top:8px}
+.b .who{display:block;font-size:.72rem;font-weight:700;margin-bottom:2px}
+.b .who.bot{color:#06a96f}.b .who.hum{color:#1d4ed8}.b .who.sys{color:var(--muted)}
+.b .meta{float:right;margin:8px 0 -4px 12px;font-size:.68rem;color:var(--muted);display:inline-flex;align-items:center;gap:3px}
+.tick{width:16px;height:11px}.tick.read{color:var(--blue)}
+.compose{display:flex;align-items:flex-end;gap:8px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:transparent}
+.compose .box{flex:1;display:flex;align-items:flex-end;gap:6px;background:var(--panel);border-radius:24px;padding:4px 6px 4px 12px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.compose textarea{flex:1;border:0;outline:none;resize:none;background:transparent;max-height:120px;padding:9px 0;line-height:1.3}
+.compose .qr{color:var(--muted);width:36px;height:40px;display:grid;place-items:center;font-weight:700;font-size:1.1rem}
+.send{width:48px;height:48px;border-radius:50%;background:var(--send);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.closed{margin:6px 10px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-radius:12px;padding:12px 14px;font-size:.86rem;color:var(--muted);display:flex;gap:10px;align-items:center;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.closed span{flex:1}.closed button{background:var(--send);color:#fff;border-radius:18px;padding:8px 14px;font-weight:600;flex:none}
+.qrpop{position:absolute;left:10px;right:10px;bottom:66px;background:var(--panel);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-height:46vh;overflow:auto;z-index:5}
+.qrpop div{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}.qrpop div:hover{background:var(--bg2)}.qrpop b{color:var(--teal)}
+.welcome{flex:1;display:grid;place-items:center;text-align:center;color:var(--muted);padding:30px;background:var(--bg2)}
+.welcome img{width:96px;height:96px;margin-bottom:10px}.welcome h2{color:var(--ink);font-weight:300;font-size:1.8rem;margin:.4rem 0}
+/* ---------- Paneles (citas, atención, plantillas) ---------- */
+.pane{flex:1;overflow-y:auto;background:var(--panel);padding:8px 0 90px}
+.card{margin:8px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.card .t{font-weight:600}.card .s{color:var(--muted);font-size:.85rem;margin-top:3px}
+.card .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pill{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--chip);color:var(--muted)}
+.pill.ok{background:var(--chipon);color:var(--chiponk)}.pill.wait{background:var(--warn);color:var(--warnk)}.pill.bad{background:#ffe2e8;color:var(--danger)}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:18px;padding:8px 14px;font-weight:600;font-size:.86rem;background:var(--send);color:#fff}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.fab{position:absolute;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:16px;background:var(--send);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:3}
+label.f{display:block;font-size:.78rem;color:var(--muted);font-weight:600;margin:10px 0 4px}
+.inp{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg2);outline:none}
+textarea.inp{min-height:90px;resize:vertical}
+/* ---------- Hoja inferior (modal) ---------- */
+.sheet-bg{position:fixed;inset:0;background:rgba(11,20,26,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease}
+@media (min-width:821px){.sheet-bg{align-items:center}.sheet{border-radius:16px}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet h3{margin:4px 0 10px;font-size:1.1rem}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#323739;color:#fff;padding:10px 16px;border-radius:8px;font-size:.88rem;z-index:90}
+/* ---------- Entrar ---------- */
+#login{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg2);padding:20px;z-index:100}
+#login .c{width:min(380px,100%);text-align:center;background:var(--panel);border-radius:20px;padding:30px 24px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
+#login img{width:80px}#login h2{margin:.6rem 0 .3rem}#login p{color:var(--muted);margin:0 0 1rem}
+</style>
+</head>
+<body>
+
+<div id="login" class="hide"><div class="c">
+  <img src="/assets/logo-icon-256.webp" alt="">
+  <h2>Bioagente</h2>
+  <p>Tu WhatsApp con asistente de IA.<br>Entra con el enlace que te envió tu asesor.</p>
+  <input class="inp" id="key" type="password" placeholder="O pega aquí tu llave de acceso">
+  <p style="margin-top:12px"><button class="btn" id="enter" style="width:100%;justify-content:center">Entrar</button></p>
+  <p id="lerr" style="color:var(--danger);font-size:.85rem"></p>
+</div></div>
+
+<div id="shell" class="hide">
+  <!-- ======== Columna izquierda: chats ======== -->
+  <aside id="side">
+    <div class="top">
+      <div class="top-row">
+        <h1><img src="/assets/logo-icon-256.webp" alt=""><span><span id="bizName">Bioagente</span><small id="bizSub">Asistente de IA activo</small></span></h1>
+        <select id="tenantSel" class="hide" style="max-width:130px;border-radius:8px;border:0;padding:4px;color:#111"></select>
+        <button class="btn-i" id="notifBtn" title="Activar alertas"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
+        <button class="btn-i" id="menuBtn" title="Más opciones"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+      </div>
+      <div class="tabs" id="tabs">
+        <button data-t="chats" class="on">Chats<span class="cnt hide" id="cntChats"></span></button>
+        <button data-t="att">Atención<span class="cnt hide" id="cntAtt"></span></button>
+        <button data-t="citas">Citas<span class="cnt hide" id="cntCitas"></span></button>
+        <button data-t="tpl">Plantillas</button>
+      </div>
+    </div>
+
+    <div id="v-chats" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="search"><input id="q" placeholder="Buscar un chat o número"></div>
+      <div class="chips" id="filters">
+        <button data-f="all" class="on">Todos</button><button data-f="unread">No leídos</button><button data-f="att">Requieren atención</button><button data-f="ai">🤖 IA atendiendo</button><button data-f="me">👤 Tú atiendes</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+    <div id="v-att" class="pane hide"></div>
+    <div id="v-citas" class="pane hide"></div>
+    <div id="v-tpl" class="pane hide" style="position:relative"></div>
+  </aside>
+
+  <!-- ======== Columna derecha: conversación ======== -->
+  <section id="main">
+    <div class="welcome" id="welcome"><div><img src="/assets/logo-icon-256.webp" alt=""><h2>Bioagente para WhatsApp</h2><p>Tu asistente de IA responde por ti 24/7.<br>Abre un chat para ver la conversación o tomar el control.</p></div></div>
+    <div id="chat" class="hide" style="display:flex;flex-direction:column;height:100%;position:relative">
+      <div class="chat-h">
+        <button class="btn-i back" id="back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="av" id="cAv"></div>
+        <div class="who"><b id="cName"></b><small id="cSub"></small></div>
+      </div>
+      <div class="banner" id="banner"></div>
+      <div class="msgs" id="msgs"></div>
+      <div id="qrPop" class="qrpop hide"></div>
+      <form class="compose" id="compose" autocomplete="off">
+        <div class="box"><button type="button" class="qr" id="qrBtn" title="Respuestas rápidas">/</button><textarea id="txt" rows="1" placeholder="Mensaje"></textarea></div>
+        <button class="send" title="Enviar"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+      </form>
+      <div class="closed hide" id="closed"><span>Pasaron más de 24 horas desde el último mensaje del cliente. Por reglas de WhatsApp, para escribirle usa una plantilla aprobada.</span><button id="tplSend">Enviar plantilla</button></div>
+    </div>
+  </section>
+</div>
+
+<div id="sheet"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmt = (t) => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(^|\s)_([^_\n]+)_/g, "$1<i>$2</i>").replace(/~([^~\n]+)~/g, "<s>$1</s>");
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const COLORS = ["#25a35a", "#1f8fd6", "#e5684e", "#9b59b6", "#f2a11f", "#14a3a3", "#e84393", "#5b6ee1"];
+const avColor = (s) => COLORS[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const initials = (n) => String(n || "?").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "#";
+const toDate = (s) => new Date(String(s).replace(" ", "T") + (String(s).includes("Z") ? "" : "Z"));
+const TICK = (st) => st === "failed" ? '<span style="color:var(--danger)">⚠</span>' : st === "sent" || !st
+  ? '<svg class="tick" viewBox="0 0 16 11"><path d="M11.1.6 4.8 7 2.4 4.6l-1 1L4.8 9l7.3-7.4z" fill="currentColor"/></svg>'
+  : `<svg class="tick ${st === "read" ? "read" : ""}" viewBox="0 0 16 11"><path d="M11.1.6 4.8 7 2.4 4.6l-1 1L4.8 9l7.3-7.4zM14.6.6 8.3 7l-.7-.7-1 1L8.3 9l7.3-7.4z" fill="currentColor"/></svg>`;
+function timeLabel(s) {
+  const d = toDate(s), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === y.toDateString()) return "Ayer";
+  return d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "2-digit" });
+}
+function dayLabel(d) {
+  const now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Hoy";
+  if (d.toDateString() === y.toDateString()) return "Ayer";
+  return d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
+}
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+
+// ---------- Acceso: enlace mágico (#k=...) o llave guardada ----------
+const hashKey = new URLSearchParams(location.hash.slice(1)).get("k");
+if (hashKey) { ls.set("bioClientKey", hashKey); history.replaceState(null, "", location.pathname); }
+let KEY = ls.get("bioClientKey", "") || (() => { try { return localStorage.getItem("bioKey") || ""; } catch { return ""; } })();
+let TENANT = null, CONTACTS = [], OPEN = null, FILTER = "all", TAB = "chats", LAST_SEEN_MAX = null, APPTS = [], HANDOFFS = [];
+const seen = ls.get("bioSeen", {});
+
+async function api(path, opts = {}) {
+  const r = await fetch("/api" + path, { ...opts, headers: { "Content-Type": "application/json", Authorization: "Bearer " + KEY } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || r.statusText); e.status = r.status; e.detail = j.detail; throw e; }
+  return j;
+}
+const post = (p, b, m = "POST") => api(p, { method: m, body: JSON.stringify(b ?? {}) });
+
+async function boot() {
+  try {
+    const me = await api("/me");
+    const list = await api("/tenants");
+    $("#login").classList.add("hide"); $("#shell").classList.remove("hide");
+    if (me.kind === "admin" && list.length > 1) {
+      $("#tenantSel").classList.remove("hide");
+      $("#tenantSel").innerHTML = list.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+      $("#tenantSel").onchange = () => selectTenant(list.find((t) => t.id === $("#tenantSel").value));
+    }
+    selectTenant(list[0]);
+  } catch (e) {
+    $("#login").classList.remove("hide"); $("#shell").classList.add("hide");
+    if (KEY) $("#lerr").textContent = e.status === 401 ? "Tu enlace de acceso ya no es válido. Pide uno nuevo a tu asesor." : e.message;
+  }
+}
+function selectTenant(t) {
+  if (!t) return;
+  TENANT = t; OPEN = null; LAST_SEEN_MAX = null;
+  $("#bizName").textContent = t.name;
+  $("#bizSub").textContent = t.active ? "🤖 Asistente de IA activo" : "⏸ Asistente en pausa";
+  document.title = `${t.name} · Bioagente`;
+  showWelcome(); refresh(); loadAppts();
+}
+
+// ---------- Lista de chats ----------
+const isUnread = (c) => c.last_dir === "in" && c.last_id > (seen[c.id] || 0);
+function rowState(c) { return c.open_handoffs ? "att" : c.bot_paused ? "me" : "ai"; }
+function renderList() {
+  const q = $("#q").value.trim().toLowerCase();
+  let rows = CONTACTS.filter((c) => !q || `${c.full_name || ""} ${c.profile_name || ""} ${c.wa_id}`.toLowerCase().includes(q));
+  if (FILTER === "unread") rows = rows.filter(isUnread);
+  if (FILTER === "att") rows = rows.filter((c) => c.open_handoffs);
+  if (FILTER === "ai") rows = rows.filter((c) => !c.bot_paused);
+  if (FILTER === "me") rows = rows.filter((c) => c.bot_paused);
+  const unread = CONTACTS.filter(isUnread).length, att = CONTACTS.filter((c) => c.open_handoffs).length;
+  $("#cntChats").textContent = unread; $("#cntChats").classList.toggle("hide", !unread);
+  $("#cntAtt").textContent = att; $("#cntAtt").classList.toggle("hide", !att);
+  document.title = (unread ? `(${unread}) ` : "") + `${TENANT?.name || ""} · Bioagente`;
+  $("#list").innerHTML = rows.map((c) => {
+    const name = c.full_name || c.profile_name || "+" + c.wa_id;
+    const st = rowState(c), un = isUnread(c);
+    const prefix = c.last_dir === "out" ? TICK(c.last_status) + (c.last_sender === "bot" ? "🤖 " : "") : "";
+    return `<div class="row ${un ? "unread" : ""} ${OPEN === c.id ? "sel" : ""}" data-c="${c.id}">
+      <div class="av" style="background:${avColor(c.wa_id)}">${esc(initials(name))}</div>
+      <div class="mid"><div class="l1"><span class="nm">${esc(name)}</span><span class="tm">${c.last_at ? timeLabel(c.last_at) : ""}</span></div>
+      <div class="l2"><span class="pv">${prefix}${esc(String(c.last_message || "").replace(/[*_~]/g, ""))}</span>
+        ${st === "att" ? '<span class="tag h">Atención</span>' : st === "me" ? '<span class="tag t">Tú</span>' : ""}${un ? '<span class="dot">1</span>' : ""}</div></div></div>`;
+  }).join("") || `<div class="empty"><b>${CONTACTS.length ? "Sin resultados" : "Aún no hay conversaciones"}</b>${CONTACTS.length ? "Prueba otro filtro." : "Cuando tus clientes escriban a tu WhatsApp, aparecerán aquí y el asistente les responderá."}</div>`;
+}
+$("#list").onclick = (e) => { const r = e.target.closest(".row"); if (r) openChat(Number(r.dataset.c)); };
+$("#q").oninput = renderList;
+$("#filters").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; FILTER = b.dataset.f; $("#filters").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderList(); };
+
+// ---------- Conversación ----------
+let CHAT = null;
+function showWelcome() { $("#welcome").classList.remove("hide"); $("#chat").classList.add("hide"); document.body.classList.remove("chat-open"); }
+async function openChat(cid, silent) {
+  const r = await api(`/tenants/${TENANT.id}/contacts/${cid}/messages`);
+  const first = OPEN !== cid; OPEN = cid; CHAT = r;
+  const c = r.contact, name = c.full_name || c.profile_name || "+" + c.wa_id;
+  $("#welcome").classList.add("hide"); $("#chat").classList.remove("hide"); document.body.classList.add("chat-open");
+  $("#cAv").style.background = avColor(c.wa_id); $("#cAv").textContent = initials(name);
+  $("#cName").textContent = name; $("#cSub").textContent = "+" + c.wa_id;
+  const att = (CONTACTS.find((x) => x.id === cid) || {}).open_handoffs;
+  const banner = $("#banner");
+  banner.className = "banner" + (c.bot_paused ? "" : " ai");
+  banner.innerHTML = c.bot_paused
+    ? `<span>${att ? "⚠️ <b>Este cliente pidió hablar con una persona.</b> " : ""}👤 Tú estás atendiendo este chat. El asistente está en pausa.</span><button id="toggleBot">Devolver al asistente</button>`
+    : `<span>🤖 El asistente de IA está respondiendo este chat.</span><button id="toggleBot">Tomar chat</button>`;
+  $("#toggleBot").onclick = async () => { await post(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { paused: !c.bot_paused }); toast(c.bot_paused ? "🤖 El asistente vuelve a responder" : "👤 Ahora atiendes tú"); refresh(); openChat(cid, true); };
+  const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  let html = "", lastDay = "", lastSide = "";
+  for (const m of r.messages) {
+    const d = toDate(m.created_at), dl = d.toDateString();
+    if (dl !== lastDay) { html += `<div class="day">${dayLabel(d)}</div>`; lastDay = dl; lastSide = ""; }
+    const side = m.direction === "in" ? "in" : "out", firstB = side !== lastSide; lastSide = side;
+    const who = side === "out" ? (m.sender === "bot" ? '<span class="who bot">🤖 Asistente IA</span>' : m.sender === "human" ? '<span class="who hum">👤 Equipo</span>' : '<span class="who sys">Mensaje automático</span>') : "";
+    html += `<div class="b ${side} ${firstB ? "first" : ""}">${who}${fmt(m.body)}<span class="meta">${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}${side === "out" ? TICK(m.status) : ""}</span></div>`;
+  }
+  box.innerHTML = html;
+  if (first || atBottom || !silent) box.scrollTop = box.scrollHeight;
+  $("#compose").classList.toggle("hide", !r.window_open); $("#closed").classList.toggle("hide", r.window_open);
+  const last = r.messages[r.messages.length - 1];
+  if (last) { seen[cid] = Math.max(seen[cid] || 0, last.id); ls.set("bioSeen", seen); }
+  renderList();
+}
+$("#back").onclick = () => { OPEN = null; showWelcome(); renderList(); };
+const txt = $("#txt");
+txt.addEventListener("input", () => { txt.style.height = "auto"; txt.style.height = Math.min(120, txt.scrollHeight) + "px"; quickRepliesPopup(); });
+txt.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && innerWidth > 820) { e.preventDefault(); $("#compose").requestSubmit(); } });
+$("#compose").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = txt.value.trim(); if (!text || !OPEN) return;
+  txt.value = ""; txt.style.height = "auto"; $("#qrPop").classList.add("hide");
+  try { await post(`/tenants/${TENANT.id}/contacts/${OPEN}/send`, { text }); await refresh(); openChat(OPEN); }
+  catch (err) { txt.value = text; toast("✖ " + err.message); }
+};
+
+// ---------- Respuestas rápidas (como en WhatsApp Business: escribe "/") ----------
+const qrKey = () => `bioQR_${TENANT?.id}`;
+const DEFAULT_QR = [
+  { k: "hola", t: "¡Hola! 😊 Gracias por escribirnos. ¿En qué te podemos ayudar?" },
+  { k: "gracias", t: "¡Con gusto! Cualquier otra duda aquí estamos 🙌" },
+  { k: "horario", t: "Nuestro horario de atención es de lunes a viernes de 8:00 a. m. a 6:00 p. m. y sábados de 8:00 a. m. a 12:00 m." },
+];
+const getQR = () => ls.get(qrKey(), DEFAULT_QR);
+function quickRepliesPopup(force) {
+  const v = txt.value;
+  if (!force && !v.startsWith("/")) { $("#qrPop").classList.add("hide"); return; }
+  const q = v.slice(1).toLowerCase(), items = getQR().filter((r) => !q || r.k.includes(q) || r.t.toLowerCase().includes(q));
+  $("#qrPop").innerHTML = items.map((r, i) => `<div data-i="${i}"><b>/${esc(r.k)}</b><br><span style="color:var(--muted)">${esc(r.t)}</span></div>`).join("") + `<div data-manage="1" style="color:var(--teal);font-weight:600">⚙️ Administrar respuestas rápidas</div>`;
+  $("#qrPop").classList.remove("hide");
+  $("#qrPop").onclick = (e) => {
+    const d = e.target.closest("[data-i],[data-manage]"); if (!d) return;
+    if (d.dataset.manage) { $("#qrPop").classList.add("hide"); manageQR(); return; }
+    txt.value = items[Number(d.dataset.i)].t; $("#qrPop").classList.add("hide"); txt.focus(); txt.dispatchEvent(new Event("input"));
+  };
+}
+$("#qrBtn").onclick = () => { if ($("#qrPop").classList.contains("hide")) quickRepliesPopup(true); else $("#qrPop").classList.add("hide"); };
+function manageQR() {
+  const list = getQR();
+  sheet(`<h3>Respuestas rápidas</h3><p style="color:var(--muted);margin:0 0 8px;font-size:.88rem">Escribe <b>/</b> en el chat para usarlas, igual que en WhatsApp Business.</p>
+    <div id="qrList">${list.map((r, i) => `<div class="card"><div class="t">/${esc(r.k)}</div><div class="s">${esc(r.t)}</div><div class="acts"><button class="btn ghost" data-del="${i}">Eliminar</button></div></div>`).join("")}</div>
+    <label class="f">Atajo</label><input class="inp" id="qrK" placeholder="ej: precios">
+    <label class="f">Mensaje</label><textarea class="inp" id="qrT" placeholder="Texto de la respuesta"></textarea>
+    <p><button class="btn" id="qrAdd">Agregar</button> <button class="btn ghost" data-close>Cerrar</button></p>`);
+  $("#qrList").onclick = (e) => { const b = e.target.closest("[data-del]"); if (b) { list.splice(Number(b.dataset.del), 1); ls.set(qrKey(), list); manageQR(); } };
+  $("#qrAdd").onclick = () => { const k = $("#qrK").value.trim().replace(/^\//, "").toLowerCase(), t = $("#qrT").value.trim(); if (!k || !t) return; list.push({ k, t }); ls.set(qrKey(), list); manageQR(); };
+}
+
+// ---------- Hoja inferior genérica ----------
+function sheet(html) {
+  $("#sheet").innerHTML = `<div class="sheet-bg"><div class="sheet">${html}</div></div>`;
+  $(".sheet-bg").onclick = (e) => { if (e.target.classList.contains("sheet-bg") || e.target.closest("[data-close]")) $("#sheet").innerHTML = ""; };
+}
+
+// ---------- Plantillas ----------
+let TEMPLATES = null;
+async function loadTemplates() {
+  try { TEMPLATES = await api(`/tenants/${TENANT.id}/templates`); }
+  catch (e) { TEMPLATES = []; return e; }
+}
+const STATUS = { APPROVED: ["Aprobada", "ok"], PENDING: ["En revisión", "wait"], REJECTED: ["Rechazada", "bad"], PAUSED: ["Pausada", "wait"], DISABLED: ["Desactivada", "bad"] };
+const CAT = { UTILITY: "Utilidad", MARKETING: "Marketing", AUTHENTICATION: "Autenticación" };
+async function renderTemplates() {
+  const v = $("#v-tpl"); v.innerHTML = `<div class="empty">Cargando plantillas…</div>`;
+  const err = await loadTemplates();
+  const body = (t) => (t.components || []).find((c) => c.type === "BODY")?.text || "";
+  v.innerHTML = `<div class="card" style="background:var(--bg2);border:0"><div class="t">Plantillas de mensaje</div><div class="s">Son los mensajes que WhatsApp permite enviar cuando pasaron más de 24 horas (recordatorios, confirmaciones, promociones). Meta las revisa antes de aprobarlas.</div></div>
+    ${err ? `<div class="card"><div class="s">⚠️ ${esc(err.status === 400 ? err.message : "Tu WhatsApp aún no está conectado. Cuando tu asesor lo conecte, aquí verás tus plantillas.")}</div></div>` : ""}
+    ${(TEMPLATES || []).map((t) => { const [lbl, cls] = STATUS[t.status] || [t.status, ""]; return `<div class="card"><div class="t">${esc(t.name)} <span class="pill ${cls}">${lbl}</span> <span class="pill">${CAT[t.category] || t.category}</span></div>
+      <div class="s" style="white-space:pre-wrap">${fmt(body(t))}</div>${t.rejected_reason && t.rejected_reason !== "NONE" ? `<div class="s" style="color:var(--danger)">Motivo: ${esc(t.rejected_reason)}</div>` : ""}
+      <div class="acts"><button class="btn ghost" data-tdel="${esc(t.name)}">Eliminar</button></div></div>`; }).join("") || (!err ? `<div class="empty"><b>Aún no tienes plantillas</b>Crea la primera con el botón +</div>` : "")}
+    <button class="fab" id="tplNew" title="Nueva plantilla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></button>`;
+  v.querySelectorAll("[data-tdel]").forEach((b) => (b.onclick = async () => { if (!confirm(`¿Eliminar la plantilla "${b.dataset.tdel}"?`)) return; try { await api(`/tenants/${TENANT.id}/templates/${encodeURIComponent(b.dataset.tdel)}`, { method: "DELETE" }); toast("Plantilla eliminada"); renderTemplates(); } catch (e) { toast("✖ " + e.message); } }));
+  $("#tplNew").onclick = newTemplate;
+}
+function newTemplate() {
+  sheet(`<h3>Nueva plantilla</h3>
+    <label class="f">Nombre (minúsculas y guion bajo)</label><input class="inp" id="tN" placeholder="recordatorio_cita">
+    <label class="f">Categoría</label><select class="inp" id="tC"><option value="UTILITY">Utilidad (recordatorios, confirmaciones)</option><option value="MARKETING">Marketing (promociones)</option></select>
+    <label class="f">Encabezado (opcional)</label><input class="inp" id="tH" maxlength="60" placeholder="Recordatorio de tu cita">
+    <label class="f">Mensaje · usa {{1}}, {{2}} para datos variables</label><textarea class="inp" id="tB" placeholder="Hola {{1}} 👋 Te recordamos tu cita el {{2}}. ¿Confirmas tu asistencia?"></textarea>
+    <label class="f">Ejemplos de las variables (separados por coma)</label><input class="inp" id="tE" placeholder="Ana, mañana a las 9:00 a. m.">
+    <label class="f">Pie (opcional)</label><input class="inp" id="tF" maxlength="60" placeholder="Responde BAJA para no recibir más mensajes">
+    <label class="f">Botones de respuesta rápida (opcional, separados por coma)</label><input class="inp" id="tBt" placeholder="Confirmo, Reprogramar">
+    <p><button class="btn" id="tSave">Enviar a revisión de Meta</button> <button class="btn ghost" data-close>Cancelar</button></p>`);
+  $("#tSave").onclick = async () => {
+    const split = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
+    try {
+      await post(`/tenants/${TENANT.id}/templates`, { name: $("#tN").value, category: $("#tC").value, language: "es", header: $("#tH").value.trim(), body: $("#tB").value, examples: split($("#tE").value), footer: $("#tF").value.trim(), buttons: split($("#tBt").value) });
+      $("#sheet").innerHTML = ""; toast("✓ Plantilla enviada a revisión"); renderTemplates();
+    } catch (e) { toast("✖ " + (e.detail?.error?.error_user_msg || e.detail?.error?.message || e.message)); }
+  };
+}
+$("#tplSend").onclick = async () => {
+  if (!TEMPLATES) await loadTemplates();
+  const ok = (TEMPLATES || []).filter((t) => t.status === "APPROVED");
+  const body = (t) => (t.components || []).find((c) => c.type === "BODY")?.text || "";
+  sheet(`<h3>Enviar plantilla</h3>${ok.length ? ok.map((t, i) => `<div class="card" data-ti="${i}" style="cursor:pointer"><div class="t">${esc(t.name)}</div><div class="s">${fmt(body(t))}</div></div>`).join("") : `<div class="empty"><b>No tienes plantillas aprobadas</b>Créalas en la pestaña Plantillas.</div>`}<p><button class="btn ghost" data-close>Cerrar</button></p>`);
+  $(".sheet").onclick = (e) => {
+    const c = e.target.closest("[data-ti]"); if (!c) return;
+    const t = ok[Number(c.dataset.ti)], n = (body(t).match(/\{\{\d+\}\}/g) || []).length;
+    sheet(`<h3>${esc(t.name)}</h3><div class="card"><div class="s">${fmt(body(t))}</div></div>${Array.from({ length: n }, (_, i) => `<label class="f">Valor de {{${i + 1}}}</label><input class="inp" data-p="${i}">`).join("")}
+      <p><button class="btn" id="tGo">Enviar</button> <button class="btn ghost" data-close>Cancelar</button></p>`);
+    $("#tGo").onclick = async () => {
+      const params = [...document.querySelectorAll("[data-p]")].map((x) => x.value.trim());
+      try { await post(`/tenants/${TENANT.id}/template`, { to: CHAT.contact.wa_id, name: t.name, language: t.language || "es", params, category: (t.category || "utility").toLowerCase() }); $("#sheet").innerHTML = ""; toast("✓ Plantilla enviada"); refresh(); openChat(OPEN); }
+      catch (e) { toast("✖ " + e.message); }
+    };
+  };
+};
+
+// ---------- Atención y citas ----------
+function renderAtt() {
+  const v = $("#v-att");
+  v.innerHTML = HANDOFFS.map((h) => `<div class="card"><div class="t">${h.urgent ? '<span class="pill bad">URGENTE</span> ' : ""}${esc(h.name || "+" + h.wa_id)}</div><div class="s">${esc(h.reason)}</div><div class="s">${timeLabel(h.created_at)}</div>
+    <div class="acts"><button class="btn" data-open="${h.contact_id}">Abrir chat</button></div></div>`).join("") || `<div class="empty"><b>Todo al día 🎉</b>Aquí aparecen los clientes que pidieron hablar con una persona.</div>`;
+  v.onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) { setTab("chats"); openChat(Number(b.dataset.open)); } };
+}
+async function loadAppts() {
+  if (!TENANT) return;
+  APPTS = await api(`/tenants/${TENANT.id}/appointments`).catch(() => []);
+  const pend = APPTS.filter((a) => a.status === "pendiente").length;
+  $("#cntCitas").textContent = pend; $("#cntCitas").classList.toggle("hide", !pend);
+  if (TAB === "citas") renderCitas();
+}
+function renderCitas() {
+  const v = $("#v-citas"), cls = { pendiente: "wait", confirmada: "ok", atendida: "ok", cancelada: "bad" };
+  v.innerHTML = APPTS.map((a) => `<div class="card"><div class="t">${esc(a.service)} <span class="pill ${cls[a.status] || ""}">${esc(a.status)}</span></div>
+    <div class="s">👤 ${esc(a.patient_name)} · +${esc(a.wa_id)}</div>${a.preferred_date ? `<div class="s">📅 ${esc(a.preferred_date)}</div>` : ""}${a.notes ? `<div class="s">📝 ${esc(a.notes)}</div>` : ""}
+    <div class="acts">${a.status === "pendiente" ? `<button class="btn" data-st="confirmada" data-a="${a.id}">Confirmar</button>` : ""}${a.status === "confirmada" ? `<button class="btn" data-st="atendida" data-a="${a.id}">Marcar atendida</button>` : ""}
+    ${a.status !== "cancelada" && a.status !== "atendida" ? `<button class="btn ghost" data-st="cancelada" data-a="${a.id}">Cancelar</button>` : ""}<button class="btn ghost" data-chat="${a.contact_id}">Ver chat</button></div></div>`).join("") || `<div class="empty"><b>Sin citas ni pedidos</b>Cuando el asistente agende una cita o tome un pedido, aparecerá aquí.</div>`;
+  v.onclick = async (e) => {
+    const b = e.target.closest("[data-st],[data-chat]"); if (!b) return;
+    if (b.dataset.chat) { setTab("chats"); openChat(Number(b.dataset.chat)); return; }
+    await post(`/tenants/${TENANT.id}/appointments/${b.dataset.a}`, { status: b.dataset.st }, "PATCH"); toast("✓ Actualizado"); loadAppts();
+  };
+}
+
+// ---------- Pestañas ----------
+function setTab(t) {
+  TAB = t;
+  $("#tabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  $("#v-chats").style.display = t === "chats" ? "flex" : "none";
+  ["att", "citas", "tpl"].forEach((x) => $("#v-" + x).classList.toggle("hide", x !== t));
+  if (t === "att") renderAtt(); if (t === "citas") renderCitas(); if (t === "tpl") renderTemplates();
+}
+$("#tabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) setTab(b.dataset.t); };
+
+// ---------- Actualización en vivo y alertas ----------
+let audioCtx = null;
+function beep() { try { audioCtx ||= new AudioContext(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.frequency.value = 880; g.gain.setValueAtTime(.12, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + .35); o.start(); o.stop(audioCtx.currentTime + .35); } catch {} }
+function notify(title, body, cid) {
+  beep();
+  if ("Notification" in window && Notification.permission === "granted" && (document.hidden || OPEN !== cid)) {
+    try { const n = new Notification(title, { body, icon: "/assets/icon-192.png", tag: "bio-" + cid }); n.onclick = () => { focus(); openChat(cid); n.close(); }; } catch {}
+  }
+}
+let prevAtt = null;
+async function refresh() {
+  if (!TENANT) return;
+  try {
+    const list = await api(`/tenants/${TENANT.id}/contacts`);
+    const maxId = Math.max(0, ...list.map((c) => c.last_id || 0));
+    if (LAST_SEEN_MAX !== null) {
+      for (const c of list) {
+        if (c.last_dir === "in" && c.last_id > LAST_SEEN_MAX && OPEN !== c.id) notify(c.full_name || c.profile_name || "+" + c.wa_id, c.last_message || "Nuevo mensaje", c.id);
+      }
+    }
+    LAST_SEEN_MAX = maxId;
+    CONTACTS = list; renderList();
+    HANDOFFS = await api(`/tenants/${TENANT.id}/handoffs`).catch(() => HANDOFFS);
+    const attIds = HANDOFFS.map((h) => h.id).join(",");
+    if (prevAtt !== null && attIds !== prevAtt && HANDOFFS.length) { const h = HANDOFFS[0]; if (!prevAtt.split(",").includes(String(h.id))) notify("⚠️ Un cliente necesita atención", `${h.name || "+" + h.wa_id}: ${h.reason}`, h.contact_id); }
+    prevAtt = attIds;
+    if (TAB === "att") renderAtt();
+    if (OPEN) openChat(OPEN, true);
+  } catch {}
+}
+setInterval(() => { if (!document.hidden || "Notification" in window) refresh(); }, 4000);
+setInterval(loadAppts, 30000);
+$("#notifBtn").onclick = async () => {
+  if (!("Notification" in window)) return toast("Tu navegador no permite alertas");
+  const p = await Notification.requestPermission();
+  toast(p === "granted" ? "🔔 Alertas activadas" : "Las alertas quedaron bloqueadas en este navegador");
+};
+$("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
+  <div class="card" style="cursor:pointer" id="mQR"><div class="t">⚡ Respuestas rápidas</div><div class="s">Atajos con "/" para responder más rápido</div></div>
+  <div class="card" style="cursor:pointer" id="mInstall"><div class="t">📲 Instalar como app</div><div class="s">Agrega Bioagente a la pantalla de inicio de tu celular</div></div>
+  <div class="card" style="cursor:pointer" id="mOut"><div class="t" style="color:var(--danger)">Salir</div></div>
+  <p><button class="btn ghost" data-close>Cerrar</button></p>`) || (() => {
+  $("#mQR").onclick = () => manageQR();
+  $("#mInstall").onclick = async () => {
+    if (window.__installPrompt) { window.__installPrompt.prompt(); window.__installPrompt = null; }
+    else sheet(`<h3>Instalar Bioagente</h3><div class="card"><div class="t">📱 iPhone</div><div class="s">Toca <b>Compartir</b> (cuadro con flecha) → <b>Agregar a inicio</b>.</div></div><div class="card"><div class="t">🤖 Android</div><div class="s">Toca el menú <b>⋮</b> de Chrome → <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</div></div><p><button class="btn ghost" data-close>Listo</button></p>`);
+  };
+  $("#mOut").onclick = () => { ls.set("bioClientKey", ""); location.reload(); };
+})();
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__installPrompt = e; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+$("#enter").onclick = () => { KEY = $("#key").value.trim(); ls.set("bioClientKey", KEY); boot(); };
+boot();
+</script>
+</body>
+</html>

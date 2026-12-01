@@ -56,6 +56,16 @@ app.get("/", (_req, res) => res.type("html").send(landingHtml()));
 // 5) Cobros: suspende agentes con pago vencido (al arrancar y cada hora)
 runBillingCheck();
 setInterval(runBillingCheck, 60 * 60 * 1000).unref();
+// Páginas: app del cliente (estilo WhatsApp), conexión con Meta y páginas legales
+const page = (file: string) => (_req: express.Request, res: express.Response) => res.sendFile(path.join(pub, file));
+app.get("/app", page("app.html"));
+app.get("/conectar", page("conectar.html"));
+app.get(["/privacidad", "/privacy"], page("privacidad.html"));
+app.get(["/terminos", "/terms"], page("terminos.html"));
+app.get(["/eliminacion-datos", "/data-deletion"], page("eliminacion-datos.html"));
+app.get("/manifest.webmanifest", (_req, res) => res.type("application/manifest+json").sendFile(path.join(pub, "manifest.webmanifest")));
+app.get("/sw.js", (_req, res) => res.type("application/javascript").set("Service-Worker-Allowed", "/").sendFile(path.join(pub, "sw.js")));
+
 // Acceso fácil al panel de la agencia
 app.get(["/admin", "/admin/", "/agencia"], (_req, res) => res.redirect(302, "/panel/agencia.html"));
 app.get("/health", (_req, res) => res.json({ ok: true }));

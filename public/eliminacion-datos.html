@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instrucciones para eliminar tus datos · Bioagente</title>
+<meta name="description" content="Instrucciones para eliminar tus datos de Bioagente, agente de inteligencia artificial para WhatsApp Business.">
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<style>
+:root{--ink:#10201b;--muted:#5d6f6a;--line:#e3e9e6;--brand:#0e9f6e;--night:#04110d}
+*{box-sizing:border-box}body{margin:0;font:16px/1.7 "Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:#f6f9f8}
+header{background:var(--night);color:#fff;padding:18px 20px}header a{color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:1.2rem}
+header img{width:38px}header b{color:#34d399}
+main{max-width:820px;margin:0 auto;padding:36px 20px 60px}
+h1{font-size:2rem;letter-spacing:-.02em;margin:0 0 .3rem}.upd{color:var(--muted);margin:0 0 2rem}
+h2{font-size:1.15rem;margin:2rem 0 .5rem}p,li{color:#2b3a35}ul{padding-left:1.2rem}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:1.2rem 0}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:24px;border-top:1px solid var(--line)}footer a{color:var(--muted);margin:0 .5rem}
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/assets/logo-icon-256.webp" alt=""><span><b>Bio</b>agente</span></a></header>
+<main>
+<h1>Instrucciones para eliminar tus datos</h1>
+<p class="upd">Última actualización: 1 de diciembre de 2026</p>
+
+<div class="box">Puedes pedir en cualquier momento que eliminemos tus datos personales. Así lo haces:</div>
+<h2>Si le escribiste al WhatsApp de un negocio que usa Bioagente</h2>
+<ol>
+<li>Escribe <b>BAJA</b> en ese chat para dejar de recibir mensajes promocionales.</li>
+<li>Para eliminar tus datos y tu conversación, escríbenos a <span data-k="email">el correo de contacto publicado en nuestra web</span> o por WhatsApp al <span data-k="whatsapp">+57 350 545 7420</span> con el asunto <b>"Eliminar mis datos"</b>, indicando tu <b>número de teléfono</b> y el <b>nombre del negocio</b> al que escribiste.</li>
+<li>Verificaremos tu solicitud y eliminaremos tus datos y mensajes en un plazo máximo de <b>15 días hábiles</b>, salvo los que la ley nos obligue a conservar. Te confirmaremos cuando esté hecho.</li>
+</ol>
+<h2>Si usaste nuestro formulario web</h2>
+<p>Escríbenos a <span data-k="email">el correo de contacto publicado en nuestra web</span> o al <span data-k="whatsapp">+57 350 545 7420</span> con el número que dejaste en el formulario y eliminaremos tu registro.</p>
+<h2>Si eres cliente de Bioagente</h2>
+<p>Al terminar el servicio puedes pedir la eliminación de tu cuenta, tus conversaciones y las credenciales de tu WhatsApp Business. También puedes desconectar la app de Bioagente desde la configuración de tu portafolio comercial de Meta (Integraciones comerciales).</p>
+<h2>Si nos diste acceso con Facebook</h2>
+<p>Puedes quitar el acceso desde Facebook → Configuración y privacidad → Configuración → Integraciones comerciales, y luego solicitarnos la eliminación de tus datos con los pasos anteriores.</p>
+</main>
+<footer><a href="/">Inicio</a> · <a href="/privacidad">Privacidad</a> · <a href="/terminos">Términos</a> · <a href="/eliminacion-datos">Eliminación de datos</a></footer>
+<script>
+// Completa los datos de la agencia desde el panel (o los valores por defecto)
+(async () => {
+  const meta = document.querySelector('meta[name="bioagente-api"]');
+  const api = (meta?.content || "").replace(/\/+$/, "");
+  let s = null;
+  try { const r = await fetch(api + "/api/public/site"); if (r.ok) s = await r.json(); } catch {}
+  if (!s) try { s = await (await fetch("/site-data.json")).json(); } catch {}
+  if (!s) return;
+  const set = (k, v) => document.querySelectorAll("[data-k=" + k + "]").forEach((e) => (e.textContent = v));
+  set("agency", s.agency_name || "BioMarketing");
+  set("email", s.agency_email || "el correo de contacto publicado en nuestra web");
+  set("whatsapp", s.agency_whatsapp ? "+" + s.agency_whatsapp : "nuestro WhatsApp");
+  set("city", s.agency_city || "Colombia");
+})();
+</script>
+</body>
+</html>

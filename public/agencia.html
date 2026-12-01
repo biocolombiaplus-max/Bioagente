@@ -303,7 +303,11 @@ async function renderTab(c, tab) {
   }
 
   if (tab === "wa") {
-    body.innerHTML = `<div class="help"><b>Configuración rápida del WhatsApp Business del cliente</b><ol>
+    body.innerHTML = `<div class="card" style="border-color:var(--ok);margin-bottom:1rem"><h3 style="margin:0 0 .3rem">⚡ Conexión con un botón (recomendado)</h3>
+        <p class="muted" style="margin:0 0 .8rem">Envíale al cliente un enlace: inicia sesión con su Facebook y conecta su número él mismo, con la opción de <b>seguir usando su WhatsApp Business del celular</b> (coexistencia). Requiere que seas Proveedor de tecnología y tener <span class="code">META_APP_ID</span> y <span class="code">META_ES_CONFIG_ID</span> en el servidor.</p>
+        <div class="row"><button class="wa" type="button" id="sendSignup">Enviar enlace de conexión por WhatsApp</button><button class="ghost" type="button" id="copySignup">Copiar enlace</button></div>
+        ${c.connected_via === "embedded_signup" ? `<p style="margin:.7rem 0 0"><span class="pill p-ok">✓ Conectado con Meta${c.coexistence ? " · coexistencia (usa también la app del celular)" : ""}</span></p>` : ""}</div>
+      <div class="help"><b>Configuración rápida del WhatsApp Business del cliente</b><ol>
         <li>En el Business Manager del cliente (o el tuyo), el número debe estar en una cuenta de WhatsApp Business (WABA) y <b>no</b> estar en uso en la app del celular.</li>
         <li>Crea un <b>Usuario del sistema</b>, asígnale tu app y la WABA y genera un token permanente con <span class="code">whatsapp_business_messaging</span> y <span class="code">whatsapp_business_management</span>.</li>
         <li>Copia el <b>Phone Number ID</b> y el <b>WABA ID</b> (WhatsApp › Configuración de la API) y pégalos aquí.</li>
@@ -319,6 +323,9 @@ async function renderTab(c, tab) {
       try { await post(`/agency/clients/${c.id}/whatsapp/register`, { pin: $("#waPin").value.trim() }); $("#regRes").innerHTML = `<span class="pill p-ok">✓ Número registrado en la API oficial</span>`; }
       catch (err) { $("#regRes").innerHTML = `<span style="color:var(--bad)">✖ ${esc(err.message)}</span>`; }
     };
+    const signupLink = async () => { const r = await post(`/agency/clients/${c.id}/signup-link`); if (!r.enabled) toast("⚠ El servidor aún no tiene META_APP_ID / META_ES_CONFIG_ID: el enlace no funcionará hasta configurarlos"); return r.url; };
+    $("#sendSignup").onclick = async () => { const url = await signupLink(); wa(c.billing.contact_phone, `Hola ${c.billing.contact_name || c.name} 👋\n\nPara activar tu asistente de IA, conecta tu WhatsApp aquí (toma 3 minutos, con tu Facebook):\n${url}\n\nPuedes seguir usando tu WhatsApp Business del celular como siempre 📱`); };
+    $("#copySignup").onclick = async () => { const url = await signupLink(); try { await navigator.clipboard.writeText(url); toast("✓ Enlace copiado"); } catch { prompt("Enlace de conexión:", url); } };
     $("#fWa").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.access_token) delete f.access_token;
       $("#waRes").innerHTML = `<p class="muted">Probando conexión con Meta…</p>`;
@@ -378,7 +385,13 @@ async function renderTab(c, tab) {
       ${field("privacy_url", "URL política de datos", c.privacy_url)}${field("notify_webhook", "Webhook de avisos (n8n/Make/Zapier)", c.notify_webhook)}
       ${field("provider", "Motor de IA", c.provider || "", [["", "Predeterminado del servidor"], ["gemini", "Gemini (Google)"], ["claude", "Claude (Anthropic)"]])}${field("model", "Modelo (opcional)", c.model)}
       ${field("knowledge", "Base de conocimiento: productos, precios, horarios, preguntas frecuentes, políticas…", c.knowledge, "area", 'style="min-height:280px"')}</div>
-      <p class="row"><button>Guardar agente</button><a class="btn ghost" href="/panel/" target="_blank">Ver conversaciones</a></p></form>`;
+      <p class="row"><button>Guardar agente</button><a class="btn ghost" href="/panel/" target="_blank">Ver conversaciones</a></p></form>
+      <div class="card" style="margin-top:1rem"><h3 style="margin:0 0 .3rem">📱 App del cliente (estilo WhatsApp Business)</h3>
+        <p class="muted" style="margin:0 0 .8rem">Envíale su acceso de un toque. Abre sus chats en el celular y puede instalarla como app. <b>Al generar un enlace nuevo, el anterior deja de funcionar.</b></p>
+        <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button></div></div>`;
+    const appLink = async () => (await post(`/agency/clients/${c.id}/app-link`)).url;
+    $("#sendApp").onclick = async () => { const url = await appLink(); wa(c.billing.contact_phone, `Hola ${c.billing.contact_name || c.name} 👋\n\nAquí está tu acceso a *Bioagente*, donde ves todos tus chats de WhatsApp y lo que responde tu asistente de IA:\n${url}\n\n📲 Tip: ábrelo en tu celular y toca "Agregar a pantalla de inicio" para tenerlo como una app.`); };
+    $("#copyApp").onclick = async () => { const url = await appLink(); try { await navigator.clipboard.writeText(url); toast("✓ Enlace copiado"); } catch { prompt("Acceso a la app:", url); } };
     $("#fAg").onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.provider) f.provider = null; if (!f.model) f.model = null;
       try { await post("/agency/clients", { id: c.id, ...f }); toast("✓ Agente guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
   }

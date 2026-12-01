@@ -43,7 +43,11 @@ function startMock(): Promise<number> {
         : [{ functionCall: { id: "fc_1", name: "solicitar_cita", args: { nombre_paciente: "Luis Gómez", servicio: "Glicemia", fecha_preferida: "viernes" } }, thoughtSignature: "c2ln" }];
       return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
     }
-    graphCalls.push({ url: req.url, body, auth: req.headers.authorization });
+    graphCalls.push({ url: req.url, body, auth: req.headers.authorization, method: req.method });
+    if (req.url?.includes("/oauth/access_token")) return res.end(JSON.stringify({ access_token: "EAAI-integration-token", token_type: "bearer" }));
+    if (req.url?.includes("/message_templates") && req.method === "GET") return res.end(JSON.stringify({ data: [{ name: "recordatorio_cita", status: "APPROVED", category: "UTILITY", language: "es", components: [{ type: "BODY", text: "Hola {{1}}" }] }] }));
+    if (req.url?.includes("/message_templates") && req.method === "POST") return res.end(JSON.stringify({ id: "tpl_1", status: "PENDING", category: "UTILITY" }));
+    if (req.url?.includes("fields=display_phone_number")) return res.end(JSON.stringify({ display_phone_number: "+57 300 000 0000", verified_name: "Spa Glow" }));
     return res.end(JSON.stringify({ messages: [{ id: "wamid.out" + graphCalls.length }] }));
   });
   return new Promise((r) => mock.listen(0, () => r((mock.address() as any).port)));
@@ -68,7 +72,7 @@ before(async () => {
     env: { ...process.env, PORT: String(PORT), META_APP_SECRET: APP_SECRET, WEBHOOK_VERIFY_TOKEN: "vt", ADMIN_API_KEY: ADMIN,
       MASTER_KEY: "a".repeat(64), DATABASE_PATH: DB, DEBOUNCE_MS: "300", GRAPH_API_BASE: `http://127.0.0.1:${mockPort}`,
       ANTHROPIC_BASE_URL: `http://127.0.0.1:${mockPort}`, ANTHROPIC_API_KEY: "test",
-      GEMINI_API_BASE: `http://127.0.0.1:${mockPort}`, GEMINI_API_KEY: "gem-test", AI_PROVIDER: "gemini" },
+      GEMINI_API_BASE: `http://127.0.0.1:${mockPort}`, GEMINI_API_KEY: "gem-test", AI_PROVIDER: "gemini", META_APP_ID: "123456", META_ES_CONFIG_ID: "cfg789" },
     stdio: "inherit",
   });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(base + "/health")).ok) return; } catch {} await wait(200); }
@@ -145,4 +149,59 @@ test("opt-out y llave de portal restringida", async () => {
   const asClient = (p: string) => fetch(base + "/api" + p, { headers: { Authorization: "Bearer " + portal_key } });
   assert.equal((await asClient("/tenants/lab-demo/stats")).status, 200);
   assert.equal((await asClient("/tenants/otro/stats")).status, 403);
+});
+
+test("conectar con un botón (registro integrado de Meta) con coexistencia + app del cliente + plantillas", async () => {
+  await adminFetch("/agency/clients", { method: "POST", body: JSON.stringify({ id: "spa-glow", name: "Spa Glow", billing: { contact_phone: "3001234567" } }) });
+  const { url, enabled } = await (await adminFetch("/agency/clients/spa-glow/signup-link", { method: "POST" })).json();
+  assert.equal(enabled, true);
+  const invite = new URL(url).searchParams.get("i")!;
+  const cfg = await (await fetch(`${base}/api/signup/config?i=${invite}`)).json();
+  assert.equal(cfg.app_id, "123456"); assert.equal(cfg.config_id, "cfg789"); assert.equal(cfg.business, "Spa Glow");
+  assert.equal((await fetch(`${base}/conectar?i=${invite}`)).status, 200);
+
+  const before = graphCalls.length;
+  const r = await fetch(`${base}/api/signup/complete`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ invite, code: "CODE123", phone_number_id: "333444", waba_id: "555666", coexistence: true }) });
+  const j = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j));
+  assert.equal(j.display_phone_number, "+57 300 000 0000");
+  const calls = graphCalls.slice(before).map((c) => c.method + " " + c.url.split("?")[0].replace(/^\/v[\d.]+/, ""));
+  assert.ok(calls.includes("GET /oauth/access_token"));
+  assert.ok(calls.includes("POST /555666/subscribed_apps"), "suscribe la app a la WABA");
+  assert.ok(!calls.some((c) => c.includes("/register")), "en coexistencia NO se registra el número");
+  assert.equal((await fetch(`${base}/api/signup/complete`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ invite, code: "X", phone_number_id: "1", waba_id: "2" }) })).status, 410, "el enlace es de un solo uso");
+
+  const clients = await (await adminFetch("/agency/clients")).json();
+  const c = clients.find((x: any) => x.id === "spa-glow");
+  assert.equal(c.whatsapp_ready, true); assert.equal(c.coexistence, 1); assert.equal(c.connected_via, "embedded_signup");
+
+  // Coexistencia: el dueño responde desde la app del celular -> queda en el chat y el asistente se pausa
+  const echo = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "smb_message_echoes", value: {
+    metadata: { phone_number_id: "333444" }, message_echoes: [{ id: "wamid.echo1", from: "573000000000", to: "573112223344", type: "text", text: { body: "Hola, te atiendo yo 😊" } }] } }] }] });
+  await fetch(base + "/webhook", { method: "POST", body: echo, headers: { "x-hub-signature-256": sign(echo) } });
+  await wait(300);
+
+  // App del cliente: acceso de un toque
+  const app = await (await adminFetch("/agency/clients/spa-glow/app-link", { method: "POST" })).json();
+  const key = decodeURIComponent(app.url.split("#k=")[1]);
+  const asClient = (p: string, init: RequestInit = {}) => fetch(base + "/api" + p, { ...init, headers: { "Content-Type": "application/json", Authorization: "Bearer " + key } });
+  const list = await (await asClient("/tenants/spa-glow/contacts")).json();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].bot_paused, 1, "el asistente se pausó porque el dueño respondió desde el celular");
+  assert.equal(list[0].last_sender, "human"); assert.equal(list[0].last_message, "Hola, te atiendo yo 😊");
+  assert.equal((await fetch(base + "/app")).status, 200);
+
+  // Plantillas
+  const tpls = await (await asClient("/tenants/spa-glow/templates")).json();
+  assert.equal(tpls[0].name, "recordatorio_cita");
+  const nb = graphCalls.length;
+  const created = await asClient("/tenants/spa-glow/templates", { method: "POST", body: JSON.stringify({ name: "Recordatorio Cita 2", category: "UTILITY", body: "Hola {{1}}, tu cita es el {{2}}", examples: ["Ana", "lunes"], buttons: ["Confirmo"] }) });
+  assert.equal(created.status, 200);
+  const sent = graphCalls.slice(nb).find((g) => g.url.includes("/message_templates"))!;
+  assert.equal(sent.body.name, "recordatorio_cita_2");
+  assert.deepEqual(sent.body.components.find((x: any) => x.type === "BODY").example.body_text, [["Ana", "lunes"]]);
+  assert.equal((await asClient("/tenants/lab-demo/templates")).status, 403, "un cliente no ve plantillas de otro");
+
+  for (const p of ["/privacidad", "/terminos", "/eliminacion-datos", "/manifest.webmanifest", "/sw.js"]) assert.equal((await fetch(base + p)).status, 200, p);
 });

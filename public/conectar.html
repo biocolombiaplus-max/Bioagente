@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Conectar WhatsApp · Bioagente</title>
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<style>
+:root{--ink:#111b21;--muted:#5f6b72;--line:#e3e9e6;--green:#25d366;--teal:#008069;--fb:#1877f2}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;font:16px/1.5 "Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);
+  background:radial-gradient(700px 400px at 50% -10%,rgba(37,211,102,.25),transparent 70%),#f4f7f6}
+.c{width:min(520px,100%);background:#fff;border-radius:24px;padding:30px 26px;box-shadow:0 30px 80px -30px rgba(0,0,0,.35);text-align:center}
+.c img.lg{width:78px}.c h1{font-size:1.5rem;margin:.5rem 0 .3rem}.c p{color:var(--muted);margin:.3rem 0 1rem}
+.opt{display:flex;gap:12px;text-align:left;border:2px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;cursor:pointer;transition:all .2s}
+.opt.on{border-color:var(--green);background:#f0fdf4}.opt input{margin-top:4px;accent-color:var(--teal)}
+.opt b{display:block}.opt small{color:var(--muted)}
+.fb{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:12px;background:var(--fb);color:#fff;font:inherit;font-weight:700;padding:14px;cursor:pointer;margin-top:12px}
+.fb:disabled{opacity:.55;cursor:not-allowed}
+.steps{text-align:left;background:#f4f7f6;border-radius:14px;padding:12px 16px;margin:14px 0;font-size:.9rem;color:var(--muted)}
+.steps li{margin:.25rem 0}
+.ok{background:#e8fbf1;border-radius:14px;padding:16px;margin-top:14px;color:#065f46;font-weight:600}
+.err{background:#fde8e8;border-radius:14px;padding:14px;margin-top:14px;color:#b42318}
+.foot{margin-top:16px;font-size:.78rem;color:var(--muted)}.foot a{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="c" id="box">
+  <img class="lg" src="/assets/logo-icon-256.webp" alt="">
+  <h1>Conecta tu WhatsApp</h1>
+  <p id="sub">Cargando…</p>
+  <div id="form" hidden>
+    <label class="opt on" id="oCoex"><input type="radio" name="m" value="coex" checked><span><b>📱 Seguir usando mi WhatsApp Business del celular</b><small>Recomendado. Conectas tu número actual: sigues viendo y respondiendo en la app como siempre, y el asistente de IA atiende cuando tú no alcanzas.</small></span></label>
+    <label class="opt" id="oNew"><input type="radio" name="m" value="new"><span><b>🆕 Usar un número nuevo solo para el asistente</b><small>Un número que no esté en ninguna app de WhatsApp. Tú y tu equipo atienden desde la app de Bioagente.</small></span></label>
+    <ol class="steps">
+      <li>Toca el botón azul e inicia sesión con tu Facebook (ventana oficial de Meta).</li>
+      <li>Elige tu negocio y tu número de WhatsApp.</li>
+      <li>Verifica el número con el código que te llega o desde tu app.</li>
+    </ol>
+    <button class="fb" id="go" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>Conectar con Facebook</button>
+  </div>
+  <div id="msg"></div>
+  <div class="foot">Conexión segura mediante la plataforma oficial de WhatsApp Business de Meta · <a href="/privacidad" target="_blank">Privacidad</a></div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const invite = new URLSearchParams(location.search).get("i") || "";
+let CFG = null, SIGNUP = null;
+const coex = () => document.querySelector('input[name=m]:checked').value === "coex";
+document.querySelectorAll(".opt").forEach((o) => o.addEventListener("click", () => { document.querySelectorAll(".opt").forEach((x) => x.classList.toggle("on", x === o)); o.querySelector("input").checked = true; }));
+const show = (html, cls) => ($("#msg").innerHTML = `<div class="${cls}">${html}</div>`);
+
+// Meta envía los IDs de la cuenta y el número por postMessage al terminar el registro
+window.addEventListener("message", (e) => {
+  if (!/(^|\.)facebook\.com$/.test(new URL(e.origin).hostname)) return;
+  try {
+    const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+    if (d?.type !== "WA_EMBEDDED_SIGNUP") return;
+    if (String(d.event).startsWith("FINISH")) SIGNUP = { ...(d.data || {}), event: d.event };
+    else if (d.event === "CANCEL") show(`Se canceló la conexión${d.data?.current_step ? ` (paso: ${d.data.current_step})` : ""}. Puedes intentarlo de nuevo.`, "err");
+    else if (d.event === "ERROR") show(`Meta reportó un error: ${d.data?.error_message || "intenta de nuevo"}`, "err");
+  } catch {}
+});
+
+async function finish(code) {
+  show("Conectando tu número… no cierres esta ventana.", "steps");
+  for (let i = 0; i < 20 && !SIGNUP?.phone_number_id; i++) await new Promise((r) => setTimeout(r, 300));
+  if (!SIGNUP?.waba_id) return show("No recibimos los datos del número desde Meta. Intenta de nuevo o contacta a tu asesor.", "err");
+  const r = await fetch("/api/signup/complete", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ invite, code, phone_number_id: SIGNUP.phone_number_id || "", waba_id: SIGNUP.waba_id, coexistence: coex() || SIGNUP.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return show(j.error || "No se pudo completar la conexión", "err");
+  $("#form").hidden = true;
+  show(`✅ ¡Listo! Tu WhatsApp ${j.display_phone_number ? "<b>" + j.display_phone_number + "</b> " : ""}quedó conectado a Bioagente.<br><span style="font-weight:400">Tu asesor terminará la configuración del asistente y te enviará tu acceso.</span>`, "ok");
+}
+
+(async () => {
+  const r = await fetch("/api/signup/config?i=" + encodeURIComponent(invite));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $("#sub").textContent = j.error || "Enlace no válido"; return; }
+  CFG = j;
+  $("#sub").innerHTML = `<b>${j.business}</b>, conecta tu número para activar tu asistente de IA de ${j.agency}.`;
+  $("#form").hidden = false;
+  if (!j.enabled) { show("La conexión automática aún no está habilitada. Tu asesor te guiará para conectarlo manualmente.", "err"); return; }
+  window.fbAsyncInit = () => { FB.init({ appId: j.app_id, autoLogAppEvents: true, xfbml: false, version: j.graph_version }); $("#go").disabled = false; };
+  const s = document.createElement("script"); s.async = true; s.defer = true; s.crossOrigin = "anonymous"; s.src = "https://connect.facebook.net/es_LA/sdk.js"; document.body.appendChild(s);
+  $("#go").onclick = () => {
+    SIGNUP = null; $("#msg").innerHTML = "";
+    FB.login((resp) => {
+      if (resp.authResponse?.code) finish(resp.authResponse.code);
+      else if (!$("#msg").innerHTML) show("No se completó el inicio de sesión con Facebook.", "err");
+    }, {
+      config_id: j.config_id, response_type: "code", override_default_response_type: true,
+      extras: { setup: {}, sessionInfoVersion: "3", ...(coex() ? { featureType: "whatsapp_business_app_onboarding" } : {}) },
+    });
+  };
+})();
+</script>
+</body>
+</html>

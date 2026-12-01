@@ -3,6 +3,7 @@ import { billing, contracts, fmtMoney, payments, site, webLeads } from "./agency
 import { config } from "./config.js";
 import { tenants } from "./db.js";
 import { demoReply } from "./demo.js";
+import { completeSignup, invites, signupEnabled } from "./signup.js";
 import { capiEnabled, capiInputFrom, sendCapiEvent } from "./capi.js";
 import { publicSectors, SECTORS } from "./sectors.js";
 
@@ -105,6 +106,39 @@ publicRoutes.post("/api/public/demo", json, async (req, res) => {
   } catch (e) {
     console.warn("[demo] error:", (e as Error).message);
     res.status(503).json({ error: "La demo está muy solicitada en este momento, intenta de nuevo." });
+  }
+});
+
+// ---------------- Registro integrado de Meta (conectar WhatsApp con un botón) ----------------
+publicRoutes.get("/api/signup/config", (req, res) => {
+  const t = invites.check(String(req.query.i ?? ""));
+  if (!t) return res.status(410).json({ error: "Este enlace de conexión no es válido o ya venció. Pide uno nuevo a tu asesor." });
+  res.json({
+    enabled: signupEnabled(),
+    app_id: config.metaAppId,
+    config_id: config.metaEsConfigId,
+    graph_version: config.graphApiVersion,
+    business: t.name,
+    agency: site.get().agency_name,
+  });
+});
+
+const signupLimit = limiter(10, 60 * 60 * 1000);
+publicRoutes.post("/api/signup/complete", json, async (req, res) => {
+  if (!signupLimit(ip(req))) return res.status(429).json({ error: "Demasiados intentos, espera un momento." });
+  const b = req.body ?? {};
+  try {
+    const r = await completeSignup({
+      invite: String(b.invite ?? ""), code: String(b.code ?? ""),
+      phone_number_id: String(b.phone_number_id ?? ""), waba_id: String(b.waba_id ?? ""),
+      coexistence: !!b.coexistence,
+    });
+    console.log(`[signup] ${r.tenant_id} conectado (${r.display_phone_number ?? r.phone_number_id})${r.coexistence ? " con coexistencia" : ""}`);
+    res.json({ ok: true, ...r });
+  } catch (e) {
+    const status = (e as { status?: number }).status ?? 500;
+    console.warn("[signup] error:", (e as Error).message);
+    res.status(status >= 400 && status < 600 ? status : 500).json({ error: (e as Error).message });
   }
 });
 

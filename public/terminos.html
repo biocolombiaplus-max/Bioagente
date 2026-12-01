@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Términos del servicio · Bioagente</title>
+<meta name="description" content="Términos del servicio de Bioagente, agente de inteligencia artificial para WhatsApp Business.">
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<style>
+:root{--ink:#10201b;--muted:#5d6f6a;--line:#e3e9e6;--brand:#0e9f6e;--night:#04110d}
+*{box-sizing:border-box}body{margin:0;font:16px/1.7 "Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:#f6f9f8}
+header{background:var(--night);color:#fff;padding:18px 20px}header a{color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:1.2rem}
+header img{width:38px}header b{color:#34d399}
+main{max-width:820px;margin:0 auto;padding:36px 20px 60px}
+h1{font-size:2rem;letter-spacing:-.02em;margin:0 0 .3rem}.upd{color:var(--muted);margin:0 0 2rem}
+h2{font-size:1.15rem;margin:2rem 0 .5rem}p,li{color:#2b3a35}ul{padding-left:1.2rem}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:1.2rem 0}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:24px;border-top:1px solid var(--line)}footer a{color:var(--muted);margin:0 .5rem}
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/assets/logo-icon-256.webp" alt=""><span><b>Bio</b>agente</span></a></header>
+<main>
+<h1>Términos del servicio</h1>
+<p class="upd">Última actualización: 1 de diciembre de 2026</p>
+
+<div class="box">Estos términos regulan el uso del servicio <b>Bioagente</b>, prestado por <span data-k="agency">BioMarketing</span>. Al contratar o usar el servicio, aceptas estos términos. El contrato firmado con cada cliente prevalece en lo que regule de forma específica.</div>
+<h2>1. El servicio</h2>
+<p>Bioagente es un asistente de inteligencia artificial que responde, agenda citas, toma pedidos y escala conversaciones en el WhatsApp Business del cliente, mediante la <b>API oficial de WhatsApp Business Platform de Meta</b>. Incluye un panel web para ver y atender las conversaciones.</p>
+<h2>2. Planes, pagos y permanencia</h2>
+<ul>
+<li>El servicio se paga por mensualidades anticipadas, según el plan elegido, más un valor único de configuración cuando aplique.</li>
+<li>No hay cláusula de permanencia: el cliente puede cancelar avisando con 15 días de anticipación. No hay reembolso de periodos ya iniciados.</li>
+<li>Si el pago no se recibe dentro de los días de gracia, el servicio se suspende automáticamente y se reactiva al registrar el pago.</li>
+<li>Los cargos que Meta cobra por mensajes de plantilla y el consumo de IA que exceda el plan se informan previamente.</li>
+</ul>
+<h2>3. Obligaciones del cliente</h2>
+<ul>
+<li>Entregar información veraz sobre sus productos, servicios y precios.</li>
+<li>Cumplir las Políticas de WhatsApp Business y de Comercio de Meta: no enviar spam, obtener la autorización (opt‑in) de las personas antes de enviar mensajes promocionales, respetar las solicitudes de baja y no ofrecer productos prohibidos (por ejemplo, medicamentos de venta bajo fórmula).</li>
+<li>Contar con una política de tratamiento de datos y obtener las autorizaciones exigidas por la Ley 1581 de 2012.</li>
+</ul>
+<h2>4. Inteligencia artificial</h2>
+<p>El asistente responde con base en la información que entrega el cliente. Puede cometer errores y <b>no reemplaza el criterio profesional</b> (médico, legal, financiero u otro). El cliente puede revisar y tomar el control de cualquier conversación en todo momento.</p>
+<h2>5. Disponibilidad y bloqueos</h2>
+<p>Usamos exclusivamente la plataforma oficial de Meta y buenas prácticas para proteger el número. Sin embargo, la disponibilidad depende también de Meta y de terceros, y Meta puede restringir números que incumplan sus políticas. No somos responsables por restricciones causadas por el uso indebido del cliente.</p>
+<h2>6. Propiedad y datos</h2>
+<p>Los datos de las conversaciones pertenecen al cliente; <span data-k="agency">BioMarketing</span> los trata como encargado según nuestra <a href="/privacidad">Política de privacidad</a>. El software, la marca Bioagente y los materiales del servicio son de <span data-k="agency">BioMarketing</span>.</p>
+<h2>7. Responsabilidad</h2>
+<p>En la medida permitida por la ley, la responsabilidad de <span data-k="agency">BioMarketing</span> se limita al valor pagado por el cliente en los últimos tres meses de servicio.</p>
+<h2>8. Ley aplicable</h2>
+<p>Estos términos se rigen por las leyes de la República de Colombia. Contacto: <span data-k="email">el correo de contacto publicado en nuestra web</span> · WhatsApp <span data-k="whatsapp">+57 350 545 7420</span>.</p>
+</main>
+<footer><a href="/">Inicio</a> · <a href="/privacidad">Privacidad</a> · <a href="/terminos">Términos</a> · <a href="/eliminacion-datos">Eliminación de datos</a></footer>
+<script>
+// Completa los datos de la agencia desde el panel (o los valores por defecto)
+(async () => {
+  const meta = document.querySelector('meta[name="bioagente-api"]');
+  const api = (meta?.content || "").replace(/\/+$/, "");
+  let s = null;
+  try { const r = await fetch(api + "/api/public/site"); if (r.ok) s = await r.json(); } catch {}
+  if (!s) try { s = await (await fetch("/site-data.json")).json(); } catch {}
+  if (!s) return;
+  const set = (k, v) => document.querySelectorAll("[data-k=" + k + "]").forEach((e) => (e.textContent = v));
+  set("agency", s.agency_name || "BioMarketing");
+  set("email", s.agency_email || "el correo de contacto publicado en nuestra web");
+  set("whatsapp", s.agency_whatsapp ? "+" + s.agency_whatsapp : "nuestro WhatsApp");
+  set("city", s.agency_city || "Colombia");
+})();
+</script>
+</body>
+</html>

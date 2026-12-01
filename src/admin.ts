@@ -200,6 +200,43 @@ admin.post("/tenants/:tenantId/contacts/:contactId/send", loadTenant, async (req
   }
 });
 
+// ---------- Plantillas de WhatsApp (las ve y gestiona también el cliente desde su app) ----------
+admin.get("/tenants/:tenantId/templates", loadTenant, async (_req, res) => {
+  try {
+    res.json(await wa.listTemplates(res.locals.tenant));
+  } catch (e) {
+    sendError(res, e);
+  }
+});
+
+admin.post("/tenants/:tenantId/templates", loadTenant, async (req, res) => {
+  const b = req.body ?? {};
+  const name = String(b.name ?? "").toLowerCase().trim().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  if (!name || name.length > 512) return res.status(400).json({ error: "Nombre inválido (solo minúsculas, números y _)" });
+  if (!["UTILITY", "MARKETING", "AUTHENTICATION"].includes(b.category)) return res.status(400).json({ error: "Categoría inválida" });
+  const body = String(b.body ?? "").trim();
+  if (body.length < 5 || body.length > 1024) return res.status(400).json({ error: "El texto debe tener entre 5 y 1024 caracteres" });
+  try {
+    res.json(await wa.createTemplate(res.locals.tenant, {
+      name, category: b.category, language: String(b.language || "es"), body,
+      header: b.header ? String(b.header).slice(0, 60) : undefined,
+      footer: b.footer ? String(b.footer).slice(0, 60) : undefined,
+      examples: Array.isArray(b.examples) ? b.examples.map(String) : [],
+      buttons: Array.isArray(b.buttons) ? b.buttons.map(String).filter(Boolean) : [],
+    }));
+  } catch (e) {
+    sendError(res, e);
+  }
+});
+
+admin.delete("/tenants/:tenantId/templates/:name", loadTenant, async (req, res) => {
+  try {
+    res.json(await wa.deleteTemplate(res.locals.tenant, String(req.params.name)));
+  } catch (e) {
+    sendError(res, e);
+  }
+});
+
 /**
  * Enviar plantilla aprobada (recordatorios, resultados listos, seguimiento).
  * Para plantillas de marketing se respeta el opt-out del contacto.

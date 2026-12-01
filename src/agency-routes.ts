@@ -9,6 +9,7 @@ import {
 import { config } from "./config.js";
 import { tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
+import { invites, signupEnabled } from "./signup.js";
 
 export const agency = express.Router();
 export const UPLOAD_DIR = path.join(path.dirname(config.databasePath), "uploads");
@@ -111,6 +112,25 @@ agency.post("/clients/:id/whatsapp/register", async (req, res) => {
   } catch (e) {
     fail(res, e);
   }
+});
+
+/** Enlace para que el cliente conecte su WhatsApp con el registro oficial de Meta (con o sin coexistencia). */
+agency.post("/clients/:id/signup-link", (req, res) => {
+  if (!tenants.get(req.params.id)) return res.status(404).json({ error: "Cliente no encontrado" });
+  const token = invites.create(req.params.id);
+  res.json({ url: `${config.publicUrl}/conectar?i=${token}`, enabled: signupEnabled() });
+});
+
+/**
+ * Enlace de acceso de un toque a la app del cliente (estilo WhatsApp Business).
+ * Genera una llave de portal nueva: la anterior deja de funcionar.
+ */
+agency.post("/clients/:id/app-link", (req, res) => {
+  const t = tenants.get(req.params.id);
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  const key = "bio_" + crypto.randomBytes(24).toString("base64url");
+  tenants.upsert({ id: t.id, portal_key_hash: crypto.createHash("sha256").update(key).digest("hex") });
+  res.json({ url: `${config.publicUrl}/app#k=${key}` });
 });
 
 // ---------- Pagos y recibos ----------

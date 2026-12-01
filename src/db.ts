@@ -90,7 +90,12 @@ CREATE TABLE IF NOT EXISTS handoffs (
 
 // Migraciones simples para bases de datos creadas con versiones anteriores
 const tenantCols = (db.prepare("PRAGMA table_info(tenants)").all() as { name: string }[]).map((c) => c.name);
-for (const [col, def] of [["provider", "TEXT"], ["portal_key_hash", "TEXT"]] as const) {
+for (const [col, def] of [
+  ["provider", "TEXT"], ["portal_key_hash", "TEXT"],
+  ["wa_pin_enc", "TEXT"],                      // PIN de verificación en dos pasos del número (cifrado)
+  ["coexistence", "INTEGER NOT NULL DEFAULT 0"], // 1 = el número también se usa en la app WhatsApp Business del celular
+  ["connected_via", "TEXT"],                   // manual | embedded_signup
+] as const) {
   if (!tenantCols.includes(col)) db.exec(`ALTER TABLE tenants ADD COLUMN ${col} ${def}`);
 }
 
@@ -111,6 +116,9 @@ export interface Tenant {
   privacy_url: string;
   notify_webhook: string;
   portal_key_hash: string | null;
+  wa_pin_enc: string | null;
+  coexistence: number;
+  connected_via: string | null;
   provider: string | null;
   model: string | null;
   effort: string | null;
@@ -223,9 +231,12 @@ export const contacts = {
   listForTenant(tenantId: string) {
     return db
       .prepare(
-        `SELECT c.*, (SELECT body FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
-                (SELECT created_at FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_at
-         FROM contacts c WHERE c.tenant_id = ? ORDER BY last_at DESC LIMIT 500`,
+        `SELECT c.*, lm.body AS last_message, lm.created_at AS last_at, lm.id AS last_id, lm.direction AS last_dir,
+                lm.sender AS last_sender, lm.status AS last_status,
+                (SELECT COUNT(*) FROM handoffs h WHERE h.contact_id = c.id AND h.resolved_at IS NULL) AS open_handoffs
+         FROM contacts c
+         LEFT JOIN messages lm ON lm.id = (SELECT id FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1)
+         WHERE c.tenant_id = ? ORDER BY lm.id DESC LIMIT 500`,
       )
       .all(tenantId);
   },

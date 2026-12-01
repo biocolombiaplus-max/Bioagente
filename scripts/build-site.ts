@@ -68,6 +68,11 @@ const html = fs
   .replace("<!--META_DOMAIN_VERIFICATION-->", domainVerification)
   .replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`);
 fs.writeFileSync(path.join(out, "index.html"), html);
+// Páginas legales (Meta las exige: privacidad, términos y eliminación de datos)
+for (const p of ["privacidad", "terminos", "eliminacion-datos"]) {
+  const h = fs.readFileSync(`public/${p}.html`, "utf8").replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`);
+  fs.writeFileSync(path.join(out, `${p}.html`), h);
+}
 if (fs.existsSync("public/assets")) fs.cpSync("public/assets", path.join(out, "assets"), { recursive: true });
 
 console.log(`Landing estática lista en ${out}/ ${api ? `(servidor: ${api})` : "(sin servidor: modo independiente)"}`);

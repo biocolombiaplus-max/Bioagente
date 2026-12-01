@@ -121,13 +121,40 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   pending.set(contact.id, entry);
 }
 
+/**
+ * Mensaje que el negocio envió desde su app del celular (coexistencia): se guarda en el chat
+ * como respuesta humana y se pausa el asistente en esa conversación para no responder encima.
+ */
+function handleEcho(tenant: Tenant, m: any): void {
+  const to = String(m.to ?? m.recipient_id ?? "");
+  if (!to) return;
+  const contact = contacts.upsert(tenant.id, to);
+  const { text } = describeInbound(m);
+  const isNew = messages.insert({
+    tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "human",
+    type: m.type ?? "text", body: text, wa_message_id: m.id ?? null,
+  });
+  if (isNew && !contact.bot_paused) {
+    contacts.update(contact.id, { bot_paused: 1 });
+    console.log(`[${tenant.id}] el equipo respondió desde el celular a ${to}: asistente en pausa para ese chat`);
+  }
+}
+
 /** Procesa el cuerpo completo de un webhook de Meta (puede traer varios números/clientes). */
 export async function processWebhook(body: any): Promise<void> {
   if (body?.object !== "whatsapp_business_account") return;
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
-      if (change.field !== "messages") continue;
       const value = change.value;
+      // Coexistencia: el dueño respondió desde la app WhatsApp Business de su celular
+      if (change.field === "smb_message_echoes") {
+        const tenant = tenants.byPhoneNumberId(value?.metadata?.phone_number_id);
+        if (tenant) for (const m of value.message_echoes ?? value.messages ?? []) {
+          try { handleEcho(tenant, m); } catch (e) { console.error(`[${tenant.id}] error con eco:`, e); }
+        }
+        continue;
+      }
+      if (change.field !== "messages") continue;
       const tenant = tenants.byPhoneNumberId(value?.metadata?.phone_number_id);
       if (!tenant) {
         console.warn("[webhook] número sin cliente configurado:", value?.metadata?.phone_number_id);
