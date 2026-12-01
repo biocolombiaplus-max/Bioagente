@@ -356,3 +356,31 @@ export const aiUsage = {
     return { month, requests: u.r, input_tokens: u.i, output_tokens: u.o, conversations: conv.n };
   },
 };
+
+// ---------- Sesiones del panel (inicio con PIN) ----------
+db.exec(`
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL,
+  ip         TEXT
+);
+`);
+
+export const adminSessions = {
+  create(tokenHash: string, days: number, ip: string): void {
+    db.prepare("DELETE FROM admin_sessions WHERE expires_at < datetime('now')").run();
+    db.prepare(`INSERT INTO admin_sessions (token_hash, expires_at, ip) VALUES (?, datetime('now', ?), ?)`).run(
+      tokenHash, `+${days} days`, ip,
+    );
+  },
+  valid(tokenHash: string): boolean {
+    return !!db.prepare("SELECT 1 FROM admin_sessions WHERE token_hash = ? AND expires_at > datetime('now')").get(tokenHash);
+  },
+  remove(tokenHash: string): void {
+    db.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").run(tokenHash);
+  },
+  removeAll(): void {
+    db.prepare("DELETE FROM admin_sessions").run();
+  },
+};

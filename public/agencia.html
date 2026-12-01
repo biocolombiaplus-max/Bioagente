@@ -57,15 +57,49 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 .thumbs{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.5rem}.thumbs div{position:relative}.thumbs img{height:72px;border-radius:10px;border:1px solid var(--line);background:#fff}
 .thumbs button{position:absolute;top:-8px;right:-8px;padding:.1rem .4rem;border-radius:50%;background:var(--bad);font-size:.75rem}
 .plan-ed{border:1px solid var(--line);border-radius:14px;padding:.8rem;margin-bottom:.8rem}
-#login{max-width:420px;margin:14vh auto}
+#login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:radial-gradient(700px 500px at 50% 0%,rgba(37,211,102,.28),transparent 60%),#04110d}
+.lg-card{width:min(380px,100%);text-align:center;color:#fff}
+.lg-logo{width:92px;height:92px;filter:drop-shadow(0 14px 34px rgba(37,211,102,.55));animation:lgfloat 4s ease-in-out infinite}
+@keyframes lgfloat{50%{transform:translateY(-6px)}}
+.lg-wm{font-weight:800;font-size:2rem;letter-spacing:-.04em;margin-top:.4rem}.lg-wm b{background:linear-gradient(90deg,#34d399,#25d366);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lg-sub{color:#9ff3c9;font-size:.8rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:1.6rem}
+.lg-hint{color:rgba(255,255,255,.7);font-weight:600;margin-bottom:.8rem}
+.pin{display:flex;gap:10px;justify-content:center;margin-bottom:1.3rem}
+.pin i{width:46px;height:56px;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);display:grid;place-items:center;font-style:normal;transition:all .15s}
+.pin i.on{border-color:#25d366;background:rgba(37,211,102,.12)}.pin i.on::after{content:"";width:12px;height:12px;border-radius:50%;background:#25d366;box-shadow:0 0 12px #25d366}
+.pin.err{animation:shake .4s}.pin.err i{border-color:#ff6b6b}
+.pin.ok i{border-color:#25d366;background:#25d366}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:290px;margin:0 auto}
+.pad button{height:58px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:1.35rem;font-weight:700;justify-content:center}
+.pad button:active{background:rgba(37,211,102,.25);transform:scale(.96)}.pad button.fn{font-size:1rem;background:transparent;border-color:transparent;color:rgba(255,255,255,.7)}
+.lg-rem{display:flex;gap:.5rem;align-items:center;justify-content:center;color:rgba(255,255,255,.65);text-transform:none;letter-spacing:0;font-weight:600;font-size:.85rem;margin-top:1.2rem}.lg-rem input{width:auto}
+.lg-err{min-height:1.4em;margin-top:.9rem;color:#ff8a8a;font-weight:700}
+.lg-link{background:transparent;color:rgba(255,255,255,.55);font-weight:600;margin-top:.4rem}
+#keyBox input{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#fff}
 @media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<div id="login" class="card hide">
-  <div class="brand" style="color:var(--ink)"><img src="/assets/logo-icon-256.webp" alt="" style="width:40px;height:40px"> Centro de control de la agencia</div>
-  <label>Llave de la agencia (ADMIN_API_KEY)</label><input id="key" type="password">
-  <p><button id="enter">Entrar</button> <span id="lerr" class="muted"></span></p>
+<div id="login" class="hide">
+  <div class="lg-card">
+    <img src="/assets/logo-icon-256.webp" alt="" class="lg-logo">
+    <div class="lg-wm"><b>Bio</b>agente</div>
+    <div class="lg-sub">Centro de control de la agencia</div>
+    <div id="pinBox">
+      <div class="lg-hint">Ingresa tu PIN</div>
+      <div class="pin" id="pinDots"></div>
+      <div class="pad" id="pad"></div>
+      <label class="lg-rem"><input type="checkbox" id="remember" checked> Recordarme en este dispositivo 30 días</label>
+    </div>
+    <div id="keyBox" class="hide">
+      <div class="lg-hint">Llave de acceso</div>
+      <input id="key" type="password" autocomplete="current-password" placeholder="Pega tu llave">
+      <button id="enter" style="width:100%;justify-content:center;margin-top:.7rem">Entrar</button>
+    </div>
+    <div id="lerr" class="lg-err"></div>
+    <button type="button" class="lg-link" id="swapLogin">Usar llave de acceso</button>
+  </div>
 </div>
 
 <div id="app" class="hide">
@@ -159,7 +193,7 @@ const contractText = (c, k) => `Hola ${c.billing.contact_name || c.name} 👋\n\
 
 // ----- Carga -----
 async function boot() {
-  try { await api("/agency/overview"); } catch (e) { $("#login").classList.remove("hide"); $("#app").classList.add("hide"); $("#lerr").textContent = KEY ? e.message : ""; return; }
+  try { await api("/agency/overview"); } catch (e) { $("#login").classList.remove("hide"); $("#app").classList.add("hide"); $("#lerr").textContent = KEY ? "Tu sesión terminó. Ingresa tu PIN." : ""; if (KEY) { KEY = ""; try { localStorage.removeItem("bioKey"); } catch {} } return; }
   $("#login").classList.add("hide"); $("#app").classList.remove("hide");
   SITE = await api("/agency/site"); $("#agName").textContent = SITE.agency_name;
   try { SECTOR_LIST = (await (await fetch("/api/public/site")).json()).sectors; } catch {}
@@ -435,8 +469,44 @@ function show(t) {
 }
 $("#tabs").onclick = (e) => e.target.dataset.t && show(e.target.dataset.t);
 $("#runBilling").onclick = async () => { const r = await post("/agency/billing/run"); toast(r.suspended.length ? `Suspendidos: ${r.suspended.join(", ")}` : "✓ Nadie para suspender"); refresh(); };
-$("#enter").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.setItem("bioKey", KEY); } catch {} boot(); };
-$("#logout").onclick = () => { try { localStorage.removeItem("bioKey"); } catch {} location.reload(); };
+// ----- Inicio de sesión con PIN -----
+let PIN = "", PIN_LEN = 6, PIN_BUSY = false;
+function drawPin(state) {
+  $("#pinDots").className = "pin" + (state ? " " + state : "");
+  $("#pinDots").innerHTML = Array.from({ length: PIN_LEN }, (_, i) => `<i class="${i < PIN.length ? "on" : ""}"></i>`).join("");
+}
+function saveKey(k) { KEY = k; try { localStorage.setItem("bioKey", k); } catch {} }
+async function submitPin() {
+  PIN_BUSY = true;
+  try {
+    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: PIN, remember: $("#remember").checked }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error + (j.remaining !== undefined && r.status === 401 ? ` · te quedan ${j.remaining} intentos` : ""));
+    drawPin("ok"); saveKey(j.token);
+    setTimeout(boot, 250);
+  } catch (e) {
+    $("#lerr").textContent = e.message; drawPin("err"); if (navigator.vibrate) navigator.vibrate(120);
+    setTimeout(() => { PIN = ""; drawPin(); }, 450);
+  } finally { PIN_BUSY = false; }
+}
+function pressDigit(d) {
+  if (PIN_BUSY) return;
+  if (d === "del") PIN = PIN.slice(0, -1);
+  else if (PIN.length < PIN_LEN) PIN += d;
+  $("#lerr").textContent = ""; drawPin();
+  if (PIN.length === PIN_LEN) submitPin();
+}
+$("#pad").innerHTML = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"].map((d) => d === "" ? "<span></span>" : `<button type="button" class="${d === "del" ? "fn" : ""}" data-d="${d}">${d === "del" ? "⌫" : d}</button>`).join("");
+$("#pad").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) pressDigit(b.dataset.d); };
+document.addEventListener("keydown", (e) => {
+  if ($("#login").classList.contains("hide") || !$("#keyBox").classList.contains("hide")) return;
+  if (/^\d$/.test(e.key)) pressDigit(e.key); else if (e.key === "Backspace") pressDigit("del");
+});
+$("#swapLogin").onclick = () => { const k = $("#keyBox").classList.toggle("hide"); $("#pinBox").classList.toggle("hide", !k); $("#swapLogin").textContent = k ? "Usar llave de acceso" : "Usar PIN"; $("#lerr").textContent = ""; };
+fetch("/api/login/info").then((r) => r.json()).then((i) => { PIN_LEN = i.pin_length || 6; if (!i.pin_enabled) $("#swapLogin").click(); drawPin(); }).catch(() => drawPin());
+drawPin();
+$("#enter").onclick = () => { saveKey($("#key").value.trim()); boot(); };
+$("#logout").onclick = async () => { try { await post("/logout"); } catch {} try { localStorage.removeItem("bioKey"); } catch {} location.reload(); };
 boot();
 </script>
 </body>

@@ -55,6 +55,8 @@ app.get("/", (_req, res) => res.type("html").send(landingHtml()));
 // 5) Cobros: suspende agentes con pago vencido (al arrancar y cada hora)
 runBillingCheck();
 setInterval(runBillingCheck, 60 * 60 * 1000).unref();
+// Acceso fácil al panel de la agencia
+app.get(["/admin", "/admin/", "/agencia"], (_req, res) => res.redirect(302, "/panel/agencia.html"));
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
 app.listen(config.port, () => {

@@ -31,6 +31,8 @@ export const config = {
 
   // Seguridad
   adminApiKey: required("ADMIN_API_KEY"),
+  // PIN corto para entrar al panel desde el navegador (opcional). Con 5 intentos fallidos se bloquea 15 min.
+  adminPin: (process.env.ADMIN_PIN ?? "").trim(),
   // 32 bytes en hex (64 caracteres). Cifra los tokens de Meta de cada cliente en la base de datos.
   masterKey: required("MASTER_KEY"),
 

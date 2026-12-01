@@ -19,7 +19,7 @@ const addDays = (d: number) => {
 
 before(async () => {
   app = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], {
-    env: { ...process.env, PORT: String(PORT), META_APP_SECRET: "s", WEBHOOK_VERIFY_TOKEN: "v", ADMIN_API_KEY: ADMIN, MASTER_KEY: "d".repeat(64), DATABASE_PATH: DB, GEMINI_API_KEY: "" },
+    env: { ...process.env, PORT: String(PORT), META_APP_SECRET: "s", WEBHOOK_VERIFY_TOKEN: "v", ADMIN_API_KEY: ADMIN, MASTER_KEY: "d".repeat(64), DATABASE_PATH: DB, GEMINI_API_KEY: "", ADMIN_PIN: "123456" },
     stdio: "inherit",
   });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(base + "/health")).ok) return; } catch {} await wait(200); }
@@ -103,4 +103,22 @@ test("subida de imágenes: rechaza SVG", async () => {
   assert.equal((await fetch(base + ok.url)).status, 200);
   const svg = "data:image/svg+xml;base64," + Buffer.from("<svg/>").toString("base64");
   assert.equal((await api("/agency/uploads", "POST", { data: svg })).status, 400);
+});
+
+test("acceso con PIN: sesión, bloqueo por intentos y cierre de sesión", async () => {
+  const login = (pin: string, ip: string) =>
+    fetch(base + "/api/login", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ pin }) });
+  assert.equal((await fetch(base + "/admin", { redirect: "manual" })).headers.get("location"), "/panel/agencia.html");
+  const r = await login("123456", "10.0.0.1");
+  assert.equal(r.status, 200);
+  const { token } = await r.json();
+  assert.match(token, /^ses_/);
+  const me = await fetch(base + "/api/agency/overview", { headers: { Authorization: "Bearer " + token } });
+  assert.equal(me.status, 200, "la sesión da acceso al centro de control");
+
+  for (let i = 0; i < 5; i++) assert.equal((await login("000000", "10.0.0.2")).status, 401);
+  assert.equal((await login("123456", "10.0.0.2")).status, 429, "tras 5 intentos fallidos se bloquea aunque el PIN sea correcto");
+
+  await fetch(base + "/api/logout", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: "{}" });
+  assert.equal((await fetch(base + "/api/agency/overview", { headers: { Authorization: "Bearer " + token } })).status, 401);
 });

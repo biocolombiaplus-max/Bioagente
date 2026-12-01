@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { config } from "./config.js";
 import {
-  appointments, contacts, handoffs, messages, stats, tenants, TENANT_EDITABLE_FIELDS, type Tenant,
+  adminSessions, appointments, contacts, handoffs, messages, stats, tenants, TENANT_EDITABLE_FIELDS, type Tenant,
 } from "./db.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { agency } from "./agency-routes.js";
@@ -16,12 +16,47 @@ const safeEqual = (a: string, b: string) =>
 
 type Role = { kind: "admin" } | { kind: "tenant"; tenantId: string };
 
+// ---------------- Inicio de sesión con PIN ----------------
+const ipOf = (req: Request) => req.header("x-forwarded-for")?.split(",")[0].trim() || req.socket.remoteAddress || "?";
+const fails = new Map<string, number[]>(); // intentos fallidos por IP
+let globalFails: number[] = [];
+const WINDOW = 15 * 60 * 1000;
+
+admin.get("/login/info", (_req, res) => res.json({ pin_enabled: !!config.adminPin, pin_length: config.adminPin.length || 6 }));
+
+admin.post("/login", (req, res) => {
+  const ip = ipOf(req);
+  const now = Date.now();
+  const mine = (fails.get(ip) ?? []).filter((t) => now - t < WINDOW);
+  globalFails = globalFails.filter((t) => now - t < WINDOW);
+  if (mine.length >= 5 || globalFails.length >= 30) {
+    const wait = Math.ceil((WINDOW - (now - (mine[0] ?? globalFails[0]))) / 60000);
+    return res.status(429).json({ error: `Demasiados intentos. Espera ${wait} min.` });
+  }
+  const pin = String(req.body?.pin ?? "").trim();
+  const ok =
+    (!!config.adminPin && safeEqual(sha256(pin), sha256(config.adminPin))) ||
+    safeEqual(sha256(pin), sha256(config.adminApiKey));
+  if (!ok) {
+    mine.push(now);
+    fails.set(ip, mine);
+    globalFails.push(now);
+    return res.status(401).json({ error: "PIN incorrecto", remaining: Math.max(0, 5 - mine.length) });
+  }
+  fails.delete(ip);
+  const days = req.body?.remember === false ? 1 : 30;
+  const token = "ses_" + crypto.randomBytes(32).toString("base64url");
+  adminSessions.create(sha256(token), days, ip);
+  res.json({ token, days });
+});
+
 /** Autenticación: llave de la agencia (ve todo) o llave de portal de un cliente (solo ve lo suyo). */
 admin.use((req: Request, res: Response, next: NextFunction) => {
   const token = (req.header("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return res.status(401).json({ error: "Falta Authorization: Bearer <llave>" });
-  if (safeEqual(token, config.adminApiKey)) {
+  if (safeEqual(sha256(token), sha256(config.adminApiKey)) || (token.startsWith("ses_") && adminSessions.valid(sha256(token)))) {
     res.locals.role = { kind: "admin" } satisfies Role;
+    res.locals.token = token;
     return next();
   }
   const t = tenants.byPortalKeyHash(sha256(token));
@@ -78,6 +113,14 @@ function sendError(res: Response, e: unknown) {
 admin.use("/agency", onlyAdmin, agency);
 
 admin.get("/me", (_req, res) => res.json(res.locals.role));
+
+/** Cerrar sesión (o todas las sesiones abiertas con `all: true`). */
+admin.post("/logout", (req, res) => {
+  const t = String(res.locals.token ?? "");
+  if (req.body?.all && isAdmin(res)) adminSessions.removeAll();
+  else if (t.startsWith("ses_")) adminSessions.remove(sha256(t));
+  res.json({ ok: true });
+});
 
 admin.get("/tenants", (_req, res) => {
   const role = res.locals.role as Role;
