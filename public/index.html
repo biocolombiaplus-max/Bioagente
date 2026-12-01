@@ -103,7 +103,8 @@ const FIELDS = [
   ["agent_name", "Nombre del asistente"], ["tone", "Tono"],
   ["business_hours", "Horario"], ["address", "Dirección"], ["website", "Sitio web"],
   ["privacy_url", "URL política de tratamiento de datos"], ["notify_webhook", "Webhook de avisos (n8n / Make / Zapier)"],
-  ["model", "Modelo de Claude (vacío = predeterminado)"], ["effort", "Esfuerzo", ["", "low", "medium", "high"]],
+  ["provider", "Motor de IA (vacío = predeterminado del servidor)", ["", "gemini", "claude"]],
+  ["model", "Modelo (vacío = predeterminado, ej: gemini-3.5-flash)"], ["effort", "Esfuerzo", ["", "low", "medium", "high"]],
   ["knowledge", "Base de conocimiento: servicios, precios, preparación de exámenes, convenios, FAQs", "area"],
 ];
 
@@ -127,7 +128,7 @@ function formHtml(t, isNew) {
 
 function readForm(form, isNew) {
   const fd = new FormData(form), body = {};
-  for (const [k] of FIELDS) { const v = fd.get(k); if (v !== null && (v !== "" || ["model", "effort"].includes(k))) body[k] = v === "" ? null : v; }
+  for (const [k] of FIELDS) { const v = fd.get(k); if (v !== null && (v !== "" || ["provider", "model", "effort"].includes(k))) body[k] = v === "" ? null : v; }
   if (!isNew) { body.id = TENANT.id; body.active = fd.get("active") ? 1 : 0; }
   return body;
 }

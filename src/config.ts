@@ -15,9 +15,11 @@ export const config = {
   webhookVerifyToken: required("WEBHOOK_VERIFY_TOKEN"),
   graphApiVersion: process.env.GRAPH_API_VERSION ?? "v23.0",
 
-  // Claude
-  defaultModel: process.env.CLAUDE_MODEL ?? "claude-opus-5-5",
-  defaultEffort: (process.env.CLAUDE_EFFORT ?? "low") as "low" | "medium" | "high",
+  // IA: "gemini" (predeterminado) o "claude". Se puede cambiar por cliente desde el panel.
+  aiProvider: process.env.AI_PROVIDER ?? "gemini",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash",
+  claudeModel: process.env.CLAUDE_MODEL ?? "claude-opus-5-5",
+  defaultEffort: (process.env.AI_EFFORT ?? process.env.CLAUDE_EFFORT ?? "low") as "low" | "medium" | "high",
 
   // Seguridad
   adminApiKey: required("ADMIN_API_KEY"),

@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS tenants (
   privacy_url      TEXT NOT NULL DEFAULT '',   -- política de tratamiento de datos (Ley 1581)
   notify_webhook   TEXT NOT NULL DEFAULT '',   -- URL de n8n/Make/Zapier para avisos al equipo
   portal_key_hash  TEXT,                       -- llave del portal del cliente (solo ve SU WhatsApp)
+  provider         TEXT,                       -- gemini | claude (vacío = AI_PROVIDER)
   model            TEXT,
   effort           TEXT,
   active           INTEGER NOT NULL DEFAULT 1,
@@ -87,6 +88,12 @@ CREATE TABLE IF NOT EXISTS handoffs (
 );
 `);
 
+// Migraciones simples para bases de datos creadas con versiones anteriores
+const tenantCols = (db.prepare("PRAGMA table_info(tenants)").all() as { name: string }[]).map((c) => c.name);
+for (const [col, def] of [["provider", "TEXT"], ["portal_key_hash", "TEXT"]] as const) {
+  if (!tenantCols.includes(col)) db.exec(`ALTER TABLE tenants ADD COLUMN ${col} ${def}`);
+}
+
 // ---------- Tipos ----------
 export interface Tenant {
   id: string;
@@ -104,6 +111,7 @@ export interface Tenant {
   privacy_url: string;
   notify_webhook: string;
   portal_key_hash: string | null;
+  provider: string | null;
   model: string | null;
   effort: string | null;
   active: number;
@@ -182,7 +190,7 @@ export const tenants = {
 
 export const TENANT_EDITABLE_FIELDS = [
   "name", "business_type", "phone_number_id", "waba_id", "agent_name", "tone", "knowledge",
-  "business_hours", "address", "website", "privacy_url", "notify_webhook", "model", "effort", "active",
+  "business_hours", "address", "website", "privacy_url", "notify_webhook", "provider", "model", "effort", "active",
 ] as const;
 
 // ---------- Contactos ----------

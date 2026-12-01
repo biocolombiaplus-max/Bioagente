@@ -13,6 +13,7 @@ const APP_SECRET = "test-secret";
 const ADMIN = "admin-test-key";
 const graphCalls: any[] = [];
 const claudeCalls: any[] = [];
+const geminiCalls: any[] = [];
 let mock: http.Server, app: ChildProcess;
 const DB = `data/test-${process.pid}.db`;
 
@@ -34,6 +35,14 @@ function startMock(): Promise<number> {
       }
       return res.end(JSON.stringify({ ...base, stop_reason: "end_turn", content: [{ type: "text", text: "¡Listo Ana! Tu solicitud quedó registrada ✅" }] }));
     }
+    if (req.url?.includes(":generateContent")) {
+      geminiCalls.push({ url: req.url, body, key: req.headers["x-goog-api-key"] });
+      const hadTool = body.contents.some((c: any) => c.parts?.some((p: any) => p.functionResponse));
+      const parts = hadTool
+        ? [{ text: "¡Perfecto Luis! Tu solicitud de glicemia quedó registrada ✅" }]
+        : [{ functionCall: { id: "fc_1", name: "solicitar_cita", args: { nombre_paciente: "Luis Gómez", servicio: "Glicemia", fecha_preferida: "viernes" } }, thoughtSignature: "c2ln" }];
+      return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
+    }
     graphCalls.push({ url: req.url, body, auth: req.headers.authorization });
     return res.end(JSON.stringify({ messages: [{ id: "wamid.out" + graphCalls.length }] }));
   });
@@ -47,10 +56,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const adminFetch = (p: string, init: RequestInit = {}) =>
   fetch(base + "/api" + p, { ...init, headers: { "Content-Type": "application/json", Authorization: "Bearer " + ADMIN } });
 
-function inbound(id: string, text: string) {
+function inbound(id: string, text: string, phoneNumberId = "111", from = "573001112233") {
   return JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
-    metadata: { phone_number_id: "111" }, contacts: [{ wa_id: "573001112233", profile: { name: "Ana" } }],
-    messages: [{ id, from: "573001112233", type: "text", text: { body: text } }] } }] }] });
+    metadata: { phone_number_id: phoneNumberId }, contacts: [{ wa_id: from, profile: { name: "Ana" } }],
+    messages: [{ id, from, type: "text", text: { body: text } }] } }] }] });
 }
 
 before(async () => {
@@ -58,7 +67,8 @@ before(async () => {
   app = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], {
     env: { ...process.env, PORT: String(PORT), META_APP_SECRET: APP_SECRET, WEBHOOK_VERIFY_TOKEN: "vt", ADMIN_API_KEY: ADMIN,
       MASTER_KEY: "a".repeat(64), DATABASE_PATH: DB, DEBOUNCE_MS: "300", GRAPH_API_BASE: `http://127.0.0.1:${mockPort}`,
-      ANTHROPIC_BASE_URL: `http://127.0.0.1:${mockPort}`, ANTHROPIC_API_KEY: "test" },
+      ANTHROPIC_BASE_URL: `http://127.0.0.1:${mockPort}`, ANTHROPIC_API_KEY: "test",
+      GEMINI_API_BASE: `http://127.0.0.1:${mockPort}`, GEMINI_API_KEY: "gem-test", AI_PROVIDER: "gemini" },
     stdio: "inherit",
   });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(base + "/health")).ok) return; } catch {} await wait(200); }
@@ -72,7 +82,7 @@ test("verificación del webhook", async () => {
 });
 
 test("flujo completo: crear cliente, recibir mensaje, IA agenda y responde", async () => {
-  let r = await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "lab-demo", name: "Lab Demo", phone_number_id: "111", access_token: "EAAG-secret", business_type: "laboratorio", knowledge: "Hemograma: $25.000" }) });
+  let r = await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "lab-demo", name: "Lab Demo", phone_number_id: "111", access_token: "EAAG-secret", business_type: "laboratorio", knowledge: "Hemograma: $25.000", provider: "claude" }) });
   assert.equal(r.status, 200);
   const t = await r.json();
   assert.equal(t.access_token_enc, undefined, "nunca exponer el token");
@@ -97,6 +107,30 @@ test("flujo completo: crear cliente, recibir mensaje, IA agenda y responde", asy
   const appts = await (await adminFetch("/tenants/lab-demo/appointments")).json();
   assert.equal(appts.length, 1);
   assert.equal(appts[0].service, "Hemograma");
+});
+
+test("cliente con Gemini (motor predeterminado): herramienta + respuesta + thought signature", async () => {
+  const r = await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "ips-gem", name: "IPS Gemini", phone_number_id: "222", access_token: "EAAG-gem" }) });
+  assert.equal(r.status, 200);
+  const before = graphCalls.length;
+  const body = inbound("wamid.g1", "Quiero glicemia el viernes, soy Luis Gómez", "222", "573009998877");
+  await fetch(base + "/webhook", { method: "POST", body, headers: { "x-hub-signature-256": sign(body) } });
+  await wait(1500);
+
+  assert.equal(geminiCalls.length, 2);
+  assert.equal(geminiCalls[0].key, "gem-test");
+  assert.match(geminiCalls[0].url, /gemini-3\.5-flash:generateContent/);
+  assert.ok(JSON.stringify(geminiCalls[0].body.systemInstruction).includes("IPS Gemini"));
+  assert.equal(geminiCalls[0].body.tools[0].functionDeclarations.length, 5);
+  const modelTurn = geminiCalls[1].body.contents.find((c: any) => c.role === "model");
+  assert.equal(modelTurn.parts[0].thoughtSignature, "c2ln", "se devuelve la firma de pensamiento intacta");
+
+  const sent = graphCalls.slice(before).filter((c) => c.body.type === "text");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].body.text.body, /Luis/);
+  assert.equal(sent[0].auth, "Bearer EAAG-gem");
+  const appts = await (await adminFetch("/tenants/ips-gem/appointments")).json();
+  assert.equal(appts[0].service, "Glicemia");
 });
 
 test("opt-out y llave de portal restringida", async () => {

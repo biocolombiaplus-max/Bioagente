@@ -3,7 +3,7 @@
 Agente de WhatsApp **multi-cliente** para BioMarketing: una sola instalación atiende el WhatsApp de todos tus clientes (laboratorios clínicos, IPS, consultorios, odontología, estética, auditoría médica…), cada uno con su propia personalidad, base de conocimiento, panel y llave de acceso.
 
 - **API oficial de Meta (WhatsApp Cloud API)**: sin librerías piratas (Baileys, whatsapp-web.js, extensiones…), que son las que causan los bloqueos de números.
-- **IA con Claude** (Anthropic): responde, agenda, captura leads, lee fotos y PDF de órdenes médicas y pasa a un humano cuando hace falta.
+- **IA con Gemini (Google)** por defecto, y **Claude (Anthropic)** como alternativa por cliente: responde, agenda, captura leads, lee fotos y PDF de órdenes médicas y pasa a un humano cuando hace falta.
 - **Pensado para salud en Colombia**: no diagnostica, deriva emergencias a la línea 123, pide autorización de datos (Ley 1581 de 2012 – Habeas Data) antes de solicitar información personal.
 
 ---
@@ -42,7 +42,11 @@ Lo que depende de ti y de tus clientes: verificar el negocio en Meta, conseguir 
 "Gratis al 100 %" no existe con la API oficial, pero el costo es bajo y **sin mensualidad** de plataformas tipo Twilio/Wati/Respond.io:
 
 - **Meta**: no cobra por responder a quien te escribe (conversaciones de servicio dentro de 24 h). Sí cobra por **plantillas** (marketing, utilidad fuera de ventana, autenticación), según el país. Consulta la tarifa vigente en la documentación de precios de WhatsApp Business Platform.
-- **Claude (Anthropic)**: pago por uso de tokens. Por defecto usa `claude-opus-5-5` con esfuerzo `low` y caché de prompt para abaratar. Puedes cambiar el modelo por cliente desde el panel (por ejemplo `claude-sonnet-5-5` o `claude-haiku-5-5` para clientes de mucho volumen).
+- **Gemini API (Google)**: tiene un **nivel gratuito** con límites de uso y un nivel de pago por tokens. Importante:
+  - Tu suscripción **Gemini Pro / Google AI Pro** (la app) **no incluye la API**: la llave se crea aparte en [AI Studio](https://aistudio.google.com/apikey).
+  - Según los términos de Google, en el **nivel gratuito** Google puede usar el contenido para mejorar sus productos. Para conversaciones reales de **pacientes**, activa la **facturación** en el proyecto (nivel de pago). Usa el gratuito solo para pruebas y demos.
+  - Modelo por defecto `gemini-3.5-flash` (rápido y económico). Confirma el nombre vigente en AI Studio y cámbialo con `GEMINI_MODEL` o por cliente desde el panel.
+- **Claude (Anthropic)** (opcional): pago por tokens; `claude-opus-5-5` por defecto. Útil para clientes que quieran la máxima calidad de razonamiento. Se elige por cliente en *Configuración > Motor de IA*.
 - **Servidor**: un VPS pequeño (US$5–10/mes) aguanta a varios clientes.
 
 Así puedes cobrar a tus clientes una mensualidad premium con un margen alto.
@@ -134,13 +138,16 @@ Eventos que llegan al webhook de avisos del cliente: `nueva_cita`, `lead_actuali
 src/
   server.ts    servidor HTTP, webhook de Meta y panel
   webhook.ts   procesa mensajes: deduplicación, opt-out, agrupación, cola por contacto
-  agent.ts     agente Claude con herramientas (citas, leads, consentimiento, humano, botones)
+  agent.ts     arma el historial y elige el motor de IA del cliente
+  tools.ts     herramientas del agente (citas, leads, consentimiento, humano, botones)
+  llm/gemini.ts  motor Gemini (function calling)
+  llm/claude.ts  motor Claude (tool use)
   prompt.ts    personalidad y reglas de salud por cliente
   whatsapp.ts  cliente de la API oficial (texto, botones, plantillas, multimedia, límite de velocidad)
   admin.ts     API del panel con roles agencia / cliente
   db.ts        SQLite (clientes, contactos, mensajes, citas, escalamientos)
 public/index.html  panel web
-test/e2e.test.ts   prueba de punta a punta con Meta y Claude simulados
+test/e2e.test.ts   prueba de punta a punta con Meta, Gemini y Claude simulados
 ```
 
 Pruebas:
