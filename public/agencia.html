@@ -203,7 +203,12 @@ function toast(t) { const d = document.createElement("div"); d.className = "toas
 
 // ----- WhatsApp rápido (wa.me) -----
 function phone(n) { n = String(n || "").replace(/\D/g, ""); if (n.length === 10 && n.startsWith("3")) n = "57" + n; return n; }
-const waUrl = (number, text) => `https://wa.me/${phone(number)}?text=${encodeURIComponent(text)}`;
+// WhatsApp de escritorio (Windows/Web) convierte los emojis de un enlace wa.me en "�": en el computador se quitan
+const IS_DESKTOP = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const noEmoji = (t) => t.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3\u200D]/gu, "")
+  .replace(/[ \t]{2,}/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n");
+const waUrl = (number, text) => `https://wa.me/${phone(number)}?text=${encodeURIComponent(IS_DESKTOP ? noEmoji(text) : text)}`;
+const titleName = (n) => String(n || "").toLowerCase().replace(/(^|\s)\S/g, (x) => x.toUpperCase()).trim();
 /** Abre WhatsApp. Si el navegador lo bloquea (iPhone tras esperar al servidor), muestra la ventana para enviarlo. */
 function wa(number, text) {
   const w = window.open(waUrl(number, text), "_blank", "noopener");
@@ -443,7 +448,7 @@ async function renderTab(c, tab) {
         const coex = ($("#kMode")?.value || "coexistence") !== "dedicated";
         shareSheet({ icon: "🔌", title: "Enlace para conectar WhatsApp", link: r.url, phone: c.billing.contact_phone,
           subtitle: `Para ${esc(c.name)}. Vence en 30 días; si creas otro, este deja de funcionar.`,
-          message: `Hola ${c.billing.contact_name || c.name} 👋\n\nYa casi está listo tu asistente 🤖 Conecta tu WhatsApp aquí (toma 3 minutos):\n👉 ${r.url}\n\n1️⃣ Inicia sesión con el Facebook que administra tu negocio\n2️⃣ Elige tu número de WhatsApp Business\n3️⃣ Confirma con el código que te llega${coex ? "\n\n📱 Seguirás usando WhatsApp Business en tu celular como siempre." : ""}\n\nCualquier duda me escribes 🙌`,
+          message: `Hola *${titleName(c.billing.contact_name || c.name)}*, ¡tu asistente de WhatsApp ya está casi listo! 🤖\n\nSolo falta conectar tu número. Toma unos 3 minutos:\n\n*1.* Abre este enlace:\n${r.url}\n\n*2.* Inicia sesión con el Facebook que administra tu negocio.\n*3.* ${coex ? "Elige *Conectar la app de WhatsApp Business* y selecciona tu número." : "Elige tu número de WhatsApp."}\n*4.* Confirma con el código que te llega al celular.\n\n${coex ? "✅ Seguirás usando WhatsApp Business en tu celular como siempre. Cuando respondas tú, el asistente te cede esa conversación.\n\n" : ""}Cualquier duda, escríbeme por aquí.\n\n*${SITE.agency_name}*`,
           tip: "💡 Ten a mano el celular con WhatsApp Business: Meta pide confirmar el número. Cuando termine, el cliente verá “¡WhatsApp conectado!” y aquí aparecerá conectado." });
       } catch (err) { kShow("✖ " + esc(err.message), false); }
     };
