@@ -405,13 +405,11 @@ async function renderTab(c, tab) {
   }
 
   if (tab === "wa") {
-    const K = await api("/agency/kapso/status").catch(() => ({ enabled: false }));
     const kOn = c.connected_via === "kapso" && c.whatsapp_ready;
     body.innerHTML = `<div class="card kap" style="border:2px solid var(--ok);margin-bottom:1rem">
       <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3 style="margin:0 0 .2rem">🔌 Conectar WhatsApp con Kapso</h3>
         <p class="muted" style="margin:0">El cliente toca un enlace, entra con su Facebook y conecta su número en 3 minutos. <b>Sigue usando WhatsApp Business en su celular</b> (coexistencia).</p></div>
         ${kOn ? `<span class="pill p-ok">✓ Conectado</span>` : `<span class="pill p-warn">Sin conectar</span>`}</div>
-      ${!K.enabled && !c.has_own_kapso_key ? `<div class="help" style="margin:.8rem 0 0;border-color:var(--warn)">⚠ Falta la clave de Kapso en el servidor. En Railway › Variables agrega <span class="code">KAPSO_API_KEY</span> con la clave de tu proyecto de Kapso y despliega.</div>` : ""}
       ${kOn ? `<div class="grid2" style="margin-top:.8rem"><div><label>Phone Number ID</label><span class="code">${esc(c.phone_number_id)}</span></div><div><label>Modo</label>${c.coexistence ? "📱 Coexistencia (usa también la app del celular)" : "⚙️ Solo API"}</div></div>
         <p class="row" style="margin-top:.8rem"><button type="button" id="kCheck">Verificar conexión</button><button type="button" class="ghost" id="kNew">Enviar enlace nuevo (reconectar)</button></p>`
       : `<div class="grid2" style="margin-top:.6rem">
@@ -450,7 +448,9 @@ async function renderTab(c, tab) {
           subtitle: `Para ${esc(c.name)}. Vence en 30 días; si creas otro, este deja de funcionar.`,
           message: `Hola *${titleName(c.billing.contact_name || c.name)}*, ¡tu asistente de WhatsApp ya está casi listo! 🤖\n\nSolo falta conectar tu número. Toma unos 3 minutos:\n\n*1.* Abre este enlace:\n${r.url}\n\n*2.* Inicia sesión con el Facebook que administra tu negocio.\n*3.* ${coex ? "Elige *Conectar la app de WhatsApp Business* y selecciona tu número." : "Elige tu número de WhatsApp."}\n*4.* Confirma con el código que te llega al celular.\n\n${coex ? "✅ Seguirás usando WhatsApp Business en tu celular como siempre. Cuando respondas tú, el asistente te cede esa conversación.\n\n" : ""}Cualquier duda, escríbeme por aquí.\n\n*${SITE.agency_name}*`,
           tip: "💡 Ten a mano el celular con WhatsApp Business: Meta pide confirmar el número. Cuando termine, el cliente verá “¡WhatsApp conectado!” y aquí aparecerá conectado." });
-      } catch (err) { kShow("✖ " + esc(err.message), false); }
+      } catch (err) {
+        kShow("✖ " + esc(err.message) + (/KAPSO_API_KEY|clave/i.test(err.message) ? `<br><span class="muted">Revisa en Railway › Variables que <span class="code">KAPSO_API_KEY</span> tenga la clave de tu proyecto de Kapso, toca <b>Deploy</b> y espera a que quede <b>Active</b>.</span>` : ""), false);
+      }
     };
     if ($("#kLink")) $("#kLink").onclick = kLink;
     if ($("#kNew")) $("#kNew").onclick = kLink;
