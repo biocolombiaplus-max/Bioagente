@@ -80,6 +80,8 @@ addCol("payments", "currency", "TEXT NOT NULL DEFAULT 'COP'");
 addCol("web_leads", "country", "TEXT NOT NULL DEFAULT ''");
 addCol("billing", "seller_id", "INTEGER");                 // vendedora/creadora UGC que trajo al cliente
 addCol("web_leads", "ref_code", "TEXT NOT NULL DEFAULT ''"); // código de la vendedora en el enlace (?ref=)
+addCol("billing", "platform_cost", "INTEGER");                    // costo mensual de su número (vacío = valor general; 0 = cuenta gratis del cliente)
+addCol("billing", "meta_paid_by", "TEXT NOT NULL DEFAULT 'cliente'"); // quién paga los mensajes a Meta: cliente | agencia
 
 // Formulario de alta que llena el cliente (respuestas completas en JSON)
 db.exec(`CREATE TABLE IF NOT EXISTS intake_forms (
@@ -120,6 +122,8 @@ export interface Billing {
   sector: string;
   plan: string;
   seller_id: number | null;
+  platform_cost: number | null;
+  meta_paid_by: string;
   currency: string; // COP (Colombia) | USD (Venezuela, Ecuador, México...)
   monthly_price: number;
   setup_fee: number;
@@ -134,6 +138,7 @@ export interface Billing {
 export const BILLING_FIELDS = [
   "legal_name", "nit", "contact_name", "contact_phone", "contact_email", "city", "sector", "plan", "currency",
   "monthly_price", "setup_fee", "start_date", "next_due_date", "grace_days", "auto_suspend", "notes", "seller_id",
+  "platform_cost", "meta_paid_by",
 ] as const;
 
 export type BillingStatus = "al_dia" | "por_vencer" | "vence_hoy" | "en_gracia" | "suspendido" | "sin_fecha";
@@ -404,15 +409,35 @@ export function clientsOverview() {
     const ai_cost_cop = Math.round(
       ((u.input_tokens / 1e6) * config.aiPriceInUsdPerM + (u.output_tokens / 1e6) * config.aiPriceOutUsdPerM) * config.usdToCop,
     );
-    const plan = site.get().plans.find((p) => p.name === b.plan);
+    const st = site.get();
+    const plan = st.plans.find((p) => p.name === b.plan);
+    const ready = !!(t.phone_number_id && t.access_token_enc);
+    // Mensajes de servicio del mes (respuestas del asistente o del equipo desde el panel; sin plantillas ni los enviados desde el celular)
+    const monthStart = today().slice(0, 7) + "-01 05:00:00"; // medianoche de Bogotá en UTC
+    const service = (db.prepare(
+      "SELECT COUNT(*) n FROM messages WHERE tenant_id = ? AND direction = 'out' AND type != 'template' AND COALESCE(status,'') NOT IN ('app','failed') AND created_at >= ?",
+    ).get(t.id, monthStart) as { n: number }).n;
+    const billable = Math.max(0, service - (st.cost_meta_free ?? 1000));
+    const metaRate = b.currency === "USD" ? st.cost_meta_rate_intl ?? 0.01 : st.cost_meta_rate_co ?? 0.0009;
+    const meta_cost_cop = b.meta_paid_by === "agencia" ? Math.round(billable * metaRate * config.usdToCop) : 0;
+    const platform_cost_cop = ready ? b.platform_cost ?? st.cost_platform ?? 0 : 0;
+    const commission_cop = b.seller_id ? st.commission_renewal ?? 0 : 0;
+    const revenue_cop = (b.monthly_price || 0) * (b.currency === "USD" ? config.usdToCop : 1);
     return {
       ...pub,
       usage: {
         ...u,
         ai_cost_cop,
         conversation_limit: plan?.conversations ?? 0,
-        // margen en pesos: si el cliente paga en dólares se convierte con USD_COP
-        margin_cop: (b.monthly_price || 0) * (b.currency === "USD" ? config.usdToCop : 1) - ai_cost_cop,
+        service_messages: service,
+        meta_billable: billable,
+        meta_cost_cop,
+        meta_paid_by: b.meta_paid_by,
+        platform_cost_cop,
+        commission_cop,
+        revenue_cop,
+        // ganancia real en pesos: mensualidad − IA − plataforma − Meta − comisión de la vendedora
+        margin_cop: revenue_cop - ai_cost_cop - platform_cost_cop - meta_cost_cop - commission_cop,
       },
       whatsapp_ready: !!(t.phone_number_id && t.access_token_enc),
       has_portal_key: !!portal_key_hash,

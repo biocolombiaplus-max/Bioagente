@@ -132,7 +132,7 @@ function handleEcho(tenant: Tenant, m: any): void {
   const { text } = describeInbound(m);
   const isNew = messages.insert({
     tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "human",
-    type: m.type ?? "text", body: text, wa_message_id: m.id ?? null,
+    type: m.type ?? "text", body: text, wa_message_id: m.id ?? null, status: "app", // enviado desde la app del celular: Meta no lo cobra
   });
   if (isNew && !contact.bot_paused) {
     contacts.update(contact.id, { bot_paused: 1 });

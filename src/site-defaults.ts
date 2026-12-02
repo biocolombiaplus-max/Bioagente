@@ -33,6 +33,10 @@ export interface SiteSettings {
   demo_live: boolean;
   commission_sale: number;    // COP por venta cerrada (primer pago del cliente)
   commission_renewal: number; // COP por cada mensualidad pagada a tiempo
+  cost_platform: number;       // COP al mes por cliente conectado (número en Kapso u otra plataforma)
+  cost_meta_rate_co: number;   // USD por mensaje de servicio en Colombia (desde el mensaje 1.001)
+  cost_meta_rate_intl: number; // USD por mensaje de servicio en otros países
+  cost_meta_free: number;      // mensajes de servicio gratis por número al mes
 }
 
 export const DEFAULT_SITE: SiteSettings = {
@@ -69,5 +73,9 @@ export const DEFAULT_SITE: SiteSettings = {
   demo_live: true,
   commission_sale: 50000,
   commission_renewal: 12000,
+  cost_platform: 40000,
+  cost_meta_rate_co: 0.0009,
+  cost_meta_rate_intl: 0.01,
+  cost_meta_free: 1000,
 };
 

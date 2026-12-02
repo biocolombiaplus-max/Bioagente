@@ -137,12 +137,21 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Próximos cobros</h2><button class="ghost sm" id="runBilling">Revisar vencidos ahora</button></div>
       <p class="muted" style="margin:.3rem 0 .6rem">Cada pago corre el siguiente cobro 30 días. Si un cliente supera los días de gracia sin pagar, su agente se <b>suspende automáticamente</b> y se reactiva al registrar el pago.</p>
       <div class="scroll"><table><thead><tr><th>Cliente</th><th>Valor</th><th>Fecha de cobro</th><th>Estado</th><th></th></tr></thead><tbody id="dueList"></tbody></table></div></div>
+    <div class="card"><h2 style="margin:0 0 .3rem">💸 Costos para calcular tu ganancia real</h2>
+      <p class="muted" style="margin:0 0 .6rem">La ganancia de cada cliente = mensualidad − IA − plataforma de WhatsApp − mensajes de Meta (si los pagas tú) − comisión de la vendedora. Puedes cambiar estos valores por cliente en <b>Datos y plan</b>.</p>
+      <div class="grid3">
+        <div><label>Plataforma por cliente conectado (Kapso u otra) · COP/mes</label><input id="cPlat" type="number" min="0" step="1000"></div>
+        <div><label>Meta: mensajes gratis por número al mes</label><input id="cFree" type="number" min="0" step="100"></div>
+        <div><label>Meta: valor por mensaje en Colombia · USD</label><input id="cCo" type="number" min="0" step="0.0001"></div>
+        <div><label>Meta: valor por mensaje en otros países · USD</label><input id="cIntl" type="number" min="0" step="0.0001"></div>
+        <div><label>&nbsp;</label><button id="cSave">Guardar costos</button></div></div>
+      <p class="muted" style="margin:.6rem 0 0;font-size:.8rem">Solo se cuentan las respuestas del asistente y las que envías desde el panel. Los mensajes que el cliente manda desde la app del celular no los cobra Meta. Revisa las tarifas vigentes en la página de precios de Meta.</p></div>
   </section>
 
   <!-- CLIENTES -->
   <section id="t-clients" class="hide">
     <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2 style="margin:0">Clientes</h2><div class="row"><button class="ghost" id="intakeLink">📋 Formulario de alta</button><button id="newClient">+ Nuevo cliente</button></div></div>
-    <div class="card scroll"><table><thead><tr><th>Cliente</th><th>Plan</th><th>Próximo cobro</th><th>Uso IA del mes</th><th>WhatsApp</th><th>Contrato</th><th>Agente</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
+    <div class="card scroll"><table><thead><tr><th>Cliente</th><th>Plan</th><th>Próximo cobro</th><th>Uso y ganancia del mes</th><th>WhatsApp</th><th>Contrato</th><th>Agente</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
   </section>
 
   <!-- PROSPECTOS -->
@@ -277,7 +286,7 @@ const contractText = (c, k) => `Hola ${c.billing.contact_name || c.name} 👋\n\
 async function boot() {
   try { await api("/agency/overview"); } catch (e) { $("#login").classList.remove("hide"); $("#app").classList.add("hide"); $("#lerr").textContent = KEY ? "Tu sesión terminó. Ingresa tu PIN." : ""; if (KEY) { KEY = ""; try { localStorage.removeItem("bioKey"); } catch {} } return; }
   $("#login").classList.add("hide"); $("#app").classList.remove("hide");
-  SITE = await api("/agency/site"); $("#agName").textContent = SITE.agency_name;
+  SITE = await api("/agency/site"); $("#agName").textContent = SITE.agency_name; fillCosts();
   try { SECTOR_LIST = (await (await fetch("/api/public/site")).json()).sectors; } catch {}
   await fetchSellers();
   await refresh();
@@ -288,6 +297,7 @@ async function refresh() {
   $("#kpis").innerHTML = [
     ["Ingreso mensual recurrente", cop(o.mrr) + (o.mrr_usd ? ` <small style="font-size:.95rem">+ US$${o.mrr_usd.toLocaleString("en-US")}</small>` : ""), "hero"],
     ["Cobrado este mes", cop(o.collected_this_month) + (o.collected_this_month_usd ? ` <small style="font-size:.95rem">+ US$${o.collected_this_month_usd.toLocaleString("en-US")}</small>` : "")], ["Clientes activos", `${o.active} / ${o.clients}`],
+    ["Ganancia estimada del mes", (() => { const g = clients.filter((c) => c.active).reduce((s, c) => s + (c.usage?.margin_cop || 0), 0); return `<span style="color:${g < 0 ? "var(--bad)" : "inherit"}">${cop(g)}</span>`; })()],
     ["Por cobrar (≤5 días)", o.due_soon], ["Vencidos en gracia", o.overdue], ["Suspendidos", o.suspended], ["Prospectos nuevos", o.new_leads],
   ].map(([l, v, cls]) => `<div class="kpi ${cls || ""}"><small>${l}</small><b>${v}</b></div>`).join("");
 
@@ -311,7 +321,7 @@ function usageCell(u) {
   const lim = u.conversation_limit, pct = lim ? Math.round((u.conversations / lim) * 100) : 0;
   const cls = !lim ? "p-mute" : pct >= 100 ? "p-bad" : pct >= 80 ? "p-warn" : "p-ok";
   return `<span class="pill ${cls}">${u.conversations}${lim ? " / " + lim.toLocaleString("es-CO") : ""} conv.</span><br>
-    <small class="muted" title="Costo estimado de IA este mes y margen (mensualidad − IA)">IA ${cop(u.ai_cost_cop)} · margen <b style="color:${u.margin_cop < 0 ? "var(--bad)" : "var(--ok)"}">${cop(u.margin_cop)}</b></small>`;
+    <small class="muted" title="${esc(`Mensualidad ${cop(u.revenue_cop)} − IA ${cop(u.ai_cost_cop)} − Plataforma ${cop(u.platform_cost_cop)} − Meta ${cop(u.meta_cost_cop)}${u.meta_paid_by === "agencia" ? ` (${u.meta_billable} mensajes cobrados de ${u.service_messages})` : " (lo paga el cliente)"} − Comisión ${cop(u.commission_cop)}`)}">IA ${cop(u.ai_cost_cop)}${u.platform_cost_cop ? ` · plataforma ${cop(u.platform_cost_cop)}` : ""}${u.meta_cost_cop ? ` · Meta ${cop(u.meta_cost_cop)}` : ""}${u.commission_cop ? ` · comisión ${cop(u.commission_cop)}` : ""}<br>ganancia <b style="color:${u.margin_cop < 0 ? "var(--bad)" : "var(--ok)"}">${cop(u.margin_cop)}</b></small>`;
 }
 
 document.addEventListener("click", (e) => {
@@ -362,6 +372,8 @@ async function renderTab(c, tab) {
       ${field("next_due_date", "Próxima fecha de cobro", b.next_due_date, "date")}
       ${field("grace_days", "Días de gracia antes de suspender", b.grace_days, "number", 'min="0" max="30"')}
       ${field("auto_suspend", "Suspensión automática por no pago", b.auto_suspend, [[1, "Sí"], [0, "No"]])}
+      ${field("meta_paid_by", "¿Quién paga los mensajes a Meta?", b.meta_paid_by || "cliente", [["cliente", "El cliente (con su tarjeta en Meta)"], ["agencia", "La agencia (yo)"]])}
+      ${field("platform_cost", `Costo de su número en la plataforma · COP/mes (vacío = ${cop(SITE.cost_platform ?? 40000)}; 0 = cuenta gratis del cliente)`, b.platform_cost ?? "", "number", 'min="0" step="1000"')}
       ${field("notes", "Notas internas", b.notes, "area", 'style="min-height:70px"')}
     </div><p class="row"><button>${isNew ? "Crear cliente" : "Guardar"}</button>
     ${isNew ? "" : `<button type="button" class="${c.active ? "danger" : ""} sm" id="toggleActive">${c.active ? "Suspender agente" : "Activar agente"}</button>`}</p></form>`;
@@ -377,6 +389,7 @@ async function renderTab(c, tab) {
       if (!b.monthly_price && !Number(billing.monthly_price)) { const p = SITE.plans.find((x) => x.name === billing.plan); if (p) billing.monthly_price = billing.currency === "USD" ? p.price_usd : p.price; }
       ["monthly_price", "setup_fee", "grace_days", "auto_suspend"].forEach((k) => (billing[k] = Number(billing[k] || 0)));
       billing.seller_id = billing.seller_id ? Number(billing.seller_id) : null;
+      billing.platform_cost = billing.platform_cost === "" || billing.platform_cost == null ? null : Number(billing.platform_cost);
       try {
         const id = isNew ? f.id : c.id;
         await post("/agency/clients", { id, name: f.name, ...(isNew ? { business_type: f.sector === "Salud" || f.sector === "Laboratorio clínico" ? "salud" : "general" } : {}), billing });
@@ -517,13 +530,15 @@ async function loadSellers() {
   const sum = (k) => SELLERS.reduce((a, s) => a + (s.stats[k] || 0), 0);
   $("#sellerKpis").innerHTML = [["Vendedoras activas", SELLERS.filter((s) => s.status === "activa").length, "hero"], ["Prospectos traídos", sum("leads")], ["Ventas cerradas", sum("sales")],
     ["Comisiones por pagar", cop(sum("pending"))], ["Comisiones pagadas", cop(sum("paid"))]].map(([l, v, c]) => `<div class="kpi ${c || ""}"><small>${l}</small><b>${v}</b></div>`).join("");
-  $("#comSale").value = SITE.commission_sale ?? 50000; $("#comRen").value = SITE.commission_renewal ?? 12000;
+  fillCosts(); $("#comSale").value = SITE.commission_sale ?? 50000; $("#comRen").value = SITE.commission_renewal ?? 12000;
   $("#sellerRows").innerHTML = SELLERS.map((s) => `<tr><td><b>${esc(s.name)}</b><br><small class="muted">${esc(s.email)} · ${esc(s.city || "")}</small></td><td><span class="pill p-info">${esc(s.code)}</span></td>
     <td>${s.stats.leads}</td><td>${s.stats.active_clients} / ${s.stats.clients}</td><td>${s.stats.sales}</td><td><b>${cop(s.stats.pending)}</b></td><td>${cop(s.stats.paid)}</td>
     <td>${s.status === "activa" ? '<span class="pill p-ok">Activa</span>' : '<span class="pill p-bad">Suspendida</span>'}</td>
     <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-swa="${s.id}">WhatsApp</button><button class="ghost sm" data-sopen="${s.id}">Ver</button></div></td></tr>`).join("") ||
     `<tr><td colspan="9" class="muted">Aún no hay vendedoras. Crea un enlace de registro y compártelo con las interesadas.</td></tr>`;
 }
+function fillCosts() { $("#cPlat").value = SITE.cost_platform ?? 40000; $("#cFree").value = SITE.cost_meta_free ?? 1000; $("#cCo").value = SITE.cost_meta_rate_co ?? 0.0009; $("#cIntl").value = SITE.cost_meta_rate_intl ?? 0.01; }
+$("#cSave").onclick = async () => { SITE = await post("/agency/site", { cost_platform: Number($("#cPlat").value || 0), cost_meta_free: Number($("#cFree").value || 0), cost_meta_rate_co: Number($("#cCo").value || 0), cost_meta_rate_intl: Number($("#cIntl").value || 0) }, "PUT"); toast("✓ Costos guardados"); await refresh(); };
 $("#comSave").onclick = async () => { SITE = await post("/agency/site", { commission_sale: Number($("#comSale").value || 0), commission_renewal: Number($("#comRen").value || 0) }, "PUT"); toast("✓ Montos de comisión guardados"); };
 $("#sellerInvite").onclick = () => {
   const box = document.createElement("div");

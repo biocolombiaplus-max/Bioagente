@@ -114,6 +114,13 @@ test("formulario de alta: crea el cliente con su agente entrenado y lo asigna a 
   assert.equal(c.billing.monthly_price, 350000);
   assert.equal(c.billing.contact_phone, "3004445555");
   assert.ok(c.intake_at);
+  // Ganancia real: mensualidad − comisión de la vendedora (sin WhatsApp conectado aún no hay costo de plataforma)
+  assert.equal(c.usage.commission_cop, 12000);
+  assert.equal(c.usage.platform_cost_cop, 0);
+  assert.equal(c.usage.margin_cop, 350000 - 12000 - c.usage.ai_cost_cop);
+  await adm(`/agency/clients/${c.id}/billing`, "PUT", { meta_paid_by: "agencia", platform_cost: 0 });
+  const c2 = (await (await adm("/agency/clients")).json()).find((x: any) => x.id === c.id);
+  assert.equal(c2.billing.meta_paid_by, "agencia"); assert.equal(c2.usage.meta_cost_cop, 0);
   const sellers = await (await adm("/agency/sellers")).json();
   assert.equal(c.billing.seller_id, sellers.find((s: any) => s.code === code).id);
 
