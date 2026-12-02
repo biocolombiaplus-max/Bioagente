@@ -74,7 +74,8 @@ kapsoAdmin.post("/clients/:id/kapso/link", async (req, res) => {
 });
 kapsoAdmin.post("/clients/:id/kapso/check", async (req, res) => {
   try {
-    const n = req.body?.phone_number_id ? await linkNumber(req.params.id, String(req.body.phone_number_id)) : await checkConnection(req.params.id);
+    const pid = String(req.body?.phone_number_id ?? "").replace(/\D/g, "");
+    const n = pid ? await linkNumber(req.params.id, pid, true) : await checkConnection(req.params.id);
     if (!n) return res.json({ connected: false });
     const info = await wa.phoneInfo(tenants.get(req.params.id)!).catch(() => null);
     res.json({ connected: true, ...n, info });

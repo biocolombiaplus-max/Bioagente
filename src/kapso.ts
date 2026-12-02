@@ -111,12 +111,12 @@ export async function createSetupLink(tenantId: string, opts: { mode: Connection
 }
 
 /** Comprueba en Kapso que el número es de este cliente, lo guarda y activa el reenvío de mensajes. */
-export async function linkNumber(tenantId: string, phoneNumberId: string) {
+export async function linkNumber(tenantId: string, phoneNumberId: string, fromAdmin = false) {
   const t = tenants.get(tenantId) as KTenant | undefined;
   if (!t) throw new Error("Cliente no encontrado");
   const n = (await platform(t, `/whatsapp/phone_numbers/${encodeURIComponent(phoneNumberId)}`)).data;
   if (!n) throw new Error("Kapso no encontró ese número");
-  if (t.kapso_customer_id && n.customer_id && n.customer_id !== t.kapso_customer_id) throw new Error("Ese número pertenece a otro cliente en Kapso");
+  if (!fromAdmin && t.kapso_customer_id && n.customer_id && n.customer_id !== t.kapso_customer_id) throw new Error("Ese número pertenece a otro cliente en Kapso");
   const other = tenants.byPhoneNumberId(String(n.phone_number_id));
   if (other && other.id !== t.id) throw new Error(`Ese número ya está asignado al cliente ${other.name}`);
   tenants.upsert({

@@ -421,6 +421,9 @@ async function renderTab(c, tab) {
           <div><label>¿Quién paga los mensajes a Meta?</label><select id="kBill"><option value="customer_managed" ${c.billing.meta_paid_by !== "agencia" ? "selected" : ""}>El cliente, con su tarjeta (recomendado)</option><option value="partner_managed" ${c.billing.meta_paid_by === "agencia" ? "selected" : ""}>Yo, con mis créditos de Kapso</option></select></div></div>
         <p class="row" style="margin-top:.9rem"><button type="button" class="wa" id="kLink">🔗 Crear enlace de conexión</button><button type="button" class="ghost" id="kCheck">Ya se conectó · verificar</button></p>`}
       <div id="kRes"></div>
+      <details style="margin-top:.6rem"><summary class="muted" style="cursor:pointer;font-size:.85rem">¿El número ya aparece en Kapso pero aquí no? Vincúlalo con su ID</summary>
+        <p class="muted" style="font-size:.85rem">En Kapso › <b>Phone numbers</b> copia el <b>Phone number ID</b> del número del cliente (no el del Sandbox) y pégalo aquí.</p>
+        <div class="row"><input id="kPid" inputmode="numeric" placeholder="Ej: 597907523413541" style="max-width:280px"><button type="button" class="ghost" id="kPidGo">Vincular número</button></div></details>
       <details style="margin-top:.6rem"><summary class="muted" style="cursor:pointer;font-size:.85rem">El cliente usa su propia cuenta gratis de Kapso ${c.has_own_kapso_key ? "· ✓ configurada" : "(opcional)"}</summary>
         <p class="muted" style="font-size:.85rem">Pega la clave API del proyecto de Kapso del cliente (Kapso › API keys). Si la dejas vacía se usa tu cuenta de agencia.</p>
         <div class="row"><input id="kKey" type="password" autocomplete="off" placeholder="${c.has_own_kapso_key ? "Clave guardada ✓ (escribe otra para cambiarla)" : "Clave API de Kapso del cliente"}" style="max-width:380px"><button type="button" class="ghost" id="kKeySave">Guardar</button>${c.has_own_kapso_key ? `<button type="button" class="ghost" id="kKeyDel">Usar mi cuenta</button>` : ""}</div></details>
@@ -458,10 +461,10 @@ async function renderTab(c, tab) {
     };
     if ($("#kLink")) $("#kLink").onclick = kLink;
     if ($("#kNew")) $("#kNew").onclick = kLink;
-    $("#kCheck").onclick = async () => {
+    const kVerify = async (pid) => {
       kShow("Consultando Kapso…");
       try {
-        const r = await post(`/agency/clients/${c.id}/kapso/check`);
+        const r = await post(`/agency/clients/${c.id}/kapso/check`, pid ? { phone_number_id: pid } : {});
         if (!r.connected) return kShow("Aún no aparece un número conectado. Si el cliente ya terminó, espera un minuto y vuelve a verificar.", false);
         const i = r.info || {};
         kShow(`<b style="color:var(--ok)">✓ WhatsApp conectado</b> · ${esc(i.display_phone_number || r.phone || "")} ${i.verified_name ? "· " + esc(i.verified_name) : ""}<br>
@@ -469,6 +472,8 @@ async function renderTab(c, tab) {
         await refresh(); setTimeout(() => openClient(c.id, "wa"), 1800);
       } catch (err) { kShow("✖ " + esc(err.message), false); }
     };
+    $("#kCheck").onclick = () => kVerify();
+    $("#kPidGo").onclick = () => { const pid = $("#kPid").value.replace(/\D/g, ""); if (pid.length < 8) return toast("Pega el Phone number ID del número"); kVerify(pid); };
     $("#kKeySave").onclick = async () => { const key = $("#kKey").value.trim(); if (!key) return toast("Pega la clave primero");
       try { await post(`/agency/clients/${c.id}/kapso/key`, { key }, "PUT"); toast("✓ Cuenta de Kapso del cliente guardada"); await refresh(); openClient(c.id, "wa"); } catch (err) { toast("✖ " + err.message); } };
     if ($("#kKeyDel")) $("#kKeyDel").onclick = async () => { try { await post(`/agency/clients/${c.id}/kapso/key`, { key: "" }, "PUT"); toast("✓ Usará tu cuenta de agencia"); await refresh(); openClient(c.id, "wa"); } catch (err) { toast("✖ " + err.message); } };
