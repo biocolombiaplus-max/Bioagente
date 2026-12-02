@@ -10,6 +10,7 @@ import { intakePublic } from "./intake.js";
 import { config } from "./config.js";
 import { verifyMetaSignature } from "./crypto.js";
 import { processWebhook } from "./webhook.js";
+import { kapsoPublic, verifyKapsoSignature } from "./kapso-routes.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -21,6 +22,19 @@ app.get("/webhook", (req, res) => {
     return res.status(200).send(String(req.query["hub.challenge"]));
   }
   res.sendStatus(403);
+});
+
+// 2b) Eventos reenviados por Kapso (formato de Meta, firmados con nuestra clave derivada de MASTER_KEY)
+app.post("/webhook/kapso", express.raw({ type: "*/*", limit: "5mb" }), (req, res) => {
+  const raw = req.body as Buffer;
+  if (!verifyKapsoSignature(raw, req.header("x-webhook-signature"))) {
+    console.warn("[kapso] firma inválida: petición rechazada");
+    return res.sendStatus(401);
+  }
+  res.sendStatus(200);
+  let body: unknown;
+  try { body = JSON.parse(raw.toString("utf8")); } catch { return; }
+  processWebhook(body).catch((e) => console.error("[kapso] error:", e));
 });
 
 // 2) Eventos entrantes: se valida la firma de Meta y se responde 200 de inmediato
@@ -43,6 +57,7 @@ app.post("/webhook", express.raw({ type: "*/*", limit: "5mb" }), (req, res) => {
 // 3) Landing, demo, recibos y contratos (públicos)
 app.use(publicRoutes);
 app.use(intakePublic);
+app.use(kapsoPublic);
 
 // 4) API de administración + paneles
 app.use("/api", admin);

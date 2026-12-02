@@ -14,6 +14,7 @@ const ADMIN = "admin-test-key";
 const graphCalls: any[] = [];
 const claudeCalls: any[] = [];
 const geminiCalls: any[] = [];
+const kapsoCalls: any[] = [];
 let mock: http.Server, app: ChildProcess;
 const DB = `data/test-${process.pid}.db`;
 
@@ -43,7 +44,20 @@ function startMock(): Promise<number> {
         : [{ functionCall: { id: "fc_1", name: "solicitar_cita", args: { nombre_paciente: "Luis Gómez", servicio: "Glicemia", fecha_preferida: "viernes" } }, thoughtSignature: "c2ln" }];
       return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
     }
-    graphCalls.push({ url: req.url, body, auth: req.headers.authorization, method: req.method });
+    // ---- Kapso (API de plataforma) ----
+    if (req.url?.startsWith("/platform/v1")) {
+      kapsoCalls.push({ url: req.url, body, key: req.headers["x-api-key"], method: req.method });
+      if (req.headers["x-api-key"] !== "kapso-key") { res.statusCode = 401; return res.end(JSON.stringify({ error: "unauthorized" })); }
+      if (req.url === "/platform/v1/customers") return res.end(JSON.stringify({ data: { id: "cus-1", name: body.customer.name } }));
+      if (req.url === "/platform/v1/customers/cus-1/setup_links") return res.end(JSON.stringify({ data: { url: "https://setup.kapso.ai/s/abc", expires_at: "2027-01-01T00:00:00Z" } }));
+      if (req.url.startsWith("/platform/v1/whatsapp/phone_numbers?customer_id=cus-1")) return res.end(JSON.stringify({ data: [{ phone_number_id: "777" }] }));
+      if (req.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks" && req.method === "GET") return res.end(JSON.stringify({ data: [] }));
+      if (req.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks") return res.end(JSON.stringify({ data: { id: "wh-1" } }));
+      if (req.url === "/platform/v1/whatsapp/phone_numbers/777") return res.end(JSON.stringify({ data: { phone_number_id: "777", customer_id: "cus-1", business_account_id: "waba-7", is_coexistence: true, display_phone_number: "+57 310 777 0000" } }));
+      if (req.url === "/platform/v1/whatsapp/phone_numbers/888") return res.end(JSON.stringify({ data: { phone_number_id: "888", customer_id: "otro-cliente" } }));
+      res.statusCode = 404; return res.end("{}");
+    }
+    graphCalls.push({ url: req.url, body, auth: req.headers.authorization, apiKey: req.headers["x-api-key"], method: req.method });
     if (req.url?.includes("/oauth/access_token")) return res.end(JSON.stringify({ access_token: "EAAI-integration-token", token_type: "bearer" }));
     if (req.url?.includes("/message_templates") && req.method === "GET") return res.end(JSON.stringify({ data: [{ name: "recordatorio_cita", status: "APPROVED", category: "UTILITY", language: "es", components: [{ type: "BODY", text: "Hola {{1}}" }] }] }));
     if (req.url?.includes("/message_templates") && req.method === "POST") return res.end(JSON.stringify({ id: "tpl_1", status: "PENDING", category: "UTILITY" }));
@@ -72,7 +86,8 @@ before(async () => {
     env: { ...process.env, PORT: String(PORT), META_APP_SECRET: APP_SECRET, WEBHOOK_VERIFY_TOKEN: "vt", ADMIN_API_KEY: ADMIN,
       MASTER_KEY: "a".repeat(64), DATABASE_PATH: DB, DEBOUNCE_MS: "300", GRAPH_API_BASE: `http://127.0.0.1:${mockPort}`,
       ANTHROPIC_BASE_URL: `http://127.0.0.1:${mockPort}`, ANTHROPIC_API_KEY: "test",
-      GEMINI_API_BASE: `http://127.0.0.1:${mockPort}`, GEMINI_API_KEY: "gem-test", AI_PROVIDER: "gemini", META_APP_ID: "123456", META_ES_CONFIG_ID: "cfg789" },
+      GEMINI_API_BASE: `http://127.0.0.1:${mockPort}`, GEMINI_API_KEY: "gem-test", AI_PROVIDER: "gemini", META_APP_ID: "123456", META_ES_CONFIG_ID: "cfg789",
+      KAPSO_API_KEY: "kapso-key", KAPSO_API_BASE: `http://127.0.0.1:${mockPort}` },
     stdio: "inherit",
   });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(base + "/health")).ok) return; } catch {} await wait(200); }
@@ -204,4 +219,44 @@ test("conectar con un botón (registro integrado de Meta) con coexistencia + app
   assert.equal((await asClient("/tenants/lab-demo/templates")).status, 403, "un cliente no ve plantillas de otro");
 
   for (const p of ["/privacidad", "/terminos", "/eliminacion-datos", "/manifest.webmanifest", "/sw.js"]) assert.equal((await fetch(base + p)).status, 200, p);
+});
+
+test("Kapso: enlace de conexión, vínculo seguro del número, recepción firmada y envío por el proxy", async () => {
+  await adminFetch("/agency/clients", { method: "POST", body: JSON.stringify({ id: "spa-kapso", name: "Spa Kapso", knowledge: "Masaje: $90.000", provider: "gemini" }) });
+  const link = await (await adminFetch("/agency/clients/spa-kapso/kapso/link", { method: "POST", body: JSON.stringify({ mode: "coexistence" }) })).json();
+  assert.equal(link.url, "https://setup.kapso.ai/s/abc");
+  const sl = kapsoCalls.find((c) => c.url.endsWith("/setup_links")).body.setup_link;
+  assert.deepEqual(sl.allowed_connection_types, ["coexistence"]);
+  assert.equal(sl.meta_billing_mode, "customer_managed");
+  assert.equal(sl.language, "es");
+  assert.match(sl.success_redirect_url, /\/kapso\/spa-kapso\.[0-9a-f]{24}\/listo$/);
+
+  // Firma falsa en el regreso: no vincula
+  assert.equal((await fetch(base + "/kapso/spa-kapso.000000000000000000000000/listo?phone_number_id=777")).status, 400);
+  // Número de otro cliente en Kapso: no se acepta
+  const back = new URL(sl.success_redirect_url).pathname;
+  assert.match(await (await fetch(base + back + "?phone_number_id=888")).text(), /Casi listo/);
+  // Regreso legítimo
+  const ok = await (await fetch(base + back + "?phone_number_id=777&display_phone_number=%2B573107770000")).text();
+  assert.match(ok, /WhatsApp conectado/);
+  const c = (await (await adminFetch("/agency/clients")).json()).find((x: any) => x.id === "spa-kapso");
+  assert.equal(c.phone_number_id, "777"); assert.equal(c.waba_id, "waba-7"); assert.equal(c.connected_via, "kapso");
+  assert.equal(c.coexistence, 1); assert.equal(c.whatsapp_ready, true);
+  const wh = kapsoCalls.find((x) => x.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks" && x.method === "POST").body.whatsapp_webhook;
+  assert.equal(wh.kind, "meta"); assert.match(wh.url, /\/webhook\/kapso$/);
+
+  // Evento reenviado por Kapso: firma inválida => 401; firma válida => el asistente responde por el proxy de Kapso
+  const body = inbound("wamid.k1", "Hola, ¿cuánto vale el masaje?", "777", "573009990000");
+  assert.equal((await fetch(base + "/webhook/kapso", { method: "POST", body, headers: { "x-webhook-signature": "00" } })).status, 401);
+  const sig = crypto.createHmac("sha256", crypto.createHmac("sha256", "a".repeat(64)).update("kapso-webhook").digest("hex")).update(body).digest("hex");
+  assert.equal((await fetch(base + "/webhook/kapso", { method: "POST", body, headers: { "x-webhook-signature": sig } })).status, 200);
+  await wait(1500);
+  const sent = graphCalls.filter((x) => x.url.startsWith("/meta/whatsapp/v24.0/777/messages") && x.body.type === "text");
+  assert.equal(sent.length, 1, "respuesta enviada por Kapso");
+  assert.equal(sent[0].apiKey, "kapso-key"); assert.equal(sent[0].auth, undefined, "sin token de Meta");
+  assert.equal(sent[0].body.to, "573009990000");
+
+  // Verificar conexión desde el panel
+  const chk = await (await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: "{}" })).json();
+  assert.equal(chk.connected, true);
 });

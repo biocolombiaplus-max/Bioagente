@@ -8,6 +8,7 @@ import { wa, WhatsAppError } from "./whatsapp.js";
 import { agency } from "./agency-routes.js";
 import { sellerAdmin, sellerApi } from "./seller-routes.js";
 import { intakeAdmin } from "./intake.js";
+import { kapsoAdmin } from "./kapso-routes.js";
 
 export const admin = express.Router();
 admin.use(express.json({ limit: "8mb" })); // 8 MB por la subida de imágenes de la landing
@@ -118,6 +119,7 @@ function sendError(res: Response, e: unknown) {
 admin.use("/agency", onlyAdmin, agency);
 admin.use("/agency", onlyAdmin, sellerAdmin);
 admin.use("/agency", onlyAdmin, intakeAdmin);
+admin.use("/agency", onlyAdmin, kapsoAdmin);
 
 admin.get("/me", (_req, res) => res.json(res.locals.role));
 

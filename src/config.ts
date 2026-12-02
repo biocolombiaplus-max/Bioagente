@@ -19,6 +19,8 @@ export const config = {
   // Registro integrado de Meta (Embedded Signup) para Proveedores de tecnología
   metaAppId: (process.env.META_APP_ID ?? "").trim(),
   metaEsConfigId: (process.env.META_ES_CONFIG_ID ?? "").trim(),
+  // Kapso (proveedor de tecnología de Meta): conexión de números con coexistencia sin ser Tech Provider
+  kapsoApiKey: (process.env.KAPSO_API_KEY ?? "").trim(),
   graphApiVersion: process.env.GRAPH_API_VERSION ?? "v23.0",
 
   // IA: "gemini" (predeterminado) o "claude". Se puede cambiar por cliente desde el panel.

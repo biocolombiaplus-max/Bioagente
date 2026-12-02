@@ -404,7 +404,7 @@ export function clientsOverview() {
     const contract = db
       .prepare("SELECT token, accepted_at FROM contracts WHERE tenant_id = ? ORDER BY id DESC LIMIT 1")
       .get(t.id);
-    const { access_token_enc, portal_key_hash, ...pub } = t;
+    const { access_token_enc, portal_key_hash, wa_pin_enc, kapso_key_enc, ...pub } = t as typeof t & { kapso_key_enc?: string | null };
     const u = aiUsage.thisMonth(t.id);
     const ai_cost_cop = Math.round(
       ((u.input_tokens / 1e6) * config.aiPriceInUsdPerM + (u.output_tokens / 1e6) * config.aiPriceOutUsdPerM) * config.usdToCop,
@@ -441,6 +441,7 @@ export function clientsOverview() {
       },
       whatsapp_ready: !!(t.phone_number_id && t.access_token_enc),
       has_portal_key: !!portal_key_hash,
+      has_own_kapso_key: !!kapso_key_enc,
       billing: b,
       billing_status: billingStatus(b, t),
       last_payment: last ?? null,

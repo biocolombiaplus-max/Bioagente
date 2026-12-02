@@ -4,6 +4,7 @@
  */
 import { config } from "./config.js";
 import { tenants, type Tenant } from "./db.js";
+import { isKapso, KAPSO_BASE, kapsoKey } from "./kapso.js";
 
 const GRAPH = () => `${process.env.GRAPH_API_BASE ?? "https://graph.facebook.com"}/${config.graphApiVersion}`;
 const MAX_TEXT = 4000; // WhatsApp admite 4096; dejamos margen
@@ -34,10 +35,13 @@ async function throttle(phoneNumberId: string): Promise<void> {
 
 async function graphFetch(tenant: Tenant, path: string, init: RequestInit = {}, attempt = 0): Promise<any> {
   await throttle(tenant.phone_number_id ?? tenant.id);
-  const res = await fetch(`${GRAPH()}${path}`, {
+  // Números conectados por Kapso: misma API de Meta a través de su proxy, con la clave de Kapso
+  const viaKapso = isKapso(tenant);
+  const base = viaKapso ? `${KAPSO_BASE()}/meta/whatsapp/v24.0` : GRAPH();
+  const res = await fetch(`${base}${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${tenants.accessToken(tenant)}`,
+      ...(viaKapso ? { "X-API-Key": kapsoKey(tenant) } : { Authorization: `Bearer ${tenants.accessToken(tenant)}` }),
       "Content-Type": "application/json",
       ...(init.headers ?? {}),
     },
@@ -167,6 +171,7 @@ export const wa = {
 
   /** Suscribe nuestra app a la WABA del cliente para que Meta nos envíe sus mensajes al webhook. */
   async subscribeApp(tenant: Tenant) {
+    if (isKapso(tenant)) return { kapso: true }; // Kapso ya recibe los eventos de ese número
     if (!tenant.waba_id) throw new Error("Falta el WhatsApp Business Account ID");
     return graphFetch(tenant, `/${tenant.waba_id}/subscribed_apps`, { method: "POST" });
   },
@@ -211,7 +216,9 @@ export const wa = {
   /** Descarga un archivo multimedia (imagen, documento) recibido del usuario. */
   async downloadMedia(tenant: Tenant, mediaId: string): Promise<{ data: Buffer; mimeType: string }> {
     const meta = await graphFetch(tenant, `/${mediaId}`);
-    const res = await fetch(meta.url, { headers: { Authorization: `Bearer ${tenants.accessToken(tenant)}` } });
+    const res = isKapso(tenant)
+      ? await fetch(meta.download_url ?? meta.url, meta.download_url ? {} : { headers: { "X-API-Key": kapsoKey(tenant) } })
+      : await fetch(meta.url, { headers: { Authorization: `Bearer ${tenants.accessToken(tenant)}` } });
     if (!res.ok) throw new WhatsAppError(res.status, await res.text());
     return { data: Buffer.from(await res.arrayBuffer()), mimeType: meta.mime_type };
   },

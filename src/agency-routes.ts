@@ -81,7 +81,7 @@ agency.put("/clients/:id/whatsapp", (req, res) => {
       id: req.params.id,
       ...(phone_number_id !== undefined && { phone_number_id: String(phone_number_id).trim() }),
       ...(waba_id !== undefined && { waba_id: String(waba_id).trim() }),
-      ...(access_token && { access_token: String(access_token).trim() }),
+      ...(access_token && { access_token: String(access_token).trim(), connected_via: "manual" }),
     });
     res.json({ ok: true, whatsapp_ready: !!(t.phone_number_id && t.access_token_enc) });
   } catch (e) {

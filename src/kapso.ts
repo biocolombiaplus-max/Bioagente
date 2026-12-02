@@ -1,0 +1,152 @@
+/**
+ * Conexión de WhatsApp a través de Kapso (proveedor de tecnología oficial de Meta).
+ *
+ * - El cliente recibe un enlace, inicia sesión con Facebook y conecta su número (con coexistencia:
+ *   sigue usando WhatsApp Business en el celular).
+ * - Los mensajes se envían por el "Meta proxy" de Kapso, que usa el mismo formato de la API de Meta.
+ * - Kapso reenvía los eventos de Meta tal cual a /webhook/kapso, firmados con nuestra clave.
+ */
+import crypto from "node:crypto";
+import { config } from "./config.js";
+import { decrypt, encrypt } from "./crypto.js";
+import { db, tenants, type Tenant } from "./db.js";
+
+export const KAPSO_BASE = () => process.env.KAPSO_API_BASE ?? "https://api.kapso.ai";
+export const KAPSO_TOKEN = "kapso"; // marcador guardado como "token" para los números conectados por Kapso
+
+const cols = (db.prepare("PRAGMA table_info(tenants)").all() as { name: string }[]).map((c) => c.name);
+if (!cols.includes("kapso_customer_id")) db.exec("ALTER TABLE tenants ADD COLUMN kapso_customer_id TEXT");
+if (!cols.includes("kapso_key_enc")) db.exec("ALTER TABLE tenants ADD COLUMN kapso_key_enc TEXT"); // clave propia si el cliente usa su cuenta de Kapso
+
+type KTenant = Tenant & { kapso_customer_id?: string | null; kapso_key_enc?: string | null };
+
+export class KapsoError extends Error {
+  constructor(public status: number, public body: unknown) {
+    super(kapsoMessage(status, body));
+  }
+}
+function kapsoMessage(status: number, body: any): string {
+  if (status === 401 || status === 403) return "Kapso rechazó la clave (revisa KAPSO_API_KEY en el servidor o la clave del cliente)";
+  const detail = body?.error?.message ?? body?.error ?? body?.errors?.[0] ?? body?.message;
+  return `Kapso respondió ${status}${detail ? ": " + (typeof detail === "string" ? detail : JSON.stringify(detail)) : ""}`;
+}
+
+export const kapsoEnabled = () => !!config.kapsoApiKey;
+export const isKapso = (t: Tenant) => t.connected_via === "kapso";
+
+/** Clave de Kapso que se usa para este cliente: la suya propia o la de la agencia. */
+export function kapsoKey(t: Tenant): string {
+  const own = (t as KTenant).kapso_key_enc;
+  const key = own ? decrypt(own) : config.kapsoApiKey;
+  if (!key) throw new Error("Falta KAPSO_API_KEY en las variables del servidor");
+  return key;
+}
+export function setOwnKey(tenantId: string, key: string | null) {
+  db.prepare("UPDATE tenants SET kapso_key_enc = ?, kapso_customer_id = NULL WHERE id = ?").run(key ? encrypt(key.trim()) : null, tenantId);
+}
+
+/** Clave con la que Kapso firma los eventos que nos reenvía (derivada de MASTER_KEY: no hay que configurarla). */
+export const webhookSecret = () => crypto.createHmac("sha256", config.masterKey).update("kapso-webhook").digest("hex");
+
+export function verifyKapsoSignature(raw: Buffer, signature: string | undefined): boolean {
+  if (!signature) return false;
+  const expected = crypto.createHmac("sha256", webhookSecret()).update(raw).digest("hex");
+  const a = Buffer.from(expected), b = Buffer.from(signature.trim());
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+async function platform(t: Tenant, path: string, init: RequestInit = {}): Promise<any> {
+  const res = await fetch(`${KAPSO_BASE()}/platform/v1${path}`, {
+    ...init,
+    headers: { "X-API-Key": kapsoKey(t), "Content-Type": "application/json", Accept: "application/json", ...(init.headers ?? {}) },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new KapsoError(res.status, body);
+  return body;
+}
+
+/** Firma del enlace de regreso para que nadie pueda asignar un número a otro cliente. */
+const sign = (tenantId: string) => crypto.createHmac("sha256", config.masterKey).update("kapso-return:" + tenantId).digest("hex").slice(0, 24);
+export const checkReturn = (tenantId: string, sig: string) => {
+  const a = Buffer.from(sign(tenantId)), b = Buffer.from(String(sig));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
+async function ensureCustomer(t: KTenant): Promise<string> {
+  if (t.kapso_customer_id) return t.kapso_customer_id;
+  const r = await platform(t, "/customers", { method: "POST", body: JSON.stringify({ customer: { name: t.name, external_customer_id: t.id } }) });
+  const id = r.data?.id;
+  if (!id) throw new Error("Kapso no devolvió el cliente creado");
+  db.prepare("UPDATE tenants SET kapso_customer_id = ? WHERE id = ?").run(id, t.id);
+  return id;
+}
+
+export type ConnectionMode = "coexistence" | "dedicated" | "both";
+
+/** Crea el enlace de conexión (vence en 30 días; al crear uno nuevo, Kapso anula el anterior). */
+export async function createSetupLink(tenantId: string, opts: { mode: ConnectionMode; metaBilling: "customer_managed" | "partner_managed" }) {
+  const t = tenants.get(tenantId) as KTenant | undefined;
+  if (!t) throw new Error("Cliente no encontrado");
+  const customerId = await ensureCustomer(t);
+  const back = `${config.publicUrl}/kapso/${encodeURIComponent(t.id)}.${sign(t.id)}`;
+  const r = await platform(t, `/customers/${customerId}/setup_links`, {
+    method: "POST",
+    body: JSON.stringify({
+      setup_link: {
+        success_redirect_url: `${back}/listo`,
+        failure_redirect_url: `${back}/error`,
+        allowed_connection_types: opts.mode === "both" ? ["coexistence", "dedicated"] : [opts.mode],
+        meta_billing_mode: opts.metaBilling,
+        language: "es",
+        theme_config: { primary_color: "#0e9f6e", background_color: "#ffffff", text_color: "#0f1d18", muted_text_color: "#62736d", card_color: "#f3f7f5", border_color: "#e2e9e6" },
+      },
+    }),
+  });
+  return { url: r.data?.url as string, expires_at: r.data?.expires_at as string | undefined };
+}
+
+/** Comprueba en Kapso que el número es de este cliente, lo guarda y activa el reenvío de mensajes. */
+export async function linkNumber(tenantId: string, phoneNumberId: string) {
+  const t = tenants.get(tenantId) as KTenant | undefined;
+  if (!t) throw new Error("Cliente no encontrado");
+  const n = (await platform(t, `/whatsapp/phone_numbers/${encodeURIComponent(phoneNumberId)}`)).data;
+  if (!n) throw new Error("Kapso no encontró ese número");
+  if (t.kapso_customer_id && n.customer_id && n.customer_id !== t.kapso_customer_id) throw new Error("Ese número pertenece a otro cliente en Kapso");
+  const other = tenants.byPhoneNumberId(String(n.phone_number_id));
+  if (other && other.id !== t.id) throw new Error(`Ese número ya está asignado al cliente ${other.name}`);
+  tenants.upsert({
+    id: t.id,
+    phone_number_id: String(n.phone_number_id),
+    waba_id: n.business_account_id ? String(n.business_account_id) : t.waba_id,
+    access_token: KAPSO_TOKEN,
+    connected_via: "kapso",
+    coexistence: n.is_coexistence ? 1 : 0,
+  });
+  await ensureWebhook(tenants.get(t.id)!);
+  return { phone: n.display_phone_number as string | undefined, name: (n.display_name ?? n.name) as string | undefined, coexistence: !!n.is_coexistence };
+}
+
+/** Kapso reenvía a nuestro servidor los eventos de Meta de ese número (solo se permite uno por número). */
+export async function ensureWebhook(t: Tenant) {
+  const url = `${config.publicUrl}/webhook/kapso`;
+  const list = await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks`).catch(() => ({ data: [] }));
+  const existing = (list.data ?? []).find((w: any) => w.kind === "meta");
+  const body = JSON.stringify({ whatsapp_webhook: { kind: "meta", url, secret_key: webhookSecret(), active: true } });
+  if (existing) {
+    if (existing.url !== url || existing.active === false) {
+      await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks/${existing.id}`, { method: "PATCH", body });
+    }
+    return;
+  }
+  await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks`, { method: "POST", body });
+}
+
+/** Busca si el cliente ya conectó un número (por si cerró la página antes de volver). */
+export async function checkConnection(tenantId: string) {
+  const t = tenants.get(tenantId) as KTenant | undefined;
+  if (!t) throw new Error("Cliente no encontrado");
+  if (!t.kapso_customer_id) return null;
+  const r = await platform(t, `/whatsapp/phone_numbers?customer_id=${encodeURIComponent(t.kapso_customer_id)}&per_page=10`);
+  const n = (r.data ?? [])[0];
+  return n ? linkNumber(t.id, String(n.phone_number_id)) : null;
+}
