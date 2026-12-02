@@ -6,6 +6,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Agencia · Centro de control</title>
+<link rel="manifest" href="/panel/manifest-agencia.webmanifest">
+<meta name="theme-color" content="#06140f">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Agencia">
+
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3f6f5;--card:#fff;--ink:#0f1d18;--muted:#62736d;--line:#e2e9e6;--brand:#0e9f6e;--brand-2:#0b7a55;--soft:#e9f8f1;--night:#06140f;
@@ -127,6 +135,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
   </nav>
   <div class="sp"></div>
   <a href="/panel/">💬 Conversaciones</a><a href="/" target="_blank">🌐 Ver landing</a>
+  <button class="sm hide" style="background:#25d366;color:#04210f" id="installBtn" type="button">📲 Instalar app</button>
   <button class="ghost sm" style="color:#fff;border-color:rgba(255,255,255,.2)" id="logout">Salir</button>
 </div></header>
 
@@ -292,7 +301,7 @@ const contractText = (c, k) => `Hola ${c.billing.contact_name || c.name} 👋\n\
 
 // ----- Carga -----
 async function boot() {
-  try { await api("/agency/overview"); } catch (e) { $("#login").classList.remove("hide"); $("#app").classList.add("hide"); $("#lerr").textContent = KEY ? "Tu sesión terminó. Ingresa tu PIN." : ""; if (KEY) { KEY = ""; try { localStorage.removeItem("bioKey"); } catch {} } return; }
+  try { await api("/agency/overview"); if (new URLSearchParams(location.search).get("next") === "conversaciones") return location.replace("/panel/"); } catch (e) { $("#login").classList.remove("hide"); $("#app").classList.add("hide"); $("#lerr").textContent = KEY ? "Tu sesión terminó. Ingresa tu PIN." : ""; if (KEY) { KEY = ""; try { localStorage.removeItem("bioKey"); } catch {} } return; }
   $("#login").classList.add("hide"); $("#app").classList.remove("hide");
   SITE = await api("/agency/site"); $("#agName").textContent = SITE.agency_name; fillCosts();
   try { SECTOR_LIST = (await (await fetch("/api/public/site")).json()).sectors; } catch {}
@@ -798,6 +807,26 @@ drawPin();
 $("#enter").onclick = () => { saveKey($("#key").value.trim()); boot(); };
 $("#logout").onclick = async () => { try { await post("/logout"); } catch {} try { localStorage.removeItem("bioKey"); } catch {} location.reload(); };
 boot();
+
+// ---------- Instalar como app (Android/Chrome: instalación directa · iPhone: instrucciones) ----------
+const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+let installEvt = null;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("#installBtn").classList.remove("hide"); });
+addEventListener("appinstalled", () => { $("#installBtn").classList.add("hide"); toast("✓ App instalada"); });
+if (!STANDALONE && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) $("#installBtn").classList.remove("hide");
+$("#installBtn").onclick = async () => {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; return; }
+  const box = document.createElement("div"); box.className = "mbg";
+  const steps = IOS
+    ? `<li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> <span style="font-size:1.1rem">⬆️</span> (abajo en el centro).</li><li>Elige <b>“Agregar a pantalla de inicio”</b>.</li><li>Toca <b>Agregar</b>. Ábrela desde el ícono e ingresa tu PIN una vez.</li>`
+    : `<li>Abre esta página en <b>Google Chrome</b>.</li><li>Toca el menú <b>⋮</b> (arriba a la derecha).</li><li>Elige <b>“Instalar app”</b> o <b>“Agregar a pantalla principal”</b>.</li><li>Confirma. Ábrela desde el ícono e ingresa tu PIN una vez.</li>`;
+  box.innerHTML = `<div class="mbox"><button class="mx" type="button">✕</button><div class="mic">📲</div><h3>Instala el panel en tu celular</h3>
+    <p class="msub">Queda como una app en tu pantalla de inicio, a pantalla completa.</p>
+    <ol style="line-height:1.9;padding-left:1.2rem;margin:.4rem 0 0">${steps}</ol></div>`;
+  document.body.appendChild(box); $(".mx", box).onclick = () => box.remove(); box.onclick = (e) => { if (e.target === box) box.remove(); };
+};
 </script>
 </body>
 </html>

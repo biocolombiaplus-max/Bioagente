@@ -1,0 +1,16 @@
+{
+  "id": "/panel/agencia.html",
+  "name": "BioMarketing · Agencia",
+  "short_name": "Agencia",
+  "description": "Centro de control de la agencia: clientes, cobros, vendedoras y conversaciones",
+  "start_url": "/panel/agencia.html",
+  "scope": "/panel/",
+  "display": "standalone",
+  "background_color": "#06140f",
+  "theme_color": "#06140f",
+  "lang": "es",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/logo-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -4,7 +4,15 @@
 <link rel="icon" type="image/png" href="/assets/favicon-32.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BioAgente · Panel</title>
+<title>BioAgente · Conversaciones</title>
+<link rel="manifest" href="/panel/manifest-agencia.webmanifest">
+<meta name="theme-color" content="#06140f">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Agencia">
+
 <style>
 :root{--bg:#f4f7f6;--card:#fff;--ink:#14231f;--muted:#5d6f6a;--line:#e1e8e5;--brand:#0f8f6f;--brand-2:#0b6e56;--brand-soft:#e3f4ee;--warn:#b54708;--warn-soft:#fef0e4;--danger:#c0262d;--bubble-in:#fff;--bubble-out:#d9f6e8;--bubble-human:#e5ecff}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1513;--card:#15201d;--ink:#e6efec;--muted:#93a7a1;--line:#24332f;--brand:#2fc597;--brand-2:#25a37c;--brand-soft:#173a30;--warn:#f5a25d;--warn-soft:#3a2615;--danger:#f06b70;--bubble-in:#1c2926;--bubble-out:#164234;--bubble-human:#1e2a4a}}
@@ -42,7 +50,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
 <div id="login" class="card">
   <div class="logo" style="display:flex;align-items:center;gap:.5rem"><img src="/assets/logo-icon-256.webp" alt="" style="width:32px;height:32px">Bio<span>agente</span></div>
   <p class="muted">Agente de WhatsApp Business con IA · API oficial de Meta</p>
-  <label>Llave de acceso (agencia o portal del cliente)</label>
+  <p><a href="/panel/agencia.html?next=conversaciones" style="display:inline-block;background:#0f8f6f;color:#fff;font-weight:700;padding:.6rem 1rem;border-radius:10px;text-decoration:none">🔢 Entrar con mi PIN</a></p>
+  <label>O pega una llave de acceso</label>
   <input id="key" type="password" placeholder="Pega tu llave">
   <p><button id="enter">Entrar</button></p>
   <p id="loginErr" class="muted"></p>
@@ -136,7 +145,7 @@ function readForm(form, isNew) {
 }
 
 async function boot() {
-  try { ROLE = await api("/me"); } catch (e) { $("#loginErr").textContent = e.message; return; }
+  try { ROLE = await api("/me"); } catch (e) { if (e.status === 401 || /401|sesión|llave|inválid/i.test(e.message)) { try { localStorage.removeItem("bioKey"); } catch {} return toPin(); } $("#loginErr").textContent = e.message; return; }
   $("#login").classList.add("hide"); $("#app").classList.remove("hide");
   document.querySelectorAll(".adm").forEach((b) => b.classList.toggle("hide", ROLE.kind !== "admin"));
   const list = await api("/tenants");
@@ -207,7 +216,9 @@ $("#newForm").onsubmit = async (e) => {
   catch (err) { e.target.querySelector("#formMsg").textContent = "✖ " + err.message; }
 };
 pollTimer = setInterval(() => !document.hidden && refresh().catch(() => {}), 5000);
-if (KEY) boot();
+const toPin = () => location.replace("/panel/agencia.html?next=conversaciones");
+if (KEY) boot(); else toPin();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
 </body>
 </html>
