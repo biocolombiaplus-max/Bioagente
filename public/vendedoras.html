@@ -194,6 +194,10 @@ function renderHome() {
     <div class="link-box"><span>${esc(ME.link)}</span></div>
     <p style="color:var(--muted);font-size:.85rem;margin:.6rem 0">Compártelo en tus redes, estados y mensajes. Todo cliente que llegue por aquí (o que diga tu código <b>${esc(ME.seller.code)}</b>) queda a tu nombre.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cpLink">Copiar enlace</button><button class="btn wa" id="shLink">Compartir por WhatsApp</button></div></div>
+  ${ME.form_link ? `<div class="card"><h2>📋 Formulario de alta para clientes</h2>
+    <div class="link-box"><span>${esc(ME.form_link)}</span></div>
+    <p style="color:var(--muted);font-size:.85rem;margin:.6rem 0">Cuando un cliente diga <b>"sí, lo quiero"</b>, envíale este formulario: llena los datos de su negocio, queda registrado a tu nombre y su asistente empieza a entrenarse.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cpForm">Copiar enlace</button><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`¡Hola! 👋 Para dejar listo tu asistente de WhatsApp con inteligencia artificial, cuéntanos de tu negocio en este formulario ⏱ (toma unos 10 minutos y se guarda solo):\n\n👉 ${ME.form_link}\n\nCon esa información lo entrenamos para que responda como tú 🤖✨`)}">Enviar por WhatsApp</a></div></div>` : ""}
   <div class="kpis" style="margin-bottom:14px">
     <div class="kpi hero"><small>Por cobrar</small><b>${cop(s.pending)}</b></div>
     <div class="kpi"><small>Ganado este mes</small><b>${cop(s.month_earned)}</b></div>
@@ -207,6 +211,7 @@ function renderHome() {
     <small style="color:var(--muted)">${done >= goal ? "🎉 ¡Meta cumplida! Ve por más." : `Te faltan ${goal - done} para tu meta: ${cop((goal - done) * ME.rates.sale)} más en comisiones.`}</small></div>
   <div class="card"><h2>🏆 Ranking del mes</h2><div class="rank">${ME.leaderboard.length ? ME.leaderboard.map((r, i) => `<div class="${r.id === ME.seller.id ? "me" : ""}"><span class="pos">${["🥇", "🥈", "🥉"][i] || i + 1}</span><span class="n">${esc(r.name)}${r.id === ME.seller.id ? " (tú)" : ""}</span><span class="pill ok">${r.sales} venta${r.sales === 1 ? "" : "s"}</span></div>`).join("") : '<div class="empty">Aún no hay ventas este mes. ¡Sé la primera! 🚀</div>'}</div></div>`;
   $("#cpLink").onclick = () => copyText(ME.link);
+  if ($("#cpForm")) $("#cpForm").onclick = () => copyText(ME.form_link);
   $("#shLink").onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(`¿Tu WhatsApp vendiera solo, incluso mientras duermes? 🤖\n\nPruébalo gratis en 1 minuto 👉 ${ME.link}`)}`, "_blank", "noopener");
   $("#setGoal").onclick = () => { const g = Number(prompt("¿Cuántas ventas quieres cerrar este mes?", goal)); if (g > 0) { localStorage.setItem("bioGoal", g); renderHome(); } };
 }

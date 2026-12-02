@@ -141,7 +141,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 
   <!-- CLIENTES -->
   <section id="t-clients" class="hide">
-    <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2 style="margin:0">Clientes</h2><button id="newClient">+ Nuevo cliente</button></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2 style="margin:0">Clientes</h2><div class="row"><button class="ghost" id="intakeLink">📋 Formulario de alta</button><button id="newClient">+ Nuevo cliente</button></div></div>
     <div class="card scroll"><table><thead><tr><th>Cliente</th><th>Plan</th><th>Próximo cobro</th><th>Uso IA del mes</th><th>WhatsApp</th><th>Contrato</th><th>Agente</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
   </section>
 
@@ -296,7 +296,7 @@ async function refresh() {
     <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-remind="${esc(c.id)}">Recordar por WhatsApp</button><button class="sm" data-pay="${esc(c.id)}">Registrar pago</button></div></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Aún no hay clientes con fecha de cobro.</td></tr>`;
 
   $("#clientRows").innerHTML = clients.map((c) => `<tr>
-    <td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.billing.sector || c.business_type)} · ${esc(c.billing.city)}</small></td>
+    <td><b>${esc(c.name)}</b>${c.intake_at ? ' <span class="pill p-info" title="Llenó el formulario de alta">📋 Formulario</span>' : ""}<br><small class="muted">${esc(c.billing.sector || c.business_type)} · ${esc(c.billing.city)}</small></td>
     <td>${esc(c.billing.plan)}<br><small class="muted">${money(c.billing.monthly_price, c.billing.currency)}/mes</small></td>
     <td>${fdate(c.billing.next_due_date)}<br>${statusPill(c.billing_status)}</td>
     <td>${usageCell(c.usage)}</td>
@@ -476,7 +476,21 @@ async function renderTab(c, tab) {
       <p class="row"><button>Guardar agente</button><a class="btn ghost" href="/panel/" target="_blank">Ver conversaciones</a></p></form>
       <div class="card" style="margin-top:1rem"><h3 style="margin:0 0 .3rem">📱 App del cliente (estilo WhatsApp Business)</h3>
         <p class="muted" style="margin:0 0 .8rem">Envíale su acceso de un toque. Abre sus chats en el celular y puede instalarla como app. <b>Al generar un enlace nuevo, el anterior deja de funcionar.</b></p>
-        <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button></div></div>`;
+        <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button></div></div>
+      <div class="card" style="margin-top:1rem" id="intakeCard"></div>`;
+    if (c.intake_at) api(`/agency/clients/${c.id}/intake`).then((f) => {
+      if (!f || !$("#intakeCard")) return;
+      const d = f.data, row = (k, v) => v && (!Array.isArray(v) || v.length) ? `<tr><td class="muted" style="width:38%">${k}</td><td>${esc(Array.isArray(v) ? v.join(", ") : v)}</td></tr>` : "";
+      $("#intakeCard").innerHTML = `<h3 style="margin:0 0 .3rem">📋 Respuestas del formulario de alta</h3><p class="muted" style="margin:0 0 .6rem">Enviado el ${fdate(f.created_at.slice(0, 10))}. Con estas respuestas se armó la base de conocimiento de arriba.</p>
+        <div class="scroll"><table><tbody>${row("Contacto", `${d.contact_name}${d.contact_role ? " · " + d.contact_role : ""}`)}${row("WhatsApp / correo", `${d.contact_phone} · ${d.contact_email}`)}
+        ${row("WhatsApp del negocio", d.business_whatsapp && `${d.business_whatsapp} (WhatsApp Business: ${d.uses_wa_business})`)}${row("Redes", [d.instagram, d.facebook, d.tiktok].filter(Boolean).join(" · "))}
+        ${row("Productos / servicios", d.services.length + (d.price_list ? " + lista de precios" : ""))}${row("Preguntas frecuentes", String(d.faqs.length))}${row("Medios de pago", d.payment_methods)}
+        ${row("Citas", d.appointments === "si" ? "Sí" : "No")}${row("Tono", d.tone)}${row("Plan elegido", d.plan)}${row("Código de vendedora", d.ref)}</tbody></table></div>
+        <p class="row" style="margin-top:.8rem"><button type="button" class="ghost" id="rebuildK">↻ Volver a armar el conocimiento desde el formulario</button></p>`;
+      $("#rebuildK").onclick = async () => { if (!(await confirmSheet({ icon: "↻", title: "¿Rehacer la base de conocimiento?", text: "Se reemplaza lo que esté escrito arriba por lo que respondió el cliente en el formulario.", ok: "Sí, rehacer" }))) return;
+        await post(`/agency/clients/${c.id}/intake/rebuild`); await refresh(); toast("✓ Conocimiento actualizado"); openClient(c.id, "agent"); };
+    }).catch(() => {});
+    else $("#intakeCard").remove();
     const appLink = async () => (await post(`/agency/clients/${c.id}/app-link`)).url;
     const appSheet = async () => { const url = await appLink(); shareSheet({ icon: "📱", title: "Acceso a la app del cliente", link: url, phone: c.billing.contact_phone,
       subtitle: `Para ${esc(c.name)}. Entra con un toque; el enlace anterior dejó de funcionar.`,
@@ -487,6 +501,13 @@ async function renderTab(c, tab) {
   }
 }
 $("#newClient").onclick = () => openClient(null);
+$("#intakeLink").onclick = async () => {
+  const { url } = await api("/agency/intake/link");
+  shareSheet({ icon: "📋", title: "Formulario de alta para clientes", link: url,
+    subtitle: "El cliente llena los datos de su negocio y se crea solo en tu panel, con su asistente ya entrenado.",
+    message: `¡Hola! 👋 Para dejar listo tu asistente de WhatsApp con inteligencia artificial, cuéntanos de tu negocio en este formulario ⏱ (toma unos 10 minutos y se guarda solo):\n\n👉 ${url}\n\nCon esa información entrenamos a tu asistente para que responda como tú: precios, horarios, citas y preguntas frecuentes 🤖✨`,
+    tip: "💡 Las vendedoras tienen su propio enlace del formulario en su portal: los clientes que lleguen por ahí quedan asignados a ellas." });
+};
 
 // ----- Vendedoras -----
 let SELLERS = [];

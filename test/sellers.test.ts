@@ -76,3 +76,55 @@ test("vendedoras: registro, código, prospectos, comisiones y pagos", async () =
   assert.equal((await fetch(base + "/api/seller/me", { headers: { Authorization: "Bearer " + token } })).status, 401);
   assert.equal((await fetch(base + "/api/agency/sellers", { headers: { Authorization: "Bearer " + token } })).status, 401, "una vendedora no entra al panel de agencia");
 });
+
+test("formulario de alta: crea el cliente con su agente entrenado y lo asigna a la vendedora", async () => {
+  const post = (b: any, ip: string) => fetch(base + "/api/public/intake", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify(b) });
+  const cfg = await (await fetch(base + "/api/public/intake/config")).json();
+  assert.ok(cfg.sectors.length > 5 && cfg.plans.length === 3);
+  assert.equal((await fetch(base + "/formulario")).status, 200);
+
+  const { url } = await (await adm("/agency/sellers/invite", "POST", {})).json();
+  const invite = new URL(url).searchParams.get("i")!;
+  const { code } = await (await fetch(base + "/api/seller/register", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": "9.9.9.1" }, body: JSON.stringify({ invite, name: "Laura Gómez", email: "laura@correo.co", phone: "3009998888", password: "clave-segura-2" }) })).json();
+
+  const good = {
+    business_name: "Laboratorio Clínico Vida", sector: "laboratorio", country: "CO", city: "Medellín",
+    description: "Laboratorio clínico con 15 años, exámenes de sangre y toma de muestras a domicilio.",
+    contact_name: "Dra. Paula", contact_phone: "300 444 5555", contact_email: "paula@vida.co",
+    services: [{ name: "Hemograma", price: "$35.000", details: "Ayuno no necesario" }],
+    days: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado"], open_time: "06:00", close_time: "17:00",
+    payment_methods: ["Nequi", "Efectivo"], appointments: "si", tone: "profesional", agent_name: "Sofi",
+    faqs: [{ q: "¿Debo ir en ayunas?", a: "Depende del examen; para glicemia sí, 8 horas." }],
+    plan: "Premium", consent: true, ref: code.toLowerCase(),
+  };
+  assert.equal((await post({ ...good, consent: false }, "7.7.7.1")).status, 400);
+  const bad = await (await post({ ...good, contact_email: "no-es-correo" }, "7.7.7.1")).json();
+  assert.equal(bad.field, "contact_email");
+  assert.equal((await post({ ...good, services: [] }, "7.7.7.1")).status, 400);
+  assert.equal((await post(good, "7.7.7.2")).status, 200);
+
+  const c = (await (await adm("/agency/clients")).json()).find((x: any) => x.name === "Laboratorio Clínico Vida");
+  assert.equal(c.id, "laboratorio-clinico-vida");
+  assert.equal(c.business_type, "laboratorio");
+  assert.equal(c.agent_name, "Sofi");
+  assert.equal(c.business_hours, "lunes a sábado de 06:00 a 17:00");
+  assert.match(c.knowledge, /Hemograma: \$35\.000/);
+  assert.match(c.knowledge, /P: ¿Debo ir en ayunas\?/);
+  assert.equal(c.billing.plan, "Premium");
+  assert.equal(c.billing.monthly_price, 350000);
+  assert.equal(c.billing.contact_phone, "3004445555");
+  assert.ok(c.intake_at);
+  const sellers = await (await adm("/agency/sellers")).json();
+  assert.equal(c.billing.seller_id, sellers.find((s: any) => s.code === code).id);
+
+  // Segundo envío con el mismo nombre no pisa al primero
+  const again = await post({ ...good, country: "VE" }, "7.7.7.3");
+  assert.equal(again.status, 200);
+  const twin = (await (await adm("/agency/clients")).json()).find((x: any) => x.id.startsWith("laboratorio-clinico-vida-"));
+  assert.equal(twin.billing.currency, "USD");
+
+  const f = await (await adm(`/agency/clients/${c.id}/intake`)).json();
+  assert.equal(f.data.contact_email, "paula@vida.co");
+  assert.equal((await post({ ...good, company_site: "spam" }, "7.7.7.4")).status, 200, "trampa anti-bots responde ok sin crear");
+  assert.equal((await (await adm("/agency/clients")).json()).length, 3);
+});

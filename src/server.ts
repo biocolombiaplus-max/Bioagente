@@ -6,6 +6,7 @@ import { admin } from "./admin.js";
 import { runBillingCheck } from "./agency.js";
 import { UPLOAD_DIR } from "./agency-routes.js";
 import { publicRoutes } from "./public.js";
+import { intakePublic } from "./intake.js";
 import { config } from "./config.js";
 import { verifyMetaSignature } from "./crypto.js";
 import { processWebhook } from "./webhook.js";
@@ -41,6 +42,7 @@ app.post("/webhook", express.raw({ type: "*/*", limit: "5mb" }), (req, res) => {
 
 // 3) Landing, demo, recibos y contratos (públicos)
 app.use(publicRoutes);
+app.use(intakePublic);
 
 // 4) API de administración + paneles
 app.use("/api", admin);
@@ -61,6 +63,7 @@ const page = (file: string) => (_req: express.Request, res: express.Response) =>
 app.get("/app", page("app.html"));
 app.get("/conectar", page("conectar.html"));
 app.get(["/vendedoras", "/vendedoras/"], page("vendedoras.html"));
+app.get(["/formulario", "/formulario/"], page("formulario.html"));
 app.get(["/privacidad", "/privacy"], page("privacidad.html"));
 app.get(["/terminos", "/terms"], page("terminos.html"));
 app.get(["/eliminacion-datos", "/data-deletion"], page("eliminacion-datos.html"));

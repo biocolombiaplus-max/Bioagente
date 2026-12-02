@@ -101,6 +101,7 @@ sellerApi.get("/me", auth, (_req, res) => {
     seller: publicSeller(s),
     stats: sellerStats(s.id),
     link: referralLink(s.code),
+    form_link: `${config.publicUrl}/formulario?ref=${encodeURIComponent(s.code)}`,
     rates: { sale: st.commission_sale ?? 50000, renewal: st.commission_renewal ?? 12000 },
     leaderboard: leaderboard(),
     agency: { name: st.agency_name, whatsapp: st.agency_whatsapp, payment_instructions: st.payment_instructions, landing: config.landingUrl },

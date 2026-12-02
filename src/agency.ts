@@ -81,6 +81,15 @@ addCol("web_leads", "country", "TEXT NOT NULL DEFAULT ''");
 addCol("billing", "seller_id", "INTEGER");                 // vendedora/creadora UGC que trajo al cliente
 addCol("web_leads", "ref_code", "TEXT NOT NULL DEFAULT ''"); // código de la vendedora en el enlace (?ref=)
 
+// Formulario de alta que llena el cliente (respuestas completas en JSON)
+db.exec(`CREATE TABLE IF NOT EXISTS intake_forms (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id  TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  data       TEXT NOT NULL,
+  ref_code   TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+
 // ---------------- Utilidades de fechas (zona Colombia) ----------------
 export function today(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }); // AAAA-MM-DD
@@ -411,6 +420,7 @@ export function clientsOverview() {
       billing_status: billingStatus(b, t),
       last_payment: last ?? null,
       contract: contract ?? null,
+      intake_at: (db.prepare("SELECT created_at FROM intake_forms WHERE tenant_id = ? ORDER BY id DESC LIMIT 1").get(t.id) as { created_at: string } | undefined)?.created_at ?? null,
     };
   });
 }

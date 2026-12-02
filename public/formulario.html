@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04110d">
+<meta name="robots" content="noindex">
+<title>Configura tu asistente · Bioagente</title>
+<meta name="description" content="Cuéntanos de tu negocio y dejamos tu asistente de WhatsApp con IA listo para responder por ti.">
+<meta property="og:title" content="Configura tu asistente de WhatsApp con IA">
+<meta property="og:description" content="Llena este formulario en 10 minutos y nosotros entrenamos a tu asistente con la información de tu negocio.">
+<meta property="og:image" content="/assets/og-image.jpg">
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--night:#04110d;--wa:#25d366;--brand:#0e9f6e;--ink:#0f1d18;--muted:#62736d;--line:#e2e9e6;--soft:#f3f7f5;--card:#fff;--bad:#c0262d;--okbg:#e3f7ee}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;background:var(--soft);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.hide{display:none!important}
+/* Cabecera */
+.hero{background:radial-gradient(700px 380px at 85% -20%,rgba(37,211,102,.35),transparent 65%),var(--night);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 84px}
+.hero .in{max-width:760px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem}.brand img{width:36px}.brand b{color:#5ff0a3}
+.hero h1{font-size:clamp(1.6rem,5vw,2.3rem);line-height:1.15;letter-spacing:-.03em;margin:1.1rem 0 .4rem}
+.hero p{margin:0;color:rgba(255,255,255,.72);max-width:560px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:1rem}
+.badges span{font-size:.8rem;font-weight:700;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);padding:.3rem .7rem;border-radius:999px}
+/* Contenedor */
+main{max-width:760px;margin:-60px auto 0;padding:0 14px calc(110px + env(safe-area-inset-bottom));position:relative}
+.card{background:var(--card);border-radius:24px;padding:22px 20px;box-shadow:0 18px 50px -24px rgba(4,17,13,.35)}
+/* Progreso */
+.prog{position:sticky;top:0;z-index:20;background:var(--card);border-radius:20px;padding:12px 16px;margin-bottom:12px;box-shadow:0 10px 30px -18px rgba(4,17,13,.4)}
+.prog .top{display:flex;justify-content:space-between;font-size:.8rem;font-weight:700;color:var(--muted)}
+.prog .top b{color:var(--ink)}
+.bar{height:8px;background:var(--soft);border-radius:99px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--wa));border-radius:99px;transition:width .4s}
+.steps{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.steps::-webkit-scrollbar{display:none}
+.steps button{flex:none;font-size:.75rem;font-weight:700;padding:.3rem .65rem;border-radius:999px;background:var(--soft);color:var(--muted)}
+.steps button.on{background:var(--night);color:#fff}.steps button.done{background:var(--okbg);color:var(--brand)}
+/* Secciones */
+.step h2{margin:0 0 .2rem;font-size:1.35rem;letter-spacing:-.02em;display:flex;gap:.55rem;align-items:center}
+.step h2 .ic{width:40px;height:40px;border-radius:13px;background:var(--okbg);display:grid;place-items:center;font-size:1.25rem;flex:none}
+.step .lead{color:var(--muted);margin:.2rem 0 1rem;font-size:.93rem}
+label{display:block;font-size:.85rem;font-weight:700;margin:1rem 0 .35rem}
+label .op{font-weight:500;color:var(--muted)}
+label .req{color:var(--brand)}
+.hint{font-size:.78rem;color:var(--muted);margin:.3rem 0 0}
+input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:.8rem .95rem;background:#fff;outline:none;transition:border-color .2s,box-shadow .2s;font-size:16px}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(14,159,110,.12)}
+.bad{border-color:var(--bad)!important;box-shadow:0 0 0 4px rgba(192,38,45,.1)!important}
+textarea{min-height:100px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media (max-width:560px){.g2{grid-template-columns:1fr}}
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:.55rem .85rem;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:.9rem}
+.chips button.on{background:var(--night);border-color:var(--night);color:#fff}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.opts button{text-align:left;padding:12px 14px;border-radius:16px;border:1.5px solid var(--line);background:#fff}
+.opts button b{display:block;font-size:.95rem}.opts button span{font-size:.8rem;color:var(--muted)}
+.opts button.on{border-color:var(--brand);background:var(--okbg);box-shadow:0 0 0 3px rgba(14,159,110,.15)}
+/* Listas dinámicas */
+.item{border:1.5px solid var(--line);border-radius:18px;padding:12px 14px 14px;margin-top:10px;position:relative;background:#fcfdfc}
+.item .rm{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--muted);font-size:.9rem}
+.item .num{font-size:.72rem;font-weight:800;letter-spacing:.08em;color:var(--brand);text-transform:uppercase}
+.item label{margin-top:.55rem}
+.add{width:100%;margin-top:10px;padding:.8rem;border-radius:14px;border:1.5px dashed #9fdcc2;color:var(--brand);font-weight:700;background:#f6fcf9}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sugg button{font-size:.78rem;padding:.35rem .65rem;border-radius:999px;background:var(--okbg);color:#065f46;font-weight:600}
+/* Planes */
+.plans{display:grid;gap:10px}
+.plan{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;border-radius:18px;border:1.5px solid var(--line);background:#fff;text-align:left;width:100%}
+.plan b{font-size:1.05rem}.plan small{display:block;color:var(--muted);font-size:.8rem}
+.plan .pr{text-align:right;font-weight:800;font-size:1.05rem;white-space:nowrap}.plan .pr small{font-weight:600}
+.plan.on{border-color:var(--brand);background:var(--okbg);box-shadow:0 0 0 3px rgba(14,159,110,.15)}
+.plan .tag{display:inline-block;background:var(--night);color:#fff;font-size:.68rem;font-weight:800;padding:.15rem .5rem;border-radius:99px;margin-left:.35rem;vertical-align:middle}
+/* Resumen */
+.sum{background:var(--soft);border-radius:16px;padding:14px 16px;font-size:.9rem}
+.sum div{display:flex;justify-content:space-between;gap:12px;padding:.35rem 0;border-bottom:1px solid var(--line)}
+.sum div:last-child{border:0}.sum span{color:var(--muted)}.sum b{text-align:right}
+.consent{display:flex;gap:10px;align-items:flex-start;margin-top:1rem;font-size:.88rem;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px}
+.consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--brand)}
+/* Barra inferior */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.nav .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.nav .saved{flex:1;font-size:.75rem;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border-radius:14px;padding:.85rem 1.3rem;font-weight:800;background:var(--brand);color:#fff;text-decoration:none}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.btn.wa{background:var(--wa);color:#04210f}
+.btn:disabled{opacity:.6}
+.err{color:var(--bad);font-weight:600;font-size:.88rem;margin-top:.8rem;min-height:1.2em}
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--night);color:#fff;padding:.7rem 1.1rem;border-radius:14px;font-weight:600;z-index:60;font-size:.9rem;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+/* Éxito */
+.done{text-align:center;padding:34px 22px}
+.done .big{width:84px;height:84px;border-radius:28px;background:linear-gradient(135deg,var(--wa),var(--brand));display:grid;place-items:center;font-size:2.4rem;margin:0 auto 1rem;box-shadow:0 18px 40px -12px rgba(14,159,110,.6)}
+.done h2{font-size:1.6rem;margin:.2rem 0;letter-spacing:-.02em}
+.done ol{text-align:left;max-width:420px;margin:1.2rem auto;padding-left:1.2rem;color:var(--muted)}
+.done ol li{margin:.4rem 0}.done ol b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="hero"><div class="in">
+  <div class="brand"><img src="/assets/logo-icon-256.webp" alt=""><span><b>Bio</b>agente</span></div>
+  <h1>Entrenemos a tu asistente de WhatsApp 🤖</h1>
+  <p>Cuéntanos de tu negocio y tu asistente aprenderá a responder como tú: precios, horarios, citas y preguntas frecuentes.</p>
+  <div class="badges"><span>⏱ 10 minutos</span><span>💾 Se guarda solo</span><span>🔒 Datos protegidos</span></div>
+</div></div>
+
+<main>
+  <div class="prog" id="prog">
+    <div class="top"><span>Paso <b id="pNum">1</b> de <b id="pTot">6</b></span><span id="pName"></span></div>
+    <div class="bar"><i id="pBar"></i></div>
+    <div class="steps" id="pSteps"></div>
+  </div>
+
+  <form id="f" class="card" novalidate autocomplete="on">
+    <!-- Trampa anti-bots -->
+    <input name="company_site" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+
+    <!-- 1. Empresa -->
+    <section class="step" data-name="Tu negocio">
+      <h2><span class="ic">🏢</span>Tu negocio</h2>
+      <p class="lead">Lo básico para que tu asistente se presente bien.</p>
+      <label>Nombre comercial <span class="req">*</span></label>
+      <input name="business_name" placeholder="Ej: Laboratorio Clínico Vida" required maxlength="100">
+      <label>Sector <span class="req">*</span></label>
+      <div class="chips" data-chips="sector" data-single></div>
+      <input name="sector_other" class="hide" placeholder="¿Cuál?" style="margin-top:8px" maxlength="80">
+      <div class="g2">
+        <div><label>País <span class="req">*</span></label><select name="country"><option value="CO">🇨🇴 Colombia</option><option value="VE">🇻🇪 Venezuela</option><option value="EC">🇪🇨 Ecuador</option><option value="MX">🇲🇽 México</option><option value="OTRO">🌎 Otro</option></select></div>
+        <div><label>Ciudad <span class="req">*</span></label><input name="city" placeholder="Ej: Medellín" required maxlength="80"></div>
+      </div>
+      <label>¿Qué hace tu negocio? <span class="req">*</span></label>
+      <textarea name="description" required maxlength="2000" placeholder="Ej: Somos un laboratorio clínico con 15 años de experiencia. Hacemos exámenes de sangre, orina, perfiles y pruebas especiales, con toma de muestras a domicilio y resultados en línea."></textarea>
+      <label>¿Qué te diferencia de la competencia? <span class="op">(opcional)</span></label>
+      <textarea name="differentiators" maxlength="1000" style="min-height:70px" placeholder="Ej: Resultados el mismo día, atención sin cita, precios especiales para adultos mayores."></textarea>
+      <div class="g2">
+        <div><label>Razón social <span class="op">(opcional)</span></label><input name="legal_name" maxlength="150"></div>
+        <div><label>NIT / RIF / RUC <span class="op">(opcional)</span></label><input name="nit" maxlength="40"></div>
+        <div><label>Sitio web <span class="op">(opcional)</span></label><input name="website" inputmode="url" placeholder="www.tunegocio.com" maxlength="200"></div>
+        <div><label>Instagram <span class="op">(opcional)</span></label><input name="instagram" placeholder="@tunegocio" maxlength="120"></div>
+        <div><label>Facebook <span class="op">(opcional)</span></label><input name="facebook" maxlength="200"></div>
+        <div><label>TikTok <span class="op">(opcional)</span></label><input name="tiktok" placeholder="@tunegocio" maxlength="120"></div>
+      </div>
+    </section>
+
+    <!-- 2. Contacto -->
+    <section class="step hide" data-name="Contacto">
+      <h2><span class="ic">👤</span>Tus datos de contacto</h2>
+      <p class="lead">Para coordinar la activación contigo. No se comparten con nadie.</p>
+      <div class="g2">
+        <div><label>Tu nombre <span class="req">*</span></label><input name="contact_name" autocomplete="name" required maxlength="100"></div>
+        <div><label>Cargo <span class="op">(opcional)</span></label><input name="contact_role" placeholder="Ej: Gerente" maxlength="80"></div>
+        <div><label>Tu WhatsApp <span class="req">*</span></label><input name="contact_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej: 300 123 4567" required maxlength="25"></div>
+        <div><label>Correo <span class="req">*</span></label><input name="contact_email" type="email" inputmode="email" autocomplete="email" required maxlength="150"></div>
+      </div>
+      <label>Número de WhatsApp donde responderá el asistente <span class="op">(si es otro)</span></label>
+      <input name="business_whatsapp" type="tel" inputmode="tel" placeholder="El número que tus clientes ya conocen" maxlength="30">
+      <label>¿Ese número usa la app WhatsApp Business?</label>
+      <div class="chips" data-chips="uses_wa_business" data-single data-options='[["si","Sí"],["no","No, WhatsApp normal"],["nose","No sé"]]'></div>
+      <p class="hint">💡 Puedes seguir usando tu WhatsApp Business en el celular: el asistente trabaja al tiempo contigo.</p>
+    </section>
+
+    <!-- 3. Productos y servicios -->
+    <section class="step hide" data-name="Servicios">
+      <h2><span class="ic">🛍️</span>Productos y servicios</h2>
+      <p class="lead">Lo que más te preguntan. Entre más detalle, mejores respuestas da tu asistente.</p>
+      <div id="services"></div>
+      <button type="button" class="add" id="addService">+ Agregar producto o servicio</button>
+      <label>¿Tienes una lista de precios? Pégala aquí <span class="op">(opcional)</span></label>
+      <textarea name="price_list" maxlength="8000" placeholder="Puedes copiar y pegar tu lista o catálogo completo tal como lo tienes."></textarea>
+      <label>Promociones vigentes <span class="op">(opcional)</span></label>
+      <textarea name="promotions" maxlength="1500" style="min-height:70px" placeholder="Ej: 20% de descuento en chequeo completo hasta fin de mes."></textarea>
+    </section>
+
+    <!-- 4. Atención -->
+    <section class="step hide" data-name="Atención">
+      <h2><span class="ic">🕒</span>Horarios, ubicación y pagos</h2>
+      <p class="lead">Las preguntas de todos los días, resueltas por tu asistente.</p>
+      <label>Días de atención</label>
+      <div class="chips" data-chips="days" data-options='[["lunes","Lun"],["martes","Mar"],["miércoles","Mié"],["jueves","Jue"],["viernes","Vie"],["sábado","Sáb"],["domingo","Dom"]]'></div>
+      <div class="g2">
+        <div><label>Abre</label><input name="open_time" type="time" value="08:00"></div>
+        <div><label>Cierra</label><input name="close_time" type="time" value="18:00"></div>
+      </div>
+      <label>Notas de horario <span class="op">(opcional)</span></label>
+      <input name="hours_notes" maxlength="400" placeholder="Ej: Sábados de 8:00 a 12:00. Festivos cerrado. Toma de muestras hasta las 10:00.">
+      <label>Dirección principal</label>
+      <input name="address" maxlength="300" placeholder="Ej: Calle 10 # 43-20, local 105">
+      <label>Otras sedes <span class="op">(opcional)</span></label>
+      <textarea name="locations" maxlength="1500" style="min-height:60px" placeholder="Una por línea, con dirección y horario si es diferente."></textarea>
+      <label>Cómo llegar / parqueadero <span class="op">(opcional)</span></label>
+      <input name="directions" maxlength="600" placeholder="Ej: Frente al Parque Lleras, parqueadero gratis.">
+      <label>¿Haces domicilios o atención virtual?</label>
+      <div class="chips" data-chips="delivery" data-single data-options='[["no","No"],["si","Sí, domicilios / envíos"],["virtual","Atención virtual"]]'></div>
+      <textarea name="delivery_notes" class="hide" maxlength="600" style="min-height:60px;margin-top:8px" placeholder="Cobertura, costo y tiempo de entrega."></textarea>
+      <label>Medios de pago</label>
+      <div class="chips" data-chips="payment_methods" data-options='["Efectivo","Tarjeta débito/crédito","Transferencia","Nequi","Daviplata","PSE","Bre-B","Pago móvil","Zelle","Binance / USDT","Convenios / EPS","Pago contra entrega"]'></div>
+      <input name="payment_notes" maxlength="400" placeholder="Datos útiles: Ej: Cuenta de ahorros Bancolombia… (opcional)" style="margin-top:8px">
+      <label>¿Tus clientes agendan citas o reservas?</label>
+      <div class="chips" data-chips="appointments" data-single data-options='[["no","No"],["si","Sí"]]'></div>
+      <textarea name="appointments_notes" class="hide" maxlength="800" style="min-height:70px;margin-top:8px" placeholder="¿Qué datos pides para agendar? ¿Con cuánta anticipación? ¿Requiere preparación o ayuno?"></textarea>
+      <label>Políticas: cambios, cancelaciones, garantías <span class="op">(opcional)</span></label>
+      <textarea name="policies" maxlength="2000" style="min-height:70px"></textarea>
+    </section>
+
+    <!-- 5. Asistente -->
+    <section class="step hide" data-name="Tu asistente">
+      <h2><span class="ic">🤖</span>Personaliza tu asistente</h2>
+      <p class="lead">Así hablará con tus clientes.</p>
+      <label>Nombre del asistente <span class="op">(opcional)</span></label>
+      <input name="agent_name" maxlength="40" placeholder="Ej: Sofi, Valeria, Asistente Vida">
+      <label>Tono de conversación</label>
+      <div class="opts" data-chips="tone" data-single data-options='[["cercano","😊 Cercano|Cálido y amable"],["profesional","💼 Profesional|Claro y respetuoso"],["juvenil","⚡ Juvenil|Alegre y dinámico"],["premium","✨ Premium|Elegante y exclusivo"]]'></div>
+      <label>¿Emojis?</label>
+      <div class="chips" data-chips="emojis" data-single data-options='[["si","Sí 😄"],["pocos","Pocos"],["no","No"]]'></div>
+      <label>Saludo de bienvenida <span class="op">(opcional)</span></label>
+      <input name="greeting" maxlength="400" placeholder="Ej: ¡Hola! Bienvenido a Laboratorio Vida 👋 ¿En qué te ayudo hoy?">
+      <label>Preguntas frecuentes</label>
+      <p class="hint" style="margin-top:0">Toca una sugerencia o escribe las tuyas con su respuesta.</p>
+      <div class="sugg" id="faqSugg"></div>
+      <div id="faqs"></div>
+      <button type="button" class="add" id="addFaq">+ Agregar pregunta</button>
+      <label>¿Qué NO debe decir o hacer? <span class="op">(opcional)</span></label>
+      <textarea name="avoid" maxlength="1000" style="min-height:70px" placeholder="Ej: No dar diagnósticos, no prometer descuentos, no hablar de la competencia."></textarea>
+      <label>¿Cuándo debe pasarte la conversación? <span class="op">(opcional)</span></label>
+      <textarea name="handoff" maxlength="800" style="min-height:60px" placeholder="Ej: Quejas, pedidos grandes, convenios empresariales o urgencias."></textarea>
+      <label>Información adicional <span class="op">(opcional)</span></label>
+      <textarea name="extra" maxlength="4000" placeholder="Todo lo que quieras que tu asistente sepa."></textarea>
+    </section>
+
+    <!-- 6. Plan -->
+    <section class="step hide" data-name="Plan">
+      <h2><span class="ic">🚀</span>Elige tu plan y confirma</h2>
+      <p class="lead">Puedes cambiarlo después. Te contactamos para la activación.</p>
+      <div class="plans" id="plans"></div>
+      <label>Resumen</label>
+      <div class="sum" id="sum"></div>
+      <label class="consent"><input type="checkbox" name="consent" id="consent"><span>Acepto el tratamiento de mis datos según la <a href="/privacidad" target="_blank">política de privacidad</a> y autorizo que se usen para configurar mi asistente.</span></label>
+    </section>
+
+    <div class="err" id="err"></div>
+  </form>
+
+  <div class="card done hide" id="done">
+    <div class="big">✓</div>
+    <h2>¡Recibimos tu información!</h2>
+    <p class="hint" style="font-size:.95rem">Tu asistente ya está aprendiendo sobre <b id="dName"></b>.</p>
+    <ol>
+      <li><b>Revisamos tu información</b> y afinamos las respuestas.</li>
+      <li><b>Conectamos tu WhatsApp</b> en una videollamada de 15 minutos.</li>
+      <li><b>Tu asistente empieza a responder</b> 24/7 por ti.</li>
+    </ol>
+    <a class="btn wa" id="dWa" target="_blank" rel="noopener" style="width:100%;max-width:420px">💬 Avisar por WhatsApp que ya llené el formulario</a>
+  </div>
+</main>
+
+<div class="nav" id="nav"><div class="in">
+  <button type="button" class="btn ghost" id="back">←</button>
+  <span class="saved" id="saved">💾 Tu avance se guarda automáticamente</span>
+  <button type="button" class="btn" id="next">Siguiente →</button>
+</div></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const F = (n) => document.getElementById("f").elements[n];
+const toast = (t) => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); };
+const KEY = "bioIntake.v1";
+const params = new URLSearchParams(location.search);
+let REF = params.get("ref") || "";
+try { REF = REF || localStorage.getItem("bioRef") || ""; if (params.get("ref")) localStorage.setItem("bioRef", REF); } catch {}
+let CFG = { sectors: [], plans: [], agency: "BioMarketing", whatsapp: "" };
+const steps = $$(".step");
+let cur = 0;
+// Estado de chips y listas (lo demás vive en el formulario)
+const S = { sector: "", uses_wa_business: "nose", days: ["lunes", "martes", "miércoles", "jueves", "viernes"], delivery: "no", payment_methods: [], appointments: "no", tone: "cercano", emojis: "pocos", services: [{ name: "", price: "", details: "" }], faqs: [], plan: "" };
+
+const FAQ_SUGG = {
+  salud: [["¿Necesito orden médica?", ""], ["¿Atienden por EPS o prepagada?", ""], ["¿Debo ir en ayunas?", ""], ["¿En cuánto tiempo entregan resultados?", ""], ["¿Hacen toma de muestras a domicilio?", ""]],
+  general: [["¿Hacen envíos?", ""], ["¿Cuánto tarda la entrega?", ""], ["¿Tienen garantía?", ""], ["¿Venden al por mayor?", ""], ["¿Dónde están ubicados?", ""]],
+};
+const HEALTH = ["laboratorio", "clinica", "consultorio", "odontologia", "estetica", "auditoria", "salud"];
+
+// ---------- Chips ----------
+function renderChips() {
+  $$("[data-chips]").forEach((box) => {
+    const key = box.dataset.chips, single = box.hasAttribute("data-single");
+    const opts = key === "sector" ? CFG.sectors.map((s) => [s.id, s.label]) : JSON.parse(box.dataset.options).map((o) => (Array.isArray(o) ? o : [o, o]));
+    box.innerHTML = opts.map(([v, l]) => { const on = single ? S[key] === v : S[key].includes(v); const [t, sub] = l.split("|");
+      return `<button type="button" data-v="${esc(v)}" class="${on ? "on" : ""}">${sub ? `<b>${esc(t)}</b><span>${esc(sub)}</span>` : esc(t)}</button>`; }).join("");
+    box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const v = b.dataset.v;
+      if (single) S[key] = v; else S[key] = S[key].includes(v) ? S[key].filter((x) => x !== v) : [...S[key], v];
+      renderChips(); toggles(); save(); if (key === "sector") renderFaqSugg(); };
+  });
+}
+function toggles() {
+  F("sector_other").classList.toggle("hide", S.sector !== "otro");
+  F("delivery_notes").classList.toggle("hide", S.delivery === "no");
+  F("appointments_notes").classList.toggle("hide", S.appointments !== "si");
+}
+
+// ---------- Listas dinámicas ----------
+function renderServices() {
+  $("#services").innerHTML = S.services.map((s, i) => `<div class="item"><span class="num">Producto / servicio ${i + 1}</span>${S.services.length > 1 ? `<button type="button" class="rm" data-rms="${i}" aria-label="Quitar">✕</button>` : ""}
+    <div class="g2"><div><label>Nombre</label><input data-s="${i}" data-k="name" value="${esc(s.name)}" maxlength="120" placeholder="Ej: Hemograma completo"></div>
+    <div><label>Precio <span class="op">(opcional)</span></label><input data-s="${i}" data-k="price" value="${esc(s.price)}" maxlength="60" placeholder="Ej: $35.000"></div></div>
+    <label>Detalles <span class="op">(duración, qué incluye, preparación…)</span></label><textarea data-s="${i}" data-k="details" maxlength="600" style="min-height:60px">${esc(s.details)}</textarea></div>`).join("");
+}
+function renderFaqs() {
+  $("#faqs").innerHTML = S.faqs.map((f, i) => `<div class="item"><span class="num">Pregunta ${i + 1}</span><button type="button" class="rm" data-rmf="${i}" aria-label="Quitar">✕</button>
+    <label>Pregunta</label><input data-f="${i}" data-k="q" value="${esc(f.q)}" maxlength="250">
+    <label>Respuesta</label><textarea data-f="${i}" data-k="a" maxlength="1200" style="min-height:60px">${esc(f.a)}</textarea></div>`).join("");
+}
+function renderFaqSugg() {
+  const list = FAQ_SUGG[HEALTH.includes(S.sector) ? "salud" : "general"].filter(([q]) => !S.faqs.some((f) => f.q === q));
+  $("#faqSugg").innerHTML = list.map(([q]) => `<button type="button" data-q="${esc(q)}">+ ${esc(q)}</button>`).join("");
+}
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.dataset.s !== undefined) S.services[t.dataset.s][t.dataset.k] = t.value;
+  if (t.dataset.f !== undefined) S.faqs[t.dataset.f][t.dataset.k] = t.value;
+  t.classList.remove("bad");
+  save();
+});
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.rms) { S.services.splice(+t.dataset.rms, 1); renderServices(); save(); }
+  if (t.dataset.rmf) { S.faqs.splice(+t.dataset.rmf, 1); renderFaqs(); renderFaqSugg(); save(); }
+  if (t.dataset.q) { S.faqs.push({ q: t.dataset.q, a: "" }); renderFaqs(); renderFaqSugg(); save(); $(`[data-f="${S.faqs.length - 1}"][data-k=a]`).focus(); }
+});
+$("#addService").onclick = () => { S.services.push({ name: "", price: "", details: "" }); renderServices(); save(); $(`[data-s="${S.services.length - 1}"][data-k=name]`).focus(); };
+$("#addFaq").onclick = () => { S.faqs.push({ q: "", a: "" }); renderFaqs(); save(); $(`[data-f="${S.faqs.length - 1}"][data-k=q]`).focus(); };
+
+// ---------- Planes ----------
+const usd = () => F("country").value !== "CO";
+const price = (p) => usd() ? `US$${p.price_usd}` : "$" + Number(p.price).toLocaleString("es-CO");
+function renderPlans() {
+  if (!S.plan) S.plan = (CFG.plans.find((p) => p.highlight) || CFG.plans[0] || {}).name || "";
+  $("#plans").innerHTML = CFG.plans.map((p) => `<button type="button" class="plan ${S.plan === p.name ? "on" : ""}" data-plan="${esc(p.name)}">
+    <span><b>${esc(p.name)}</b>${p.highlight ? '<span class="tag">Recomendado</span>' : ""}<small>${esc(p.tagline || "")}${p.conversations ? ` · ${Number(p.conversations).toLocaleString("es-CO")} conversaciones/mes` : ""}</small></span>
+    <span class="pr">${price(p)}<small> /mes</small></span></button>`).join("");
+  $$("[data-plan]").forEach((b) => b.onclick = () => { S.plan = b.dataset.plan; renderPlans(); renderSum(); save(); });
+}
+function renderSum() {
+  const v = (n) => F(n).value.trim();
+  const sector = (CFG.sectors.find((s) => s.id === S.sector) || {}).label || "—";
+  const rows = [["Negocio", v("business_name")], ["Sector", S.sector === "otro" ? v("sector_other") || "Otro" : sector], ["Ciudad", v("city")], ["Contacto", v("contact_name")], ["WhatsApp", v("contact_phone")],
+    ["Productos / servicios", S.services.filter((s) => s.name).length + (v("price_list") ? " + lista de precios" : "")], ["Preguntas frecuentes", S.faqs.filter((f) => f.q && f.a).length], ["Plan", S.plan]];
+  $("#sum").innerHTML = rows.map(([k, x]) => `<div><span>${k}</span><b>${esc(x || "—")}</b></div>`).join("");
+}
+
+// ---------- Guardado automático ----------
+let saveT;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify({ form: Object.fromEntries(new FormData($("#f"))), S, cur })); $("#saved").textContent = "💾 Guardado " + new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }); } catch {}
+  }, 400);
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (!d) return;
+    Object.assign(S, d.S || {});
+    for (const [k, v] of Object.entries(d.form || {})) { const el = F(k); if (el && el.type !== "checkbox") el.value = v; }
+    cur = Math.min(d.cur || 0, steps.length - 1);
+    if (d.form?.business_name) toast("👋 Retomamos donde quedaste");
+  } catch {}
+}
+$("#f").addEventListener("input", save);
+F("country").addEventListener("change", () => { renderPlans(); save(); });
+
+// ---------- Navegación y validación ----------
+const REQ = [["business_name", "sector", "city", "description"], ["contact_name", "contact_phone", "contact_email"], ["services"], [], [], ["consent"]];
+const MSG = { business_name: "Escribe el nombre de tu negocio", sector: "Elige el sector de tu negocio", city: "Escribe la ciudad", description: "Cuéntanos qué hace tu negocio (mínimo 15 letras)",
+  contact_name: "Escribe tu nombre", contact_phone: "Escribe tu WhatsApp", contact_email: "Escribe un correo válido", services: "Agrega al menos un producto o servicio (o pega tu lista de precios)", consent: "Acepta el tratamiento de datos para enviar" };
+function invalid(name) {
+  const v = (n) => (F(n)?.value || "").trim();
+  if (name === "sector") return !S.sector;
+  if (name === "description") return v(name).length < 15;
+  if (name === "contact_phone") return v(name).replace(/\D/g, "").length < 7;
+  if (name === "contact_email") return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v(name));
+  if (name === "services") return !S.services.some((s) => s.name.trim()) && !v("price_list");
+  if (name === "consent") return !$("#consent").checked;
+  return v(name).length < 2;
+}
+function check(i) {
+  for (const n of REQ[i]) if (invalid(n)) {
+    $("#err").textContent = MSG[n];
+    const el = n === "sector" ? $("[data-chips=sector]") : n === "services" ? $("[data-k=name]") : F(n);
+    if (el) { el.classList?.add("bad"); el.scrollIntoView({ behavior: "smooth", block: "center" }); if (el.focus && n !== "sector") el.focus({ preventScroll: true }); }
+    return false;
+  }
+  $("#err").textContent = ""; return true;
+}
+function go(i) {
+  cur = i;
+  steps.forEach((s, k) => s.classList.toggle("hide", k !== i));
+  $("#pNum").textContent = i + 1; $("#pTot").textContent = steps.length; $("#pName").textContent = steps[i].dataset.name;
+  $("#pBar").style.width = ((i + 1) / steps.length) * 100 + "%";
+  $("#pSteps").innerHTML = steps.map((s, k) => `<button type="button" data-go="${k}" class="${k === i ? "on" : k < i ? "done" : ""}">${k < i ? "✓ " : ""}${s.dataset.name}</button>`).join("");
+  $$("[data-go]").forEach((b) => b.onclick = () => { const k = +b.dataset.go; if (k <= cur || [...Array(k).keys()].every((j) => REQ[j].every((n) => !invalid(n)))) go(k); else check(cur); });
+  const on = $("#pSteps .on"); if (on) $("#pSteps").scrollLeft = on.offsetLeft - 16;
+  $("#back").style.visibility = i ? "visible" : "hidden";
+  $("#next").textContent = i === steps.length - 1 ? "Enviar ✓" : "Siguiente →";
+  if (i === steps.length - 1) { renderPlans(); renderSum(); }
+  $("#err").textContent = "";
+  window.scrollTo({ top: $("#prog").offsetTop - 6, behavior: "smooth" });
+  save();
+}
+$("#back").onclick = () => go(Math.max(0, cur - 1));
+$("#next").onclick = async () => {
+  if (!check(cur)) return;
+  if (cur < steps.length - 1) return go(cur + 1);
+  const btn = $("#next"); btn.disabled = true; btn.textContent = "Enviando…";
+  const form = Object.fromEntries(new FormData($("#f")));
+  const body = { ...form, ...S, consent: $("#consent").checked, ref: REF,
+    services: S.services.filter((s) => s.name.trim()), faqs: S.faqs.filter((f) => f.q.trim() && f.a.trim()) };
+  try {
+    const r = await fetch("/api/public/intake", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || "No pudimos enviar el formulario"), { field: j.field });
+    try { localStorage.removeItem(KEY); } catch {}
+    $("#f").classList.add("hide"); $("#prog").classList.add("hide"); $("#nav").classList.add("hide"); $("#done").classList.remove("hide");
+    $("#dName").textContent = form.business_name;
+    const msg = `¡Hola! 👋 Acabo de llenar el formulario para configurar el asistente de *${form.business_name}*. Quedo atento(a) para la activación 🚀${REF ? `\n\nCódigo de asesora: ${REF}` : ""}`;
+    $("#dWa").href = `https://wa.me/${(j.whatsapp || CFG.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    try { window.fbq?.("track", "Lead"); } catch {}
+  } catch (e) {
+    $("#err").textContent = "✖ " + e.message;
+    if (e.field) { const k = steps.findIndex((_, i) => REQ[i].includes(e.field)); if (k >= 0 && k !== cur) go(k); }
+  } finally { btn.disabled = false; if (cur === steps.length - 1) btn.textContent = "Enviar ✓"; }
+};
+
+// ---------- Inicio ----------
+(async () => {
+  try { CFG = await (await fetch("/api/public/intake/config")).json(); } catch {}
+  load();
+  renderChips(); toggles(); renderServices(); renderFaqs(); renderFaqSugg();
+  go(cur);
+})();
+</script>
+</body>
+</html>
