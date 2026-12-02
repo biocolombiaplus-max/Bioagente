@@ -74,8 +74,13 @@ export const checkReturn = (tenantId: string, sig: string) => {
 
 async function ensureCustomer(t: KTenant): Promise<string> {
   if (t.kapso_customer_id) return t.kapso_customer_id;
-  const r = await platform(t, "/customers", { method: "POST", body: JSON.stringify({ customer: { name: t.name, external_customer_id: t.id } }) });
-  const id = r.data?.id;
+  // Si ya existe en Kapso (p. ej. se creó antes con el mismo ID), se reutiliza
+  const found = await platform(t, `/customers?external_customer_id=${encodeURIComponent(t.id)}&per_page=1`).catch(() => null);
+  let id = found?.data?.[0]?.id as string | undefined;
+  if (!id) {
+    const r = await platform(t, "/customers", { method: "POST", body: JSON.stringify({ customer: { name: t.name, external_customer_id: t.id } }) });
+    id = r.data?.id;
+  }
   if (!id) throw new Error("Kapso no devolvió el cliente creado");
   db.prepare("UPDATE tenants SET kapso_customer_id = ? WHERE id = ?").run(id, t.id);
   return id;

@@ -48,6 +48,8 @@ function startMock(): Promise<number> {
     if (req.url?.startsWith("/platform/v1")) {
       kapsoCalls.push({ url: req.url, body, key: req.headers["x-api-key"], method: req.method });
       if (req.headers["x-api-key"] !== "kapso-key") { res.statusCode = 401; return res.end(JSON.stringify({ error: "unauthorized" })); }
+      if (req.url.startsWith("/platform/v1/customers?external_customer_id=spa-kapso")) return res.end(JSON.stringify({ data: [] }));
+      if (req.url.startsWith("/platform/v1/customers?external_customer_id=lab-existente")) return res.end(JSON.stringify({ data: [{ id: "cus-1", external_customer_id: "lab-existente" }] }));
       if (req.url === "/platform/v1/customers") return res.end(JSON.stringify({ data: { id: "cus-1", name: body.customer.name } }));
       if (req.url === "/platform/v1/customers/cus-1/setup_links") return res.end(JSON.stringify({ data: { url: "https://setup.kapso.ai/s/abc", expires_at: "2027-01-01T00:00:00Z" } }));
       if (req.url.startsWith("/platform/v1/whatsapp/phone_numbers?customer_id=cus-1")) return res.end(JSON.stringify({ data: [{ phone_number_id: "777" }] }));
@@ -230,6 +232,12 @@ test("Kapso: enlace de conexión, vínculo seguro del número, recepción firmad
   assert.equal(sl.meta_billing_mode, "customer_managed");
   assert.equal(sl.language, "es");
   assert.match(sl.success_redirect_url, /\/kapso\/spa-kapso\.[0-9a-f]{24}\/listo$/);
+
+  // Cliente que ya existía en Kapso: se reutiliza en lugar de fallar
+  await adminFetch("/agency/clients", { method: "POST", body: JSON.stringify({ id: "lab-existente", name: "Lab Existente" }) });
+  const posts = kapsoCalls.filter((x) => x.url === "/platform/v1/customers").length;
+  assert.equal((await adminFetch("/agency/clients/lab-existente/kapso/link", { method: "POST", body: "{}" })).status, 200);
+  assert.equal(kapsoCalls.filter((x) => x.url === "/platform/v1/customers").length, posts, "no intenta crearlo de nuevo");
 
   // Firma falsa en el regreso: no vincula
   assert.equal((await fetch(base + "/kapso/spa-kapso.000000000000000000000000/listo?phone_number_id=777")).status, 400);
