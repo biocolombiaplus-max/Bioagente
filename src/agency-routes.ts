@@ -36,6 +36,8 @@ agency.get("/overview", (_req, res) => {
     overdue: clients.filter((c) => c.billing_status.status === "en_gracia").length,
     suspended: clients.filter((c) => c.billing_status.status === "suspendido").length,
     new_leads: (webLeads.list() as { status: string }[]).filter((l) => l.status === "nuevo").length,
+    // En Railway sin volumen la base de datos se borra en cada despliegue
+    storage_warning: !!process.env.RAILWAY_PROJECT_ID && !process.env.RAILWAY_VOLUME_MOUNT_PATH,
   });
 });
 

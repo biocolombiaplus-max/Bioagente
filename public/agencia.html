@@ -131,6 +131,9 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 </div></header>
 
 <main>
+  <div id="storageWarn" class="hide" style="background:#fde8e8;border:2px solid var(--bad);color:#7f1d1d;border-radius:16px;padding:14px 16px;margin-bottom:14px">
+    <b>⚠ Tus datos se borran en cada despliegue.</b> El servidor de Railway no tiene un disco permanente. Agrega un <b>Volume</b> al servicio con la ruta <span class="code">/app/data</span> (Railway › tu proyecto › clic derecho en el servicio › Attach volume) y vuelve a desplegar. Hasta hacerlo, no crees clientes.
+  </div>
   <!-- RESUMEN -->
   <section id="t-home">
     <div class="kpis" id="kpis"></div>
@@ -299,6 +302,7 @@ async function boot() {
 async function refresh() {
   const [o, clients] = await Promise.all([api("/agency/overview"), api("/agency/clients")]);
   CLIENTS = clients;
+  $("#storageWarn").classList.toggle("hide", !o.storage_warning);
   $("#kpis").innerHTML = [
     ["Ingreso mensual recurrente", cop(o.mrr) + (o.mrr_usd ? ` <small style="font-size:.95rem">+ US$${o.mrr_usd.toLocaleString("en-US")}</small>` : ""), "hero"],
     ["Cobrado este mes", cop(o.collected_this_month) + (o.collected_this_month_usd ? ` <small style="font-size:.95rem">+ US$${o.collected_this_month_usd.toLocaleString("en-US")}</small>` : "")], ["Clientes activos", `${o.active} / ${o.clients}`],
