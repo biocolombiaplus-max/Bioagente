@@ -134,7 +134,14 @@ const COLORS = ["#25a35a", "#1f8fd6", "#e5684e", "#9b59b6", "#f2a11f", "#14a3a3"
 const avc = (s) => COLORS[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const ini = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
-function phone(n) { n = String(n || "").replace(/\D/g, ""); if (n.length === 10 && n.startsWith("3")) n = "57" + n; return n; }
+function phone(n) {
+  n = String(n || "").replace(/\D/g, "");
+  if (n.length === 10 && n.startsWith("3")) n = "57" + n;                    // celular de Colombia sin código
+  else if (n.length === 9 && n.startsWith("9")) n = "593" + n;               // celular de Ecuador sin código
+  else if (/^57(0?9\d{8})$/.test(n)) n = "593" + n.slice(2).replace(/^0/, ""); // Ecuador guardado con +57 por error
+  else if (/^57(0?4\d{9})$/.test(n)) n = "58" + n.slice(2).replace(/^0/, "");  // Venezuela guardado con +57 por error
+  return n;
+}
 const wa = (n, t) => window.open(`https://wa.me/${phone(n)}?text=${encodeURIComponent(t)}`, "_blank", "noopener");
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast("✓ Copiado"); } catch { prompt("Copia el texto:", t); } }
 let TOKEN = ""; try { TOKEN = localStorage.getItem("bioSeller") || ""; } catch {}

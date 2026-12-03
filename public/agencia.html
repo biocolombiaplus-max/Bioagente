@@ -220,7 +220,14 @@ const post = (p, b, m = "POST") => api(p, { method: m, body: JSON.stringify(b ??
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
 
 // ----- WhatsApp rápido (wa.me) -----
-function phone(n) { n = String(n || "").replace(/\D/g, ""); if (n.length === 10 && n.startsWith("3")) n = "57" + n; return n; }
+function phone(n) {
+  n = String(n || "").replace(/\D/g, "");
+  if (n.length === 10 && n.startsWith("3")) n = "57" + n;                    // celular de Colombia sin código
+  else if (n.length === 9 && n.startsWith("9")) n = "593" + n;               // celular de Ecuador sin código
+  else if (/^57(0?9\d{8})$/.test(n)) n = "593" + n.slice(2).replace(/^0/, ""); // Ecuador guardado con +57 por error
+  else if (/^57(0?4\d{9})$/.test(n)) n = "58" + n.slice(2).replace(/^0/, "");  // Venezuela guardado con +57 por error
+  return n;
+}
 // WhatsApp de escritorio (Windows/Web) convierte los emojis de un enlace wa.me en "�": en el computador se quitan
 const IS_DESKTOP = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 const noEmoji = (t) => t.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u20E3\u200D]/gu, "")

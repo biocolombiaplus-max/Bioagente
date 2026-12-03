@@ -57,7 +57,8 @@ export const LAWS: Record<Country, Law> = {
 /** País del cliente según el código de su WhatsApp (o la moneda como respaldo). */
 export function countryOf(phone?: string | null, currency?: string | null): Country {
   const d = String(phone ?? "").replace(/\D/g, "");
-  if (d.startsWith("593")) return "EC";
+  if (d.startsWith("593") || /^57(0?9\d{8})$/.test(d) || (d.length === 9 && d.startsWith("9"))) return "EC"; // incluye Ecuador guardado con +57 por error
+  if (/^57(0?4\d{9})$/.test(d)) return "VE";
   if (d.startsWith("58") && d.length >= 11) return "VE";
   if (d.startsWith("52") && d.length >= 12) return "MX";
   if (d.startsWith("57") || (d.length === 10 && d.startsWith("3"))) return "CO";
