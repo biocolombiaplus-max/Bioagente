@@ -130,10 +130,16 @@ test("formulario de alta: crea el cliente con su agente entrenado y lo asigna a 
   const twin = (await (await adm("/agency/clients")).json()).find((x: any) => x.id.startsWith("laboratorio-clinico-vida-"));
   assert.equal(twin.billing.currency, "USD");
 
+  // Profesional de la salud y fundación con número de Venezuela
+  assert.equal((await post({ ...good, business_name: "Psicóloga Ana Ruiz", sector: "psicologia", contact_phone: "584121234567", country: "VE" }, "7.7.7.5")).status, 200);
+  const psi = (await (await adm("/agency/clients")).json()).find((x: any) => x.name === "Psicóloga Ana Ruiz");
+  assert.equal(psi.business_type, "psicologia"); assert.equal(psi.billing.sector, "Psicología"); assert.equal(psi.billing.contact_phone, "584121234567");
+  assert.equal((await post({ ...good, business_name: "Fundación Luz", sector: "fundacion" }, "7.7.7.6")).status, 200);
+
   const f = await (await adm(`/agency/clients/${c.id}/intake`)).json();
   assert.equal(f.data.contact_email, "paula@vida.co");
   assert.equal((await post({ ...good, company_site: "spam" }, "7.7.7.4")).status, 200, "trampa anti-bots responde ok sin crear");
-  assert.equal((await (await adm("/agency/clients")).json()).length, 3);
+  assert.equal((await (await adm("/agency/clients")).json()).length, 5);
 });
 
 test("propuestas: descuento, página, aceptación con cliente, precio promocional y contrato", async () => {

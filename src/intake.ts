@@ -5,6 +5,7 @@ import { billing, site, today, webLeads } from "./agency.js";
 import { config } from "./config.js";
 import { db, tenants } from "./db.js";
 import { sellers } from "./sellers.js";
+import { GROUP_LABELS, SECTOR_CATALOG } from "./sector-catalog.js";
 
 /**
  * Formulario de alta: el cliente llena los datos de su negocio desde un enlace público,
@@ -12,24 +13,7 @@ import { sellers } from "./sellers.js";
  */
 
 // Sectores del formulario → tipo de negocio del agente (los de salud activan las reglas médicas del prompt)
-export const INTAKE_SECTORS: [id: string, label: string, businessType: string][] = [
-  ["laboratorio", "Laboratorio clínico", "laboratorio"],
-  ["clinica", "Clínica / IPS", "clinica"],
-  ["consultorio", "Consultorio médico / especialista", "consultorio"],
-  ["odontologia", "Odontología", "odontologia"],
-  ["estetica", "Medicina estética / spa", "estetica"],
-  ["auditoria", "Auditoría médica", "auditoria"],
-  ["salud", "Otro servicio de salud", "salud"],
-  ["belleza", "Belleza y cuidado personal", "general"],
-  ["confecciones", "Confecciones y moda", "general"],
-  ["calzado", "Calzado", "general"],
-  ["restaurantes", "Restaurante / comidas", "general"],
-  ["inmobiliaria", "Inmobiliaria", "general"],
-  ["educacion", "Educación / cursos", "general"],
-  ["tienda", "Tienda / comercio", "general"],
-  ["servicios", "Servicios profesionales", "general"],
-  ["otro", "Otro", "general"],
-];
+export const INTAKE_SECTORS: [id: string, label: string, businessType: string][] = SECTOR_CATALOG.map((x) => [x.id, x.label, x.id]);
 
 const str = (max: number) => z.string().trim().max(max).optional().default("");
 const list = <T extends z.ZodTypeAny>(item: T, max: number) => z.array(item).max(max).optional().default([]);
@@ -38,7 +22,7 @@ export const intakeSchema = z.object({
   // 1. Empresa
   business_name: z.string().trim().min(2, "Escribe el nombre de tu negocio").max(100),
   legal_name: str(150), nit: str(40),
-  sector: z.string().refine((v) => INTAKE_SECTORS.some(([id]) => id === v), "Elige el sector de tu negocio"),
+  sector: z.string().transform((v) => (v === "otro" ? "general" : v)).refine((v) => INTAKE_SECTORS.some(([id]) => id === v), "Elige el sector de tu negocio"),
   sector_other: str(80),
   country: z.enum(["CO", "VE", "EC", "MX", "OTRO"]).optional().default("CO"),
   city: z.string().trim().min(2, "Escribe la ciudad").max(80),
@@ -95,7 +79,7 @@ const EMOJIS: Record<Intake["emojis"], string> = { si: "Usa emojis con naturalid
 const DAY_ORDER = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
 export const sectorLabel = (d: Pick<Intake, "sector" | "sector_other">) =>
-  d.sector === "otro" && d.sector_other ? d.sector_other : INTAKE_SECTORS.find(([id]) => id === d.sector)?.[1] ?? d.sector;
+  (d.sector === "general" || d.sector === "otro") && d.sector_other ? d.sector_other : INTAKE_SECTORS.find(([id]) => id === d.sector)?.[1] ?? d.sector;
 
 export function hoursText(d: Intake): string {
   const days = DAY_ORDER.filter((x) => d.days.includes(x));
@@ -206,7 +190,8 @@ intakePublic.get("/api/public/intake/config", (_req, res) => {
   const st = site.get();
   res.json({
     agency: st.agency_name, whatsapp: st.agency_whatsapp,
-    sectors: INTAKE_SECTORS.map(([id, label]) => ({ id, label })),
+    sectors: SECTOR_CATALOG.map(({ id, label, group }) => ({ id, label, group })),
+    groups: GROUP_LABELS,
     plans: st.plans.map((p) => ({ name: p.name, price: p.price, price_usd: p.price_usd, setup: p.setup, setup_usd: p.setup_usd, conversations: p.conversations, tagline: p.tagline, highlight: p.highlight })),
   });
 });

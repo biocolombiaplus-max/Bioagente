@@ -1,4 +1,5 @@
 import type { Contact, Tenant } from "./db.js";
+import { findSector } from "./sector-catalog.js";
 
 const BUSINESS_LABELS: Record<string, string> = {
   laboratorio: "laboratorio clínico",
@@ -16,7 +17,7 @@ const BUSINESS_LABELS: Record<string, string> = {
  * para que Claude lo guarde en caché y cada respuesta sea más rápida y barata.
  */
 export function buildSystemPrompt(t: Tenant): string {
-  const kind = BUSINESS_LABELS[t.business_type] ?? t.business_type;
+  const kind = findSector(t.business_type)?.kind ?? BUSINESS_LABELS[t.business_type] ?? t.business_type;
   return `Eres ${t.agent_name}, el asistente oficial de WhatsApp de *${t.name}*, ${kind}.
 Atiendes a pacientes, clientes y empresas por WhatsApp en nombre de ${t.name}. Tu tono es ${t.tone}.
 

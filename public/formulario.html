@@ -128,10 +128,10 @@ textarea{min-height:100px;resize:vertical}
       <label>Nombre comercial <span class="req">*</span></label>
       <input name="business_name" placeholder="Ej: Laboratorio Clínico Vida" required maxlength="100">
       <label>Sector <span class="req">*</span></label>
-      <div class="chips" data-chips="sector" data-single></div>
+      <select id="sectorSel" aria-label="Sector"></select>
       <input name="sector_other" class="hide" placeholder="¿Cuál?" style="margin-top:8px" maxlength="80">
       <div class="g2">
-        <div><label>País <span class="req">*</span></label><select name="country"><option value="CO">🇨🇴 Colombia</option><option value="VE">🇻🇪 Venezuela</option><option value="EC">🇪🇨 Ecuador</option><option value="MX">🇲🇽 México</option><option value="OTRO">🌎 Otro</option></select></div>
+        <div><label>País <span class="req">*</span></label><select name="country"><option value="CO">Colombia</option><option value="VE">Venezuela</option><option value="EC">Ecuador</option><option value="MX">México</option><option value="OTRO">Otro país</option></select></div>
         <div><label>Ciudad <span class="req">*</span></label><input name="city" placeholder="Ej: Medellín" required maxlength="80"></div>
       </div>
       <label>¿Qué hace tu negocio? <span class="req">*</span></label>
@@ -155,11 +155,11 @@ textarea{min-height:100px;resize:vertical}
       <div class="g2">
         <div><label>Tu nombre <span class="req">*</span></label><input name="contact_name" autocomplete="name" required maxlength="100"></div>
         <div><label>Cargo <span class="op">(opcional)</span></label><input name="contact_role" placeholder="Ej: Gerente" maxlength="80"></div>
-        <div><label>Tu WhatsApp <span class="req">*</span></label><input name="contact_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej: 300 123 4567" required maxlength="25"></div>
+        <div><label>Tu WhatsApp <span class="req">*</span></label><input name="contact_phone" type="tel" data-cc="CO" inputmode="tel" autocomplete="tel" placeholder="Ej: 300 123 4567" required maxlength="25"></div>
         <div><label>Correo <span class="req">*</span></label><input name="contact_email" type="email" inputmode="email" autocomplete="email" required maxlength="150"></div>
       </div>
       <label>Número de WhatsApp donde responderá el asistente <span class="op">(si es otro)</span></label>
-      <input name="business_whatsapp" type="tel" inputmode="tel" placeholder="El número que tus clientes ya conocen" maxlength="30">
+      <input name="business_whatsapp" type="tel" data-cc="CO" inputmode="tel" placeholder="El número que tus clientes ya conocen" maxlength="30">
       <label>¿Ese número usa la app WhatsApp Business?</label>
       <div class="chips" data-chips="uses_wa_business" data-single data-options='[["si","Sí"],["no","No, WhatsApp normal"],["nose","No sé"]]'></div>
       <p class="hint">💡 Puedes seguir usando tu WhatsApp Business en el celular: el asistente trabaja al tiempo contigo.</p>
@@ -265,6 +265,7 @@ textarea{min-height:100px;resize:vertical}
   <button type="button" class="btn" id="next">Siguiente →</button>
 </div></div>
 
+<script src="/assets/phone-cc.js"></script>
 <script>
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -281,16 +282,24 @@ let cur = 0;
 const S = { sector: "", uses_wa_business: "nose", days: ["lunes", "martes", "miércoles", "jueves", "viernes"], delivery: "no", payment_methods: [], appointments: "no", tone: "cercano", emojis: "pocos", services: [{ name: "", price: "", details: "" }], faqs: [], plan: "" };
 
 const FAQ_SUGG = {
-  salud: [["¿Necesito orden médica?", ""], ["¿Atienden por EPS o prepagada?", ""], ["¿Debo ir en ayunas?", ""], ["¿En cuánto tiempo entregan resultados?", ""], ["¿Hacen toma de muestras a domicilio?", ""]],
+  laboratorio: [["¿Necesito orden médica?", ""], ["¿Atienden por EPS o prepagada?", ""], ["¿Debo ir en ayunas?", ""], ["¿En cuánto tiempo entregan resultados?", ""], ["¿Hacen toma de muestras a domicilio?", ""]],
+  salud: [["¿Cuánto vale la consulta?", ""], ["¿Atienden por EPS o prepagada?", ""], ["¿Tienen citas para esta semana?", ""], ["¿Atienden de forma virtual?", ""], ["¿Qué debo llevar a la cita?", ""]],
+  social: [["¿Cómo puedo donar?", ""], ["¿Cómo me inscribo como voluntario?", ""], ["¿Qué requisitos piden para recibir ayuda?", ""], ["¿Dónde están ubicados?", ""], ["¿Qué programas tienen?", ""]],
   general: [["¿Hacen envíos?", ""], ["¿Cuánto tarda la entrega?", ""], ["¿Tienen garantía?", ""], ["¿Venden al por mayor?", ""], ["¿Dónde están ubicados?", ""]],
 };
-const HEALTH = ["laboratorio", "clinica", "consultorio", "odontologia", "estetica", "auditoria", "salud"];
+const groupOf = (id) => (CFG.sectors.find((x) => x.id === id) || {}).group;
+function renderSectors() {
+  const sel = $("#sectorSel");
+  sel.innerHTML = `<option value="">— Elige el sector de tu negocio —</option>` + Object.entries(CFG.groups || {}).map(([g, gl]) =>
+    `<optgroup label="${esc(gl)}">${CFG.sectors.filter((x) => x.group === g).map((x) => `<option value="${esc(x.id)}" ${x.id === S.sector ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</optgroup>`).join("");
+  sel.onchange = () => { S.sector = sel.value; sel.classList.remove("bad"); toggles(); renderFaqSugg(); save(); };
+}
 
 // ---------- Chips ----------
 function renderChips() {
   $$("[data-chips]").forEach((box) => {
     const key = box.dataset.chips, single = box.hasAttribute("data-single");
-    const opts = key === "sector" ? CFG.sectors.map((s) => [s.id, s.label]) : JSON.parse(box.dataset.options).map((o) => (Array.isArray(o) ? o : [o, o]));
+    const opts = JSON.parse(box.dataset.options).map((o) => (Array.isArray(o) ? o : [o, o]));
     box.innerHTML = opts.map(([v, l]) => { const on = single ? S[key] === v : S[key].includes(v); const [t, sub] = l.split("|");
       return `<button type="button" data-v="${esc(v)}" class="${on ? "on" : ""}">${sub ? `<b>${esc(t)}</b><span>${esc(sub)}</span>` : esc(t)}</button>`; }).join("");
     box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const v = b.dataset.v;
@@ -299,7 +308,7 @@ function renderChips() {
   });
 }
 function toggles() {
-  F("sector_other").classList.toggle("hide", S.sector !== "otro");
+  F("sector_other").classList.toggle("hide", S.sector !== "general" && S.sector !== "otro");
   F("delivery_notes").classList.toggle("hide", S.delivery === "no");
   F("appointments_notes").classList.toggle("hide", S.appointments !== "si");
 }
@@ -317,7 +326,7 @@ function renderFaqs() {
     <label>Respuesta</label><textarea data-f="${i}" data-k="a" maxlength="1200" style="min-height:60px">${esc(f.a)}</textarea></div>`).join("");
 }
 function renderFaqSugg() {
-  const list = FAQ_SUGG[HEALTH.includes(S.sector) ? "salud" : "general"].filter(([q]) => !S.faqs.some((f) => f.q === q));
+  const list = FAQ_SUGG[S.sector === "laboratorio" ? "laboratorio" : groupOf(S.sector) === "salud" ? "salud" : groupOf(S.sector) === "social" ? "social" : "general"].filter(([q]) => !S.faqs.some((f) => f.q === q));
   $("#faqSugg").innerHTML = list.map(([q]) => `<button type="button" data-q="${esc(q)}">+ ${esc(q)}</button>`).join("");
 }
 document.addEventListener("input", (e) => {
@@ -349,7 +358,7 @@ function renderPlans() {
 function renderSum() {
   const v = (n) => F(n).value.trim();
   const sector = (CFG.sectors.find((s) => s.id === S.sector) || {}).label || "—";
-  const rows = [["Negocio", v("business_name")], ["Sector", S.sector === "otro" ? v("sector_other") || "Otro" : sector], ["Ciudad", v("city")], ["Contacto", v("contact_name")], ["WhatsApp", v("contact_phone")],
+  const rows = [["Negocio", v("business_name")], ["Sector", S.sector === "general" || S.sector === "otro" ? v("sector_other") || "Otro" : sector], ["Ciudad", v("city")], ["Contacto", v("contact_name")], ["WhatsApp", v("contact_phone")],
     ["Productos / servicios", S.services.filter((s) => s.name).length + (v("price_list") ? " + lista de precios" : "")], ["Preguntas frecuentes", S.faqs.filter((f) => f.q && f.a).length], ["Plan", S.plan]];
   $("#sum").innerHTML = rows.map(([k, x]) => `<div><span>${k}</span><b>${esc(x || "—")}</b></div>`).join("");
 }
@@ -366,13 +375,13 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (!d) return;
     Object.assign(S, d.S || {});
-    for (const [k, v] of Object.entries(d.form || {})) { const el = F(k); if (el && el.type !== "checkbox") el.value = v; }
+    for (const [k, v] of Object.entries(d.form || {})) { const el = F(k); if (el && el._ccSet) el._ccSet(v); else if (el && el.type !== "checkbox") el.value = v; }
     cur = Math.min(d.cur || 0, steps.length - 1);
     if (d.form?.business_name) toast("👋 Retomamos donde quedaste");
   } catch {}
 }
 $("#f").addEventListener("input", save);
-F("country").addEventListener("change", () => { renderPlans(); save(); });
+F("country").addEventListener("change", () => { const c = F("country").value; ["contact_phone", "business_whatsapp"].forEach((n) => F(n)._ccCountry?.(c)); renderPlans(); save(); });
 
 // ---------- Navegación y validación ----------
 const REQ = [["business_name", "sector", "city", "description"], ["contact_name", "contact_phone", "contact_email"], ["services"], [], [], ["consent"]];
@@ -391,7 +400,7 @@ function invalid(name) {
 function check(i) {
   for (const n of REQ[i]) if (invalid(n)) {
     $("#err").textContent = MSG[n];
-    const el = n === "sector" ? $("[data-chips=sector]") : n === "services" ? $("[data-k=name]") : F(n);
+    const el = n === "sector" ? $("#sectorSel") : n === "services" ? $("[data-k=name]") : F(n);
     if (el) { el.classList?.add("bad"); el.scrollIntoView({ behavior: "smooth", block: "center" }); if (el.focus && n !== "sector") el.focus({ preventScroll: true }); }
     return false;
   }
@@ -441,7 +450,7 @@ $("#next").onclick = async () => {
 (async () => {
   try { CFG = await (await fetch("/api/public/intake/config")).json(); } catch {}
   load();
-  renderChips(); toggles(); renderServices(); renderFaqs(); renderFaqSugg();
+  renderSectors(); renderChips(); toggles(); renderServices(); renderFaqs(); renderFaqSugg();
   go(cur);
 })();
 </script>

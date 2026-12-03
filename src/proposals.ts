@@ -7,7 +7,8 @@ import express, { type Request } from "express";
 import { addDays, billing, contracts, fmtMoney, site, today, token, webLeads } from "./agency.js";
 import { config } from "./config.js";
 import { db, tenants } from "./db.js";
-import { INTAKE_SECTORS, uniqueId } from "./intake.js";
+import { uniqueId } from "./intake.js";
+import { findSector, sectorGroup } from "./sector-catalog.js";
 import { sellers } from "./sellers.js";
 
 db.exec(`CREATE TABLE IF NOT EXISTS proposals (
@@ -115,7 +116,9 @@ export const proposals = {
 /** Convierte la propuesta en cliente (o actualiza el existente) y genera su contrato. */
 export function convert(p: Proposal, by: { name: string; doc: string }) {
   const pr = pricing(p);
-  const sectorRow = INTAKE_SECTORS.find(([id, label]) => id === p.sector || label === p.sector);
+  const found = findSector(p.sector);
+  const fallback = { salud: "salud", social: "fundacion", negocio: "general" }[sectorGroup(p.sector)];
+  const sectorRow: [string, string, string] | undefined = found ? [found.id, found.label, found.id] : p.sector ? [fallback, p.sector, fallback] : undefined;
   let tenantId = p.tenant_id;
   const tx = db.transaction(() => {
     if (!tenantId || !tenants.get(tenantId)) {
@@ -147,24 +150,36 @@ export function convert(p: Proposal, by: { name: string; doc: string }) {
 // ---------------- Página pública ----------------
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const fdate = (d: string) => new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const HEALTH = /salud|laborat|cl[ií]nic|consult|odont|m[eé]dic|ips|est[eé]tic|auditor/i;
 
 function page(p: Proposal): string {
   const st = site.get();
   const pr = pricing(p);
   const plan = st.plans.find((x) => x.name === p.plan);
-  const health = HEALTH.test(p.sector + " " + p.company);
+  const sec = findSector(p.sector);
+  const group = sectorGroup(p.sector || p.company);
+  const health = group === "salud", social = group === "social";
+  const lab = sec?.id === "laboratorio" || /laborat/i.test(p.sector + " " + p.company);
+  const who = health ? "paciente" : social ? "beneficiario o donante" : "cliente";
+  const place = health ? (lab ? "laboratorio" : sec?.kind?.split(" ")[0] ?? "consultorio") : social ? "organización" : "negocio";
   const money = (n: number) => fmtMoney(n, p.currency);
   const state = statusOf(p);
   const first = (p.contact_name || "").split(" ")[0];
   const bonuses = p.bonuses.split("\n").map((x) => x.trim()).filter(Boolean);
   const waText = encodeURIComponent(`Hola 👋 Revisé la propuesta ${number(p)} para ${p.company} y quiero conversar.`);
   const pains = health
-    ? [["⏰", "Pacientes que escriben de noche y en festivos", "y se van con otro laboratorio o consultorio si nadie responde."], ["🔁", "Las mismas preguntas todos los días", "“¿debo ir en ayunas?”, “¿cuánto vale?”, “¿ya están mis resultados?”."], ["📉", "Tu equipo atrapado en el celular", "en lugar de atender a los pacientes que están en la sede."]]
-    : [["⏰", "Clientes que escriben fuera de horario", "y compran a la competencia si nadie les contesta a tiempo."], ["🔁", "Las mismas preguntas todo el día", "precios, horarios, envíos, disponibilidad…"], ["📉", "Ventas que se enfrían", "porque la respuesta llegó horas después."]];
+    ? [["⏰", "Pacientes que escriben de noche y en festivos", "y agendan con otro profesional si nadie les responde a tiempo."], ["🔁", "Las mismas preguntas todos los días", lab ? "“¿debo ir en ayunas?”, “¿cuánto vale?”, “¿ya están mis resultados?”." : "“¿cuánto vale la consulta?”, “¿tienen cita hoy?”, “¿atienden por EPS o prepagada?”."], ["📉", "Tu equipo atrapado en el celular", "en lugar de atender a los pacientes que están en consulta."]]
+    : social
+      ? [["⏰", "Personas que escriben y nadie alcanza a responder", "beneficiarios, voluntarios y donantes que se quedan sin respuesta."], ["🔁", "Las mismas preguntas todo el día", "requisitos, horarios, programas, cómo donar o ser voluntario."], ["📉", "Un equipo pequeño con mucho trabajo", "que pierde horas en el celular en lugar de servir a la comunidad."]]
+      : [["⏰", "Clientes que escriben fuera de horario", "y compran a la competencia si nadie les contesta a tiempo."], ["🔁", "Las mismas preguntas todo el día", "precios, horarios, envíos, disponibilidad…"], ["📉", "Ventas que se enfrían", "porque la respuesta llegó horas después."]];
   const features = health
-    ? [["💬", "Responde al instante 24/7", "Precios, horarios, sedes y convenios, con el tono de tu marca."], ["🧪", "Indicaciones de preparación", "Ayuno, toma de muestras y requisitos de cada examen, sin errores."], ["📅", "Agenda citas y domicilios", "Toma los datos y le avisa a tu equipo en tiempo real."], ["📄", "Resultados y seguimiento", "Avisa cuando los resultados están listos y cómo consultarlos."], ["👩‍⚕️", "Pasa a un humano cuando importa", "Urgencias, quejas o casos especiales llegan directo a tu equipo."], ["🔒", "Datos protegidos", "API oficial de Meta y tratamiento de datos según la Ley 1581."]]
-    : [["💬", "Responde al instante 24/7", "Precios, catálogo, horarios y envíos, con el tono de tu marca."], ["🛒", "Convierte conversaciones en ventas", "Recomienda productos y lleva al cliente hasta el pedido."], ["📅", "Agenda citas y reservas", "Toma los datos y le avisa a tu equipo en tiempo real."], ["🔁", "Seguimiento y recordatorios", "Mensajes oficiales para recuperar clientes y confirmar citas."], ["🙋", "Pasa a un humano cuando importa", "Quejas, pedidos grandes o casos especiales llegan a tu equipo."], ["🔒", "Sin riesgo de bloqueos", "API oficial de WhatsApp (Meta), no herramientas piratas."]];
+    ? [["💬", "Responde al instante 24/7", "Precios, horarios, sedes, especialidades y convenios, con el tono de tu marca."],
+       lab ? ["🧪", "Indicaciones de preparación", "Ayuno, toma de muestras y requisitos de cada examen, sin errores."] : ["📋", "Indicaciones antes de la cita", "Qué traer, cómo prepararse, duración y recomendaciones de cada servicio."],
+       ["📅", "Agenda citas y controles", "Toma los datos y le avisa a tu equipo en tiempo real."],
+       lab ? ["📄", "Resultados y seguimiento", "Avisa cuando los resultados están listos y cómo consultarlos."] : ["🔔", "Recordatorios y seguimiento", "Confirma citas y reduce las inasistencias con mensajes oficiales."],
+       ["👩‍⚕️", "Pasa a un humano cuando importa", "Urgencias, quejas o casos especiales llegan directo a tu equipo."], ["🔒", "Datos protegidos", "API oficial de Meta y tratamiento de datos según la Ley 1581."]]
+    : social
+      ? [["💬", "Responde al instante 24/7", "Programas, requisitos, horarios y ubicación, con calidez."], ["🙌", "Voluntarios y donantes", "Explica cómo donar o sumarse y registra a los interesados."], ["📝", "Inscripciones y citas", "Toma los datos de beneficiarios y le avisa a tu equipo."], ["📣", "Campañas y convocatorias", "Mensajes oficiales para eventos, jornadas y rendición de cuentas."], ["🙋", "Pasa a una persona cuando importa", "Casos sensibles o urgentes llegan directo a tu equipo."], ["🔒", "Datos protegidos", "API oficial de Meta y tratamiento de datos según la Ley 1581."]]
+      : [["💬", "Responde al instante 24/7", "Precios, catálogo, horarios y envíos, con el tono de tu marca."], ["🛒", "Convierte conversaciones en ventas", "Recomienda productos y lleva al cliente hasta el pedido."], ["📅", "Agenda citas y reservas", "Toma los datos y le avisa a tu equipo en tiempo real."], ["🔁", "Seguimiento y recordatorios", "Mensajes oficiales para recuperar clientes y confirmar citas."], ["🙋", "Pasa a un humano cuando importa", "Quejas, pedidos grandes o casos especiales llegan a tu equipo."], ["🔒", "Sin riesgo de bloqueos", "API oficial de WhatsApp (Meta), no herramientas piratas."]];
   const other = st.plans.filter((x) => x.name !== p.plan);
   const priceOf = (x: (typeof st.plans)[number]) => (p.currency === "USD" ? x.price_usd : x.price);
 
@@ -224,8 +239,8 @@ tr.total td{border:0;font-size:1.2rem;font-weight:800;padding-top:1rem}tr.save t
 .ok{background:#e3f7ee;border:1.5px solid var(--brand);border-radius:20px;padding:22px;text-align:center}
 .err{color:#c0262d;font-weight:700;margin-top:.6rem;min-height:1.2em}
 .bar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;justify-content:center;padding:12px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
-@media (max-width:640px){.bar{gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}.bar .btn{padding:.75rem .7rem;font-size:.86rem;flex:1;white-space:nowrap}.bar .lg{display:none}.bar .mo{display:inline}}
 .bar .mo{display:none}
+@media (max-width:640px){.bar{gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}.bar .btn{padding:.75rem .7rem;font-size:.86rem;flex:1;white-space:nowrap}.bar .lg{display:none}.bar .mo{display:inline}}
 .print-only{display:none}
 footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line)}
 /* PDF */
@@ -247,18 +262,18 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
 <section class="letter">
   <p class="kicker">Una propuesta pensada para ti</p>
   <p>${first ? `Hola ${esc(first)},` : "Hola,"}</p>
-  ${(p.intro || `Gracias por el espacio para conocer ${p.company}. Preparamos esta propuesta para que tu equipo deje de perder tiempo respondiendo las mismas preguntas y ningún ${health ? "paciente" : "cliente"} se quede sin respuesta, a cualquier hora.`).split("\n").filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join("")}
+  ${(p.intro || `Gracias por el espacio para conocer ${p.company}. Preparamos esta propuesta para que tu equipo deje de perder tiempo respondiendo las mismas preguntas y ningún ${who} se quede sin respuesta, a cualquier hora.`).split("\n").filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join("")}
   <div class="sign">${esc(st.agency_name)}<small>${esc([st.agency_whatsapp && "WhatsApp +" + st.agency_whatsapp, st.agency_email].filter(Boolean).join(" · "))}</small></div>
 </section>
 
 <section style="background:var(--soft)">
-  <p class="kicker">El reto</p><h2>Cada mensaje sin responder es ${health ? "un paciente" : "una venta"} que se va</h2>
-  <p class="lead">El 80% de los ${health ? "pacientes" : "clientes"} elige al primero que le responde. Hoy eso depende de que alguien esté pendiente del celular.</p>
+  <p class="kicker">El reto</p><h2>Cada mensaje sin responder es ${health ? "un paciente" : social ? "una persona" : "una venta"} que se va</h2>
+  <p class="lead">${social ? "Quien escribe y no recibe respuesta pierde la confianza." : `El 80% de los ${health ? "pacientes" : "clientes"} elige al primero que le responde.`} Hoy eso depende de que alguien esté pendiente del celular.</p>
   <div class="grid3">${pains.map(([i, b, s]) => `<div class="pain"><i>${i}</i><b>${b}</b><span>${s}</span></div>`).join("")}</div>
 </section>
 
 <section class="pb">
-  <p class="kicker">La solución</p><h2>Un asistente que conoce tu ${health ? "laboratorio" : "negocio"} y responde como tú</h2>
+  <p class="kicker">La solución</p><h2>Un asistente que conoce tu ${esc(place)} y responde como tú</h2>
   <p class="lead">Entrenado con tu información: servicios, precios, horarios, preguntas frecuentes y políticas. Funciona sobre tu mismo número de WhatsApp.</p>
   <div class="grid3">${features.map(([i, b, s]) => `<div class="feat"><i>${i}</i><b>${b}</b><span>${s}</span></div>`).join("")}</div>
 </section>

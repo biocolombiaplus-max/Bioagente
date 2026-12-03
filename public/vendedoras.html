@@ -81,7 +81,7 @@ nav.bottom button.on{color:var(--brand);background:var(--okbg)}
     <form id="regForm">
       <label>Nombre completo</label><input name="name" required maxlength="80" autocomplete="name">
       <label>Correo (será tu usuario)</label><input name="email" type="email" required autocomplete="email">
-      <label>WhatsApp</label><input name="phone" type="tel" required placeholder="300 123 4567" autocomplete="tel">
+      <label>WhatsApp</label><input name="phone" type="tel" data-cc="CO" required placeholder="300 123 4567" autocomplete="tel">
       <label>Crea tu clave (mínimo 8 caracteres)</label><input name="password" type="password" required minlength="8" autocomplete="new-password">
       <label>Ciudad</label><input name="city" maxlength="60">
       <label>País</label><select name="country"><option>Colombia</option><option>Venezuela</option><option>Ecuador</option><option>México</option><option>Otro</option></select>
@@ -123,6 +123,7 @@ nav.bottom button.on{color:var(--brand);background:var(--okbg)}
 </main>
 </div>
 
+<script src="/assets/phone-cc.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -276,7 +277,7 @@ function renderProfile() {
   const s = ME.seller;
   $("#v-profile").innerHTML = `<div class="card"><h2>👤 Mis datos</h2><form id="pf">
     <label>Nombre</label><input value="${esc(s.name)}" disabled><label>Correo (usuario)</label><input value="${esc(s.email)}" disabled>
-    <label>WhatsApp</label><input name="phone" value="${esc(s.phone)}"><label>Ciudad</label><input name="city" value="${esc(s.city)}">
+    <label>WhatsApp</label><input name="phone" type="tel" data-cc="CO" value="${esc(s.phone)}"><label>Ciudad</label><input name="city" value="${esc(s.city)}">
     <label>Redes</label><input name="social" value="${esc(s.social)}"><label>¿Cómo te pagamos?</label><input name="payout" value="${esc(s.payout)}">
     <p><button class="btn">Guardar</button></p></form></div>
   <div class="card"><h2>🔒 Cambiar clave</h2><form id="pw"><label>Clave actual</label><input name="current" type="password" required><label>Nueva clave (mínimo 8)</label><input name="password" type="password" minlength="8" required><p><button class="btn dark">Cambiar clave</button></p></form></div>`;

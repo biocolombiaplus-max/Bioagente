@@ -201,6 +201,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 
 <div id="drawer"></div>
 
+<script src="/assets/phone-cc.js"></script>
 <script>
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -355,11 +356,22 @@ document.addEventListener("click", (e) => {
 });
 
 // ----- Drawer de cliente -----
-const SECTORS = ["Salud", "Laboratorio clínico", "Confecciones", "Calzado", "Textil", "Belleza y estética", "Restaurantes", "Inmobiliaria", "Educación", "Otro"];
+// Catálogo de sectores (salud, fundaciones y negocios), el mismo del formulario de alta
+let CATALOG = { sectors: [], groups: {} };
+const CATALOG_READY = fetch("/api/public/intake/config").then((r) => r.json()).then((j) => (CATALOG = { sectors: j.sectors || [], groups: j.groups || {} })).catch(() => {});
+const SECTORS = [];
+const sectorOf = (v) => CATALOG.sectors.find((x) => x.id === v || x.label.toLowerCase() === String(v || "").toLowerCase());
+/** Selector de sector agrupado. by = "label" (se guarda el nombre) o "id" (tipo de negocio del asistente). */
+function sectorField(name, label, val, by = "label") {
+  const cur = sectorOf(val), v = cur ? cur[by] : val || "";
+  const groups = Object.entries(CATALOG.groups).map(([g, gl]) => `<optgroup label="${esc(gl)}">${CATALOG.sectors.filter((x) => x.group === g).map((x) => `<option value="${esc(x[by])}" ${x[by] === v ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</optgroup>`).join("");
+  const legacy = v && !cur ? `<option value="${esc(v)}" selected>${esc(v)}</option>` : "";
+  return `<div><label>${label}</label><select name="${name}"><option value="">— Elige el sector —</option>${legacy}${groups}</select></div>`;
+}
 function field(name, label, val, type = "text", extra = "") {
   if (type === "area") return `<div class="full"><label>${label}</label><textarea name="${name}" ${extra}>${esc(val)}</textarea></div>`;
   if (Array.isArray(type)) return `<div><label>${label}</label><select name="${name}">${type.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(val ?? "") ? "selected" : ""}>${esc(l)}</option>`; }).join("")}</select></div>`;
-  return `<div><label>${label}</label><input name="${name}" type="${type}" value="${esc(val)}" ${extra}></div>`;
+  return `<div><label>${label}</label><input name="${name}" type="${type}" value="${esc(val)}" ${type === "tel" ? 'data-cc="CO"' : ""} ${extra}></div>`;
 }
 
 async function openClient(id, tab = "data") {
@@ -377,6 +389,7 @@ async function openClient(id, tab = "data") {
 }
 
 async function renderTab(c, tab) {
+  await CATALOG_READY;
   const body = $("#dBody"), isNew = !c, b = c?.billing || { plan: "Pro", grace_days: 3, auto_suspend: 1 };
   const planOpts = (SITE.plans || []).map((p) => p.name);
   if (tab === "data") {
@@ -386,10 +399,10 @@ async function renderTab(c, tab) {
       ${field("legal_name", "Razón social", b.legal_name)}${field("nit", "NIT / C.C.", b.nit)}
       ${field("contact_name", "Nombre del contacto", b.contact_name)}${field("contact_phone", "WhatsApp del contacto (cobros)", b.contact_phone, "tel")}
       ${field("contact_email", "Correo", b.contact_email, "email")}${field("city", "Ciudad", b.city)}
-      ${field("sector", "Sector", b.sector, ["", ...SECTORS])}
+      ${sectorField("sector", "Sector", b.sector)}
       ${field("seller_id", "Vendedora que trajo al cliente", b.seller_id ?? "", [["", "— Ninguna (venta directa)"], ...SELLERS.map((s) => [s.id, `${s.name} · ${s.code}`])])}
       ${field("plan", "Plan", b.plan, [...new Set([...planOpts, b.plan].filter(Boolean))])}
-      ${field("currency", "Moneda", b.currency || "COP", [["COP", "🇨🇴 Pesos colombianos (COP)"], ["USD", "💵 Dólares (USD) · Venezuela, Ecuador, México"]])}
+      ${field("currency", "Moneda", b.currency || "COP", [["COP", "Pesos colombianos (COP) · Colombia"], ["USD", "Dólares (USD) · Venezuela, Ecuador, México"]])}
       ${field("monthly_price", "Mensualidad", b.monthly_price || (SITE.plans.find((p) => p.name === b.plan)?.price ?? 0), "number", 'min="0" step="1000"')}
       ${field("setup_fee", "Valor de configuración", b.setup_fee || 0, "number", 'min="0" step="1000"')}
       ${field("promo_price", "Mensualidad con descuento (opcional)", b.promo_price ?? "", "number", 'min="0" step="1000"')}${field("promo_until", "Descuento válido hasta", b.promo_until, "date")}
@@ -418,7 +431,7 @@ async function renderTab(c, tab) {
       billing.platform_cost = billing.platform_cost === "" || billing.platform_cost == null ? null : Number(billing.platform_cost);
       try {
         const id = isNew ? f.id : c.id;
-        await post("/agency/clients", { id, name: f.name, ...(isNew ? { business_type: f.sector === "Salud" || f.sector === "Laboratorio clínico" ? "salud" : "general" } : {}), billing });
+        await post("/agency/clients", { id, name: f.name, ...(isNew ? { business_type: sectorOf(f.sector)?.id || "general" } : {}), billing });
         toast("✓ Guardado"); await refresh(); openClient(id, isNew ? "wa" : "data");
       } catch (err) { toast("✖ " + err.message); }
     };
@@ -559,7 +572,7 @@ async function renderTab(c, tab) {
 
   if (tab === "agent") {
     body.innerHTML = `<form id="fAg"><div class="grid2">
-      ${field("agent_name", "Nombre del asistente", c.agent_name)}${field("business_type", "Tipo de negocio", c.business_type, ["salud", "laboratorio", "clinica", "consultorio", "odontologia", "estetica", "auditoria", "general"])}
+      ${field("agent_name", "Nombre del asistente", c.agent_name)}${sectorField("business_type", "Tipo de negocio (cómo se presenta el asistente)", c.business_type, "id")}
       ${field("tone", "Tono", c.tone)}${field("business_hours", "Horario", c.business_hours)}${field("address", "Dirección", c.address)}${field("website", "Sitio web", c.website)}
       ${field("privacy_url", "URL política de datos", c.privacy_url)}${field("notify_webhook", "Webhook de avisos (n8n/Make/Zapier)", c.notify_webhook)}
       ${field("provider", "Motor de IA", c.provider || "", [["", "Predeterminado del servidor"], ["gemini", "Gemini (Google)"], ["claude", "Claude (Anthropic)"]])}${field("model", "Modelo (opcional)", c.model)}
@@ -819,7 +832,8 @@ $("#propRows").addEventListener("click", async (e) => {
 });
 $("#newProposal").onclick = () => openProposal(null);
 
-function openProposal(p, prefill = {}) {
+async function openProposal(p, prefill = {}) {
+  await CATALOG_READY;
   const v = { plan: (SITE.plans.find((x) => x.highlight) || SITE.plans[0] || {}).name, currency: "COP", discount_pct: 0, discount_months: 3, setup_discount_pct: 0, bonuses: "", intro: "", valid_days: 15, ...prefill, ...(p || {}) };
   const planOf = (n) => SITE.plans.find((x) => x.name === n) || {};
   if (v.base_monthly == null) { const pl = planOf(v.plan); v.base_monthly = v.currency === "USD" ? pl.price_usd : pl.price; v.base_setup = v.currency === "USD" ? pl.setup_usd : pl.setup; }
@@ -832,13 +846,13 @@ function openProposal(p, prefill = {}) {
       <div class="grid2">
         ${field("tenant_id", "Cliente existente (opcional)", v.tenant_id || "", [["", "— Nuevo prospecto —"], ...CLIENTS.map((c) => [c.id, c.name])])}
         ${field("seller_id", "Vendedora (opcional)", v.seller_id || "", [["", "— Venta directa —"], ...SELLERS.map((s) => [s.id, `${s.name} · ${s.code}`])])}
-        ${field("company", "Empresa / negocio", v.company, "text", "required")}${field("sector", "Sector", v.sector || "", ["", ...SECTORS])}
+        ${field("company", "Empresa / negocio", v.company, "text", "required")}${sectorField("sector", "Sector", v.sector || "")}
         ${field("contact_name", "Nombre del contacto", v.contact_name)}${field("contact_role", "Cargo", v.contact_role)}
         ${field("phone", "WhatsApp", v.phone, "tel")}${field("email", "Correo", v.email, "email")}${field("city", "Ciudad", v.city)}
       </div>
       <h3 style="margin:1.4rem 0 .3rem">💼 Plan y precio</h3>
       <div class="grid2">
-        ${field("plan", "Plan", v.plan, SITE.plans.map((x) => x.name))}${field("currency", "Moneda", v.currency, [["COP", "🇨🇴 Pesos (COP)"], ["USD", "💵 Dólares (USD)"]])}
+        ${field("plan", "Plan", v.plan, SITE.plans.map((x) => x.name))}${field("currency", "Moneda", v.currency, [["COP", "Pesos colombianos (COP)"], ["USD", "Dólares (USD)"]])}
         ${field("base_monthly", "Mensualidad normal", v.base_monthly, "number", 'min="0" step="1000"')}${field("base_setup", "Configuración normal", v.base_setup, "number", 'min="0" step="1000"')}
       </div>
       <h3 style="margin:1.4rem 0 .3rem">🎁 Descuentos</h3>
@@ -866,7 +880,8 @@ function openProposal(p, prefill = {}) {
   const fillPlan = () => { const pl = planOf(f.plan.value), usd = f.currency.value === "USD"; f.base_monthly.value = usd ? pl.price_usd || 0 : pl.price || 0; f.base_setup.value = usd ? pl.setup_usd || 0 : pl.setup || 0; sum(); };
   f.plan.onchange = fillPlan; f.currency.onchange = fillPlan; f.oninput = sum;
   f.tenant_id.onchange = () => { const c = byId(f.tenant_id.value); if (!c) return; const b = c.billing;
-    f.company.value = c.name; f.contact_name.value = b.contact_name || ""; f.phone.value = b.contact_phone || ""; f.email.value = b.contact_email || ""; f.city.value = b.city || "";
+    f.company.value = c.name; f.contact_name.value = b.contact_name || ""; f.phone._ccSet ? f.phone._ccSet(b.contact_phone || "") : (f.phone.value = b.contact_phone || "");
+    if (b.sector) f.sector.value = sectorOf(b.sector)?.label || b.sector; f.email.value = b.contact_email || ""; f.city.value = b.city || "";
     if (b.currency) f.currency.value = b.currency; if (b.seller_id) f.seller_id.value = b.seller_id; fillPlan(); };
   f.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     const box = b.closest("[data-chips]"); if (box) { f[box.dataset.chips].value = b.dataset.v; sum(); }
