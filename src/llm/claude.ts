@@ -26,7 +26,7 @@ export const claudeProvider: Provider = async ({ tenant, system, turnContext, hi
     } else if (mime.startsWith("audio/")) voice = true;
   }
   if (blocks.length || voice) {
-    const note = voice ? "\n[Envió una nota de voz que no puedes escuchar: pide amablemente que lo escriba en texto]" : "";
+    const note = voice && !/🎙️/.test(String(last.content)) ? "\n[Envió una nota de voz que no puedes escuchar: pide amablemente que lo escriba en texto]" : "";
     last.content = [...blocks, { type: "text", text: (last.content as string) + note }];
   }
   // Contexto dinámico como mensaje de sistema al final => no rompe la caché del prompt

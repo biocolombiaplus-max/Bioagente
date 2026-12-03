@@ -338,7 +338,7 @@ async function openChat(cid, silent) {
     if (dl !== lastDay) { html += `<div class="day">${dayLabel(d)}</div>`; lastDay = dl; lastSide = ""; }
     const side = m.direction === "in" ? "in" : "out", firstB = side !== lastSide; lastSide = side;
     const who = side === "out" ? (m.sender === "bot" ? '<span class="who bot">🤖 Asistente IA</span>' : m.sender === "human" ? '<span class="who hum">👤 Equipo</span>' : '<span class="who sys">Mensaje automático</span>') : "";
-    const body = m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : fmt(m.body.replace(/^\[(Imagen enviada|Video enviado)\]\s*/, ""));
+    const body = m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : fmt(m.body.replace(/^\[(Imagen enviada|Video enviado|Nota de voz)\]\s*/, ""));
     html += `<div class="b ${side} ${firstB ? "first" : ""}">${who}${mediaHtml(m)}${body}<span class="meta">${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}${side === "out" ? TICK(m.status) : ""}</span></div>`;
   }
   if (box.__html !== html || first) { box.__html = html; box.innerHTML = html; hydrateMedia(box); }

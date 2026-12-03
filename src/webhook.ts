@@ -2,6 +2,7 @@ import { runAgent } from "./agent.js";
 import { config } from "./config.js";
 import { contacts, db, messages, tenants, type Contact, type Tenant } from "./db.js";
 import { wa } from "./whatsapp.js";
+import { saveUnderstanding, understandMedia } from "./media-ai.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(alta|start|suscribir(me)?)\s*[.!]*\s*$/i;
@@ -10,7 +11,7 @@ interface Pending {
   tenant: Tenant;
   contact: Contact;
   lastMessageId: string;
-  media: { id: string; mimeType: string }[]; // fotos / audios / PDF del bloque de mensajes (máx. 4)
+  media: { id: string; mimeType: string; waId?: string }[]; // fotos / audios / PDF del bloque de mensajes (máx. 4)
   timer: NodeJS.Timeout;
 }
 const pending = new Map<number, Pending>();
@@ -65,20 +66,27 @@ async function respond(p: Pending): Promise<void> {
     contact = contacts.get(contact.id)!;
     console.log(`[${tenant.id}] el equipo no respondió a ${contact.wa_id} en ${AUTO_RESUME_MINUTES} min: el asistente retoma el chat`);
   }
-  if (contact.bot_paused) return;
+  const willReply = !contact.bot_paused;
+  if (willReply) await wa.markReadAndTyping(tenant, p.lastMessageId); // "escribiendo…" mientras procesa
 
-  await wa.markReadAndTyping(tenant, p.lastMessageId);
-
-  // Fotos, PDF y notas de voz del bloque: la IA los ve / escucha (video y stickers no se envían a la IA)
-  const attachments: { data: Buffer; mimeType: string }[] = [];
-  for (const md of p.media.filter((x) => /^(image\/(?!webp)|application\/pdf|audio\/)/.test(x.mimeType)).slice(-4)) {
+  // Fotos, PDF y notas de voz del bloque: se descargan, se transcriben / describen y se guardan en el chat
+  // (también si atiende una persona, para que lea la transcripción). Video y stickers no se envían a la IA.
+  const items = p.media.filter((x) => /^(image\/(?!webp)|application\/pdf|audio\/)/.test(x.mimeType)).slice(-4);
+  const files: ({ data: Buffer; mimeType: string } | null)[] = items.map(() => null);
+  await Promise.all(items.map(async (md, i) => {
     try {
       const f = await wa.downloadMedia(tenant, md.id);
-      if (f.data.length <= 15 * 1024 * 1024) attachments.push({ data: f.data, mimeType: f.mimeType || md.mimeType });
+      if (f.data.length > 15 * 1024 * 1024) return;
+      const file = { data: f.data, mimeType: f.mimeType || md.mimeType };
+      files[i] = file;
+      const text = await Promise.race([understandMedia(tenant, file), new Promise<null>((r) => setTimeout(() => r(null), 12_000))]);
+      if (text && md.waId) saveUnderstanding(md.waId, file.mimeType, text);
     } catch (e) {
       console.warn(`[${tenant.id}] no se pudo descargar media:`, (e as Error).message);
     }
-  }
+  }));
+  const attachments = files.filter((f): f is { data: Buffer; mimeType: string } => !!f); // en el orden en que llegaron
+  if (!willReply) return;
 
   const result = await runAgent(tenant, contact, attachments);
   if (result.reply) {
@@ -120,7 +128,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   if (prev) clearTimeout(prev.timer);
   const entry: Pending = {
     tenant, contact, lastMessageId: m.id,
-    media: [...(prev?.media ?? []), ...(media ? [media] : [])].slice(-4),
+    media: [...(prev?.media ?? []), ...(media ? [{ ...media, waId: m.id }] : [])].slice(-4),
     timer: setTimeout(() => {
       pending.delete(contact.id);
       void serial(contact.id, () => respond(entry));

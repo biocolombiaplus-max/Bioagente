@@ -38,6 +38,11 @@ function startMock(): Promise<number> {
     }
     if (req.url?.includes(":generateContent")) {
       geminiCalls.push({ url: req.url, body, key: req.headers["x-goog-api-key"] });
+      // Transcripción / descripción de archivos (sin herramientas ni JSON)
+      if (!body.tools && body.generationConfig?.responseMimeType !== "application/json" && body.contents?.[0]?.parts?.some((p: any) => p.inlineData)) {
+        const audio = body.contents[0].parts.some((p: any) => p.inlineData?.mimeType?.startsWith("audio/"));
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: audio ? "Hola, ¿tienen la sandalia en talla 38?" : "Sandalia de tacón bajo color nude con tiras cruzadas" }] }, finishReason: "STOP" }] }));
+      }
       if (body.generationConfig?.responseMimeType === "application/json") {
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ respuestas: ["¡Hola! Sí tenemos ese modelo 👟", "Claro, ¿qué talla buscas?", "¿Te lo separo para hoy?"] }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 20 } }));
       }
@@ -317,13 +322,17 @@ test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar
     await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
   }
   await wait(2000);
-  const call = geminiCalls.slice(before).find((c) => !c.body.generationConfig?.responseMimeType);
+  const call = geminiCalls.slice(before).find((c) => c.body.tools);
   assert.ok(call, "la IA respondió");
   const parts = call.body.contents.at(-1).parts.filter((p: any) => p.inlineData);
   assert.deepEqual(parts.map((p: any) => p.inlineData.mimeType), ["image/jpeg", "image/jpeg", "audio/ogg"], "2 fotos y la nota de voz");
   const list = await (await adminFetch("/tenants/zapatos/contacts")).json();
   const msgs = (await (await adminFetch(`/tenants/zapatos/contacts/${list[0].id}/messages`)).json()).messages;
   const img = msgs.find((m: any) => m.type === "image");
+  // Transcripción y descripción guardadas en el chat (para el equipo y para que el asistente no pierda el hilo)
+  assert.match(msgs.find((m: any) => m.type === "audio").body, /🎙️ «Hola, ¿tienen la sandalia en talla 38\?»/);
+  assert.match(img.body, /🖼️ \(Sandalia de tacón bajo/);
+  assert.match(call.body.contents.map((c: any) => c.parts.map((p: any) => p.text ?? "").join(" ")).join(" "), /talla 38/, "la IA recibe la transcripción en el historial");
   assert.ok(img.media_id);
   const file = await adminFetch(`/tenants/zapatos/messages/${img.id}/media`);
   assert.equal(file.status, 200); assert.equal(file.headers.get("content-type"), "image/jpeg");

@@ -192,7 +192,7 @@ async function openChat(cid, silent) {
   tb.onclick = async () => { await api(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { method: "POST", body: JSON.stringify({ paused: !c.bot_paused }) }); refresh(); };
   $("#sendForm").classList.toggle("hide", !r.window_open);
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  const html = r.messages.map((m) => `<div class="b ${m.direction} ${m.sender === "human" ? "human" : ""}">${mediaHtml(m)}${m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : esc(m.body.replace(/^\[(Imagen enviada|Video enviado)\]\s*/, ""))}<small>${m.sender === "bot" ? "IA" : m.sender === "human" ? "Asesor" : m.sender === "system" ? "Sistema" : ""} · ${esc(m.created_at)} ${m.status ? "· " + esc(m.status) : ""}</small></div>`).join("");
+  const html = r.messages.map((m) => `<div class="b ${m.direction} ${m.sender === "human" ? "human" : ""}">${mediaHtml(m)}${m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : esc(m.body.replace(/^\[(Imagen enviada|Video enviado|Nota de voz)\]\s*/, ""))}<small>${m.sender === "bot" ? "IA" : m.sender === "human" ? "Asesor" : m.sender === "system" ? "Sistema" : ""} · ${esc(m.created_at)} ${m.status ? "· " + esc(m.status) : ""}</small></div>`).join("");
   if (box.__html !== html || box.__cid !== cid) { box.__html = html; box.__cid = cid; box.innerHTML = html; hydrateMedia(box); }
   if (!silent || atBottom) box.scrollTop = box.scrollHeight;
   aiSuggest(c, r);
