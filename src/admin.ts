@@ -175,13 +175,14 @@ admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...s
 admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
   const t = res.locals.tenant as Tenant & { reply_scope?: string };
   const scope = req.body?.reply_scope;
-  if (scope !== undefined && !["all", "new", "ads"].includes(scope)) return res.status(400).json({ error: "Opción inválida" });
+  if (scope !== undefined && !["all", "new", "leads", "ads"].includes(scope)) return res.status(400).json({ error: "Opción inválida" });
   if (scope !== undefined) {
     // Al elegir "solo nuevas", las conversaciones que ya existían quedan como antiguas desde este momento
-    db.prepare("UPDATE tenants SET reply_scope = ?, new_since = CASE WHEN ? = 'new' AND (reply_scope != 'new' OR new_since IS NULL) THEN datetime('now') ELSE new_since END WHERE id = ?").run(scope, scope, t.id);
+    db.prepare("UPDATE tenants SET reply_scope = ?, new_since = CASE WHEN ? IN ('new','leads') AND (reply_scope NOT IN ('new','leads') OR new_since IS NULL) THEN datetime('now') ELSE new_since END WHERE id = ?").run(scope, scope, t.id);
   }
   if (req.body?.mark_read !== undefined) db.prepare("UPDATE tenants SET mark_read = ? WHERE id = ?").run(req.body.mark_read ? 1 : 0, t.id);
-  const r = db.prepare("SELECT reply_scope, new_since, mark_read FROM tenants WHERE id = ?").get(t.id);
+  if (req.body?.lead_keywords !== undefined) db.prepare("UPDATE tenants SET lead_keywords = ? WHERE id = ?").run(String(req.body.lead_keywords).slice(0, 2000), t.id);
+  const r = db.prepare("SELECT reply_scope, new_since, mark_read, lead_keywords FROM tenants WHERE id = ?").get(t.id);
   res.json(r);
 });
 

@@ -487,3 +487,21 @@ test("solo conversaciones nuevas: historial de Kapso, contactos importados y opc
   assert.equal(repliedTo("573160000013", from), false, "no llegó desde un anuncio");
   await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "all" }) });
 });
+
+test("clientes nuevos de redes: responde a 'vengo de Instagram' y no a clientes antiguos ni mensajes sueltos", async () => {
+  const send = (b: string) => fetch(base + "/webhook/kapso", { method: "POST", body: b, headers: { "x-webhook-signature": crypto.createHmac("sha256", crypto.createHmac("sha256", "a".repeat(64)).update("kapso-webhook").digest("hex")).update(b).digest("hex") } });
+  const repliedTo = (n: string, from: number) => graphCalls.slice(from).some((c) => c.body?.to === n && c.body.type === "text");
+  await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "leads" }) });
+  await wait(1100);
+  const from = graphCalls.length, g0 = geminiCalls.length;
+  await send(inbound("wamid.l1", "hola diany vengo de Instagram me interesa este modelo 🤎", "777", "573170000001")); // nuevo de Instagram
+  await send(inbound("wamid.l2", "Aparto?", "777", "573170000002"));                                                 // mensaje suelto
+  await send(inbound("wamid.l3", "Hola vengo de Instagram, ¿precio?", "777", "573160000009"));                       // ya conversaba (Kapso)
+  await wait(1800);
+  assert.equal(repliedTo("573170000001", from), true, "lead nuevo de Instagram");
+  assert.equal(repliedTo("573170000002", from), false, "sin intención de compra: lo atiende el equipo");
+  assert.equal(repliedTo("573160000009", from), false, "cliente antiguo aunque diga Instagram");
+  const prompt = JSON.stringify(geminiCalls.slice(g0).filter((c) => c.body.tools).map((c) => c.body.contents));
+  assert.match(prompt, /CLIENTE NUEVO que llega desde Instagram/);
+  await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "all" }) });
+});

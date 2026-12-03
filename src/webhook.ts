@@ -93,11 +93,14 @@ async function respond(p: Pending): Promise<void> {
   const attachments = files.filter((f): f is { data: Buffer; mimeType: string } => !!f); // en el orden en que llegaron
   if (!willReply) return;
 
-  await replyWithAgent(tenant, contact, attachments);
+  // Cliente nuevo que llega de redes o anuncios y aún no ha recibido respuesta: bienvenida especial
+  const lead = contacts.get(contact.id) as ScopeContact;
+  const firstTouch = lead?.lead_source && !db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND direction = 'out' AND sender IN ('bot','human') LIMIT 1").get(contact.id);
+  await replyWithAgent(tenant, contact, attachments, firstTouch ? { newLead: lead.lead_source! } : {});
 }
 
 /** Genera y envía la respuesta. Si la IA o WhatsApp fallan, lo registra para el panel y el chat pasa a "Requieren humano". */
-async function replyWithAgent(tenant: Tenant, contact: Contact, attachments: { data: Buffer; mimeType: string }[], opts: { resume?: boolean } = {}): Promise<boolean> {
+async function replyWithAgent(tenant: Tenant, contact: Contact, attachments: { data: Buffer; mimeType: string }[], opts: { resume?: boolean; newLead?: string } = {}): Promise<boolean> {
   try {
     const result = await runAgent(tenant, contact, attachments, opts);
     if (result.reply) {
@@ -127,7 +130,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   let text = described.text;
   // Anuncio de Facebook / Instagram con botón de WhatsApp (Click to WhatsApp): Meta envía "referral"
   if (m.referral) {
-    db.prepare("UPDATE contacts SET from_ad = 1 WHERE id = ?").run(contact.id);
+    db.prepare("UPDATE contacts SET from_ad = 1, lead_source = COALESCE(lead_source, ?) WHERE id = ?").run(m.referral.source_type === "post" ? "una publicación de Facebook o Instagram" : "un anuncio de Facebook o Instagram", contact.id);
     const ad = [m.referral.headline, m.referral.body].filter(Boolean).join(" · ").slice(0, 200);
     text = `${text}\n[Llegó desde un anuncio${m.referral.source_type ? ` (${m.referral.source_type})` : ""}${ad ? `: ${ad}` : ""}]`;
   }
@@ -136,6 +139,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
     type: m.type, body: text, wa_message_id: m.id, media_id: media?.id ?? null, media_mime: media?.mimeType ?? null,
   });
   if (!isNew) return; // Meta reintentó el webhook: ya lo procesamos
+  detectLead(tenant, contact, text);
   contacts.touchInbound(contact.id);
 
   // Opt-out / opt-in: obligatorio para no recibir reportes ni bloqueos
@@ -213,19 +217,38 @@ function handleEcho(tenant: Tenant, m: any): void {
 
 type BehaviorTenant = Tenant & { reply_scope?: string; new_since?: string | null; mark_read?: number };
 const markRead = (t: Tenant) => (t as BehaviorTenant).mark_read !== 0;
-type ScopeContact = Contact & { known_before?: number; known_checked?: number; from_ad?: number };
+type ScopeContact = Contact & { known_before?: number; known_checked?: number; from_ad?: number; lead_source?: string | null };
+
+/** Frases con las que escribe un cliente nuevo (desde Instagram, Facebook, TikTok, anuncios o pidiendo información). */
+const LEAD_RE = /vengo de|vi (su|tu|el|la) (publicaci|anuncio|perfil|p[aá]gina|video|historia)|instagram|insta\b|facebook|\bface\b|tiktok|publicidad|anuncio|me interesa|m[aá]s info|\binfo\b|informaci[oó]n|precio|cu[aá]nto (vale|cuesta|es)|valor|cat[aá]logo|disponib|quiero (saber|comprar|pedir|hacer un pedido|el|la|este|esta)|tienen\b|manejan|hacen env[ií]os|por mayor|al detal/i;
+/**
+ * Marca como "cliente nuevo" (lead) a quien, en sus primeros mensajes, llega desde una red o anuncio o pide información.
+ * Solo aplica a contactos sin historial: una clienta de siempre que pregunta un precio no se vuelve lead.
+ */
+function detectLead(t: Tenant, c: Contact, text: string) {
+  const x = contacts.get(c.id) as ScopeContact | undefined;
+  if (!x || x.lead_source || x.known_before) return;
+  const inbound = (db.prepare("SELECT COUNT(*) n FROM messages WHERE contact_id = ? AND direction = 'in'").get(c.id) as { n: number }).n;
+  if (inbound > 3) return; // ya no son los primeros mensajes
+  const extra = String((t as Tenant & { lead_keywords?: string }).lead_keywords ?? "").split("\n").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const low = text.toLowerCase();
+  if (!LEAD_RE.test(text) && !extra.some((k) => low.includes(k))) return;
+  const source = /instagram|insta\b/i.test(text) ? "Instagram" : /facebook|\bface\b/i.test(text) ? "Facebook" : /tiktok/i.test(text) ? "TikTok" : /anuncio|publicidad/i.test(text) ? "la publicidad" : "una consulta de información";
+  db.prepare("UPDATE contacts SET lead_source = ? WHERE id = ?").run(source, c.id);
+}
 /** Con "solo nuevas" o "solo anuncios", el asistente no atiende a clientes que el negocio ya tenía (sin consultar a Kapso). */
 function isOldConversation(t: Tenant, c: Contact): boolean {
-  const b = t as BehaviorTenant, x = c as ScopeContact;
+  const b = t as BehaviorTenant, x = contacts.get(c.id) as ScopeContact ?? (c as ScopeContact);
   if (b.reply_scope === "ads") return !x.from_ad;
-  if (b.reply_scope !== "new") return false;
+  if (b.reply_scope === "leads" && !x.from_ad && !x.lead_source) return true; // no llegó desde redes/anuncios ni pidió información
+  if (b.reply_scope !== "new" && b.reply_scope !== "leads") return false;
   return !!x.known_before || (!!b.new_since && c.created_at < b.new_since);
 }
 /** Igual, pero si el contacto parece nuevo consulta una vez su historial en Kapso (clientes de antes de conectar). */
 async function skipByScope(t: Tenant, c: Contact): Promise<boolean> {
   if (isOldConversation(t, c)) return true;
-  const b = t as BehaviorTenant, x = c as ScopeContact;
-  if (b.reply_scope !== "new" || x.known_checked || !b.new_since) return false;
+  const b = t as BehaviorTenant, x = (contacts.get(c.id) ?? c) as ScopeContact;
+  if ((b.reply_scope !== "new" && b.reply_scope !== "leads") || x.known_checked || !b.new_since) return false;
   const old = await hadConversationBefore(t, c.wa_id, new Date(b.new_since.replace(" ", "T") + "Z").toISOString());
   db.prepare("UPDATE contacts SET known_checked = 1, known_before = ? WHERE id = ?").run(old ? 1 : 0, c.id);
   if (old) console.log(`[${t.id}] ${c.wa_id} ya conversaba con el negocio (historial de Kapso): lo atiende el equipo`);

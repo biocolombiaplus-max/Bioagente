@@ -48,8 +48,11 @@ function tenantCountry(tenantId: string) {
 /** Instrucción para retomar un chat que estaba en manos de una persona o de la app. */
 const RESUME_NOTE = `[Indicación interna, no visible para el cliente] Retomas esta conversación: antes la atendió una persona del equipo o la app del negocio y ahora vuelves tú. Lee TODO lo hablado y responde lo que el cliente dejó pendiente (sus últimas preguntas, respuestas, fotos o audios), con naturalidad y continuidad: no vuelvas a saludar como si fuera la primera vez, no repitas lo que ya se le dijo y no menciones que eres otro asistente ni que "retomas". Si su último mensaje fue hace más de 30 minutos, empieza con una disculpa breve y cálida por la demora. Si no queda nada pendiente, haz una sola pregunta corta para avanzar al siguiente paso (pedido, cita o lo que corresponda).`;
 
-export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = [], opts: { resume?: boolean } = {}): Promise<AgentResult> {
+const LEAD_NOTE = (source: string) => `[Indicación interna, no visible para el cliente] Es un CLIENTE NUEVO que llega desde ${source}. Dale una bienvenida cálida, cercana y muy profesional en nombre del negocio (si en la conversación ya hubo un saludo automático, no lo repitas). Responde de forma concreta a lo que pregunta o muestra (si envió foto del producto, menciónalo con detalle), y guíalo al siguiente paso con UNA pregunta clara (por ejemplo talla, color, cantidad, si es por mayor o al detal, o ciudad de envío). Mensaje breve, que genere confianza y ganas de comprar.`;
+
+export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = [], opts: { resume?: boolean; newLead?: string } = {}): Promise<AgentResult> {
   const history = buildHistory(contact.id);
+  if (opts.newLead && history.length && history[history.length - 1].role === "user") history[history.length - 1].text += "\n\n" + LEAD_NOTE(opts.newLead);
   if (opts.resume && history.length) {
     // Si lo último fue un mensaje del negocio (por ejemplo el saludo automático), se agrega la indicación como turno del sistema
     if (history[history.length - 1].role === "assistant") history.push({ role: "user", text: RESUME_NOTE });

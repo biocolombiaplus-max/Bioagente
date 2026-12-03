@@ -100,6 +100,7 @@ for (const [col, def] of [
   ["reply_scope", "TEXT NOT NULL DEFAULT 'all'"], // all = responde a todos · new = solo conversaciones nuevas
   ["new_since", "TEXT"],                       // desde cuándo cuenta una conversación como "nueva"
   ["mark_read", "INTEGER NOT NULL DEFAULT 1"], // 1 = marca como leído al responder · 0 = deja como no leído
+  ["lead_keywords", "TEXT NOT NULL DEFAULT ''"], // frases extra que identifican a un cliente nuevo (una por línea)
 ] as const) {
   if (!tenantCols.includes(col)) db.exec(`ALTER TABLE tenants ADD COLUMN ${col} ${def}`);
 }
@@ -108,6 +109,7 @@ for (const [col, def] of [
 const contactCols = (db.prepare("PRAGMA table_info(contacts)").all() as { name: string }[]).map((c) => c.name);
 if (!contactCols.includes("known_before")) db.exec("ALTER TABLE contacts ADD COLUMN known_before INTEGER NOT NULL DEFAULT 0");
 if (!contactCols.includes("known_checked")) db.exec("ALTER TABLE contacts ADD COLUMN known_checked INTEGER NOT NULL DEFAULT 0"); // ya se consultó su historial
+if (!contactCols.includes("lead_source")) db.exec("ALTER TABLE contacts ADD COLUMN lead_source TEXT"); // de dónde llegó el cliente nuevo (Instagram, anuncio…)
 if (!contactCols.includes("from_ad")) db.exec("ALTER TABLE contacts ADD COLUMN from_ad INTEGER NOT NULL DEFAULT 0");             // llegó desde un anuncio de Facebook/Instagram
 
 // Archivos de los mensajes (foto, audio, documento): se guarda el id de Meta para verlos desde el panel
