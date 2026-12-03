@@ -6,6 +6,8 @@ import crypto from "node:crypto";
 import { aiUsage, db, tenants, type Tenant } from "./db.js";
 import { onClientPayment } from "./sellers.js";
 import { config } from "./config.js";
+import { contractDataClause, countryOf, E_SIGNATURE } from "./legal.js";
+import { sectorGroup } from "./sector-catalog.js";
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS billing (
@@ -323,13 +325,13 @@ TERCERA – SUSPENSIÓN. Si el pago no se recibe dentro de los {{gracia}} días 
 
 CUARTA – OBLIGACIONES DE EL CLIENTE. Suministrar información veraz sobre sus productos y servicios; mantener activa su cuenta de WhatsApp Business y su verificación en Meta; obtener la autorización de sus usuarios antes de enviar mensajes promocionales; cumplir las políticas de WhatsApp Business y la normatividad aplicable.
 
-QUINTA – DATOS PERSONALES. EL CLIENTE es el Responsable del tratamiento de los datos de sus usuarios y EL PRESTADOR actúa como Encargado, conforme a la Ley 1581 de 2012 y sus decretos reglamentarios. EL PRESTADOR tratará los datos únicamente para prestar el servicio, aplicará medidas de seguridad razonables y no los compartirá con terceros distintos de los proveedores tecnológicos necesarios para la operación (Meta y el proveedor de inteligencia artificial).
+QUINTA – {{proteccion_datos}}
 
 SEXTA – ALCANCE DE LA INTELIGENCIA ARTIFICIAL. El agente responde con base en la información entregada por EL CLIENTE. Puede cometer errores y no reemplaza el criterio profesional (médico, legal, financiero u otro). EL CLIENTE podrá revisar y tomar el control de las conversaciones en cualquier momento desde el panel.
 
 SÉPTIMA – DURACIÓN Y TERMINACIÓN. El contrato es de duración indefinida y cualquiera de las partes puede terminarlo avisando por escrito con quince (15) días de anticipación. No hay reembolso de periodos ya iniciados.
 
-OCTAVA – ACEPTACIÓN ELECTRÓNICA. Las partes aceptan que este contrato se perfecciona mediante aceptación electrónica, que queda registrada con nombre, documento, fecha, hora y dirección IP, con plena validez conforme a la Ley 527 de 1999.
+OCTAVA – ACEPTACIÓN ELECTRÓNICA. Las partes aceptan que este contrato se perfecciona mediante aceptación electrónica, que queda registrada con nombre, documento, fecha, hora y dirección IP, con plena validez conforme a {{ley_electronica}}.
 
 Ciudad: {{ciudad}}. Fecha de emisión: {{fecha}}.`;
 
@@ -378,7 +380,17 @@ export const contracts = {
       ciudad: b.city || s.agency_city,
       fecha: today(),
     };
-    const body = contractTemplate().replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
+    // Protección de datos según el país del cliente (y confidencialidad clínica si es del sector salud)
+    const country = countryOf(b.contact_phone, b.currency);
+    vars.proteccion_datos = contractDataClause({ country, health: sectorGroup(b.sector || t.business_type) === "salud", place: "", who: "" });
+    vars.ley_electronica = E_SIGNATURE[country];
+    let tpl = contractTemplate();
+    if (!tpl.includes("{{proteccion_datos}}")) {
+      // plantillas guardadas antes: se reemplaza la cláusula de datos antigua o se agrega antes de la fecha
+      tpl = /QUINTA – DATOS PERSONALES\.[^\n]*/.test(tpl) ? tpl.replace(/QUINTA – DATOS PERSONALES\.[^\n]*/, "QUINTA – {{proteccion_datos}}")
+        : /\nCiudad:/.test(tpl) ? tpl.replace(/\nCiudad:/, "\n{{proteccion_datos}}\n\nCiudad:") : tpl + "\n\n{{proteccion_datos}}";
+    }
+    const body = tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
     const res = db
       .prepare("INSERT INTO contracts (tenant_id, token, title, body) VALUES (?, ?, ?, ?)")
       .run(tenantId, token(), `Contrato de servicio – ${t.name}`, body);

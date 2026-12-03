@@ -9,6 +9,7 @@ import { config } from "./config.js";
 import { db, tenants } from "./db.js";
 import { uniqueId } from "./intake.js";
 import { findSector, sectorGroup } from "./sector-catalog.js";
+import { countryOf, LAWS, META_DATA } from "./legal.js";
 import { sellers } from "./sellers.js";
 
 db.exec(`CREATE TABLE IF NOT EXISTS proposals (
@@ -155,6 +156,7 @@ function page(p: Proposal): string {
   const st = site.get();
   const pr = pricing(p);
   const plan = st.plans.find((x) => x.name === p.plan);
+  const law = LAWS[countryOf(p.phone, p.currency)];
   const sec = findSector(p.sector);
   const group = sectorGroup(p.sector || p.company);
   const health = group === "salud", social = group === "social";
@@ -176,9 +178,9 @@ function page(p: Proposal): string {
        lab ? ["🧪", "Indicaciones de preparación", "Ayuno, toma de muestras y requisitos de cada examen, sin errores."] : ["📋", "Indicaciones antes de la cita", "Qué traer, cómo prepararse, duración y recomendaciones de cada servicio."],
        ["📅", "Agenda citas y controles", "Toma los datos y le avisa a tu equipo en tiempo real."],
        lab ? ["📄", "Resultados y seguimiento", "Avisa cuando los resultados están listos y cómo consultarlos."] : ["🔔", "Recordatorios y seguimiento", "Confirma citas y reduce las inasistencias con mensajes oficiales."],
-       ["👩‍⚕️", "Pasa a un humano cuando importa", "Urgencias, quejas o casos especiales llegan directo a tu equipo."], ["🔒", "Datos protegidos", "API oficial de Meta y tratamiento de datos según la Ley 1581."]]
+       ["👩‍⚕️", "Pasa a un humano cuando importa", "Urgencias, quejas o casos especiales llegan directo a tu equipo."], ["🔒", "Datos protegidos", `API oficial de Meta y tratamiento de datos según ${law.short}.`]]
     : social
-      ? [["💬", "Responde al instante 24/7", "Programas, requisitos, horarios y ubicación, con calidez."], ["🙌", "Voluntarios y donantes", "Explica cómo donar o sumarse y registra a los interesados."], ["📝", "Inscripciones y citas", "Toma los datos de beneficiarios y le avisa a tu equipo."], ["📣", "Campañas y convocatorias", "Mensajes oficiales para eventos, jornadas y rendición de cuentas."], ["🙋", "Pasa a una persona cuando importa", "Casos sensibles o urgentes llegan directo a tu equipo."], ["🔒", "Datos protegidos", "API oficial de Meta y tratamiento de datos según la Ley 1581."]]
+      ? [["💬", "Responde al instante 24/7", "Programas, requisitos, horarios y ubicación, con calidez."], ["🙌", "Voluntarios y donantes", "Explica cómo donar o sumarse y registra a los interesados."], ["📝", "Inscripciones y citas", "Toma los datos de beneficiarios y le avisa a tu equipo."], ["📣", "Campañas y convocatorias", "Mensajes oficiales para eventos, jornadas y rendición de cuentas."], ["🙋", "Pasa a una persona cuando importa", "Casos sensibles o urgentes llegan directo a tu equipo."], ["🔒", "Datos protegidos", `API oficial de Meta y tratamiento de datos según ${law.short}.`]]
       : [["💬", "Responde al instante 24/7", "Precios, catálogo, horarios y envíos, con el tono de tu marca."], ["🛒", "Convierte conversaciones en ventas", "Recomienda productos y lleva al cliente hasta el pedido."], ["📅", "Agenda citas y reservas", "Toma los datos y le avisa a tu equipo en tiempo real."], ["🔁", "Seguimiento y recordatorios", "Mensajes oficiales para recuperar clientes y confirmar citas."], ["🙋", "Pasa a un humano cuando importa", "Quejas, pedidos grandes o casos especiales llegan a tu equipo."], ["🔒", "Sin riesgo de bloqueos", "API oficial de WhatsApp (Meta), no herramientas piratas."]];
   const other = st.plans.filter((x) => x.name !== p.plan);
   const priceOf = (x: (typeof st.plans)[number]) => (p.currency === "USD" ? x.price_usd : x.price);
@@ -234,6 +236,13 @@ tr.total td{border:0;font-size:1.2rem;font-weight:800;padding-top:1rem}tr.save t
 .terms .box{border:1px solid var(--line);border-radius:20px;padding:22px;background:#fff}.terms h3{margin:0 0 .8rem;font-size:1.1rem;display:flex;gap:.5rem;align-items:center}
 .terms ul{margin:0;padding:0;list-style:none}.terms li{padding:.55rem 0 .55rem 1.7rem;position:relative;border-bottom:1px dashed var(--line);font-size:.92rem}.terms li:last-child{border:0}
 .terms li::before{content:"•";position:absolute;left:.5rem;color:var(--brand);font-weight:800;font-size:1.2rem;line-height:1.2}.terms li b{color:var(--ink)}
+.priv{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}@media (max-width:640px){.priv{grid-template-columns:1fr}}
+.priv .box{border:1px solid var(--line);border-radius:20px;padding:20px;background:#fff}.priv h3{margin:0 0 .6rem;font-size:1.02rem}.priv p,.priv li{font-size:.9rem;color:#33443e}
+.priv ul{margin:0;padding-left:1.1rem}.priv li{margin:.35rem 0}
+.clin{margin-top:16px;border-radius:22px;padding:24px;background:linear-gradient(135deg,#0b231b,#04110d);color:#fff}.clin h3{margin:0 0 .5rem;font-size:1.15rem}.clin p{color:rgba(255,255,255,.8);margin:.3rem 0 .8rem;font-size:.93rem}
+.clin ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}@media (max-width:640px){.clin ul{grid-template-columns:1fr}}
+.clin li{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;font-size:.88rem}
+.lawtag{display:inline-block;background:#e3f7ee;color:#065f46;border-radius:999px;padding:.3rem .8rem;font-size:.8rem;font-weight:700;margin:.2rem .3rem .2rem 0}
 .trust{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media (max-width:640px){.trust{grid-template-columns:1fr 1fr}}
 .trust div{text-align:center;border:1px solid var(--line);border-radius:18px;padding:16px 10px}.trust i{font-style:normal;font-size:1.6rem}.trust b{display:block;font-size:.92rem;margin-top:.3rem}.trust span{font-size:.8rem;color:var(--muted)}
 /* Aceptación */
@@ -251,7 +260,7 @@ tr.total td{border:0;font-size:1.2rem;font-weight:800;padding-top:1rem}tr.save t
 footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line)}
 /* PDF */
 @page{size:A4;margin:0}
-@media print{.print-only{display:block}body{background:#fff}.doc{box-shadow:none;max-width:none}.bar,.no-print{display:none!important}section{break-inside:avoid;padding:40px 48px}.cover{min-height:297mm;break-after:page}.pb{break-before:page}}
+@media print{.clin,.priv .box,.terms .box,.plan{break-inside:avoid}.print-only{display:block}body{background:#fff}.doc{box-shadow:none;max-width:none}.bar,.no-print{display:none!important}section{break-inside:avoid;padding:40px 48px}.cover{min-height:297mm;break-after:page}.pb{break-before:page}}
 </style></head><body><div class="doc">
 
 <section class="cover">
@@ -337,9 +346,34 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
   <p style="color:var(--muted);font-size:.78rem;margin-top:1rem">Las tarifas y reglas de Meta pueden cambiar; aplican las publicadas por Meta en su página oficial de precios de WhatsApp Business.</p>
 </section>
 
+<section class="pb">
+  <p class="kicker">Privacidad y cumplimiento</p><h2>Tus datos y los de tus ${health ? "pacientes" : social ? "beneficiarios" : "clientes"}, protegidos</h2>
+  <p class="lead">Tratamos la información conforme a la normativa de protección de datos de ${esc(law.country)} y a las condiciones de la API oficial de WhatsApp (Meta).</p>
+  <div><span class="lawtag">⚖️ ${esc(law.laws)}</span><span class="lawtag">🏛️ ${esc(law.authority)}</span></div>
+  <div class="priv" style="margin-top:14px">
+    <div class="box"><h3>🤝 Roles claros</h3><ul>
+      <li><b>Tu ${esc(place)}</b> es el <b>Responsable</b> de los datos de quienes te escriben.</li>
+      <li><b>Nosotros</b> somos <b>Encargados</b>: los usamos solo para prestar el servicio y según tus instrucciones.</li>
+      <li>No vendemos, cedemos ni usamos tus datos para fines propios.</li>
+      <li>Al terminar el servicio, los eliminamos o te los entregamos si lo pides.</li></ul></div>
+    <div class="box"><h3>🔐 Así protege Meta los mensajes</h3><ul>${META_DATA.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+    <div class="box"><h3>✅ Autorización y derechos</h3><ul>
+      <li>El asistente <b>pide autorización</b> antes de solicitar datos personales y comparte tu política de tratamiento de datos.</li>
+      <li>Solo pide los datos estrictamente necesarios.</li>
+      <li>Las personas pueden <b>conocer, actualizar, rectificar y suprimir</b> sus datos y revocar la autorización.</li>
+      <li>Escribiendo <b>BAJA</b> dejan de recibir mensajes promocionales.</li></ul></div>
+  </div>
+  ${health ? `<div class="clin"><h3>🩺 Confidencialidad de la información clínica</h3>
+    <p>${esc(law.health)}. ${esc(law.clinical)}.</p>
+    <ul><li>🚫 No diagnostica ni interpreta resultados.</li><li>🔒 No pide ni divulga diagnósticos, resultados, historia clínica ni tratamientos por WhatsApp.</li>
+      <li>🙊 No confirma a terceros si alguien es paciente.</li><li>🚑 Emergencias: remite de inmediato a la línea ${esc(law.emergency)} y avisa a tu equipo.</li>
+      <li>📄 Para resultados, solo informa si están listos y el canal oficial para consultarlos.</li><li>🛡️ Ninguna información clínica se comercializa ni se usa para fines distintos a la atención.</li></ul></div>` : ""}
+  <p style="color:var(--muted);font-size:.78rem;margin-top:1rem">Intervienen proveedores tecnológicos (Meta, el proveedor de conexión, proveedores de inteligencia artificial y de alojamiento en la nube), algunos fuera de ${esc(law.country)}, con las garantías que exige la ley. Cada negocio debe tener publicada su propia política de tratamiento de datos. Esta información es de referencia y no reemplaza la asesoría legal.</p>
+</section>
+
 <section style="background:var(--soft)">
   <p class="kicker">Por qué confiar</p><h2>Tecnología oficial, acompañamiento real</h2>
-  <div class="trust"><div><i>✅</i><b>API oficial de Meta</b><span>Sin herramientas piratas ni bloqueos</span></div><div><i>📱</i><b>Tu mismo número</b><span>Sigues usando tu celular</span></div><div><i>🔒</i><b>Datos protegidos</b><span>Ley 1581 de 2012</span></div><div><i>🤝</i><b>Soporte cercano</b><span>Ajustes y mejoras continuas</span></div></div>
+  <div class="trust"><div><i>✅</i><b>API oficial de Meta</b><span>Sin herramientas piratas ni bloqueos</span></div><div><i>📱</i><b>Tu mismo número</b><span>Sigues usando tu celular</span></div><div><i>🔒</i><b>Datos protegidos</b><span>${esc(law.short)}</span></div><div><i>🤝</i><b>Soporte cercano</b><span>Ajustes y mejoras continuas</span></div></div>
 </section>
 
 <section id="aceptar">

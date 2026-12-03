@@ -165,6 +165,12 @@ test("propuestas: descuento, página, aceptación con cliente, precio promociona
   assert.equal(c.billing.setup_fee, 125000); assert.equal(c.billing.nit, "900123456");
   const contrato = await (await fetch(r.contract_url.replace(/^https?:\/\/[^/]+/, base))).text();
   assert.match(contrato, /128\.000/); assert.match(contrato, /160\.000/);
+  assert.match(contrato, /Ley Estatutaria 1581 de 2012/); assert.match(contrato, /CONFIDENCIALIDAD DE LA INFORMACIÓN CLÍNICA/); assert.match(contrato, /Ley 527 de 1999/);
+  assert.match(vista, /Confidencialidad de la información clínica/); assert.match(vista, /Superintendencia de Industria y Comercio/);
+  // Propuesta para Ecuador: su ley de datos
+  const ec = await (await adm("/agency/proposals", "POST", { company: "Clínica Quito", phone: "593991234567", sector: "Odontología", plan: "Pro", currency: "USD" })).json();
+  const ecPage = await (await fetch(base + "/p/" + ec.token + "?vista=1")).text();
+  assert.match(ecPage, /Ley Orgánica de Protección de Datos Personales/); assert.match(ecPage, /911/);
   // Segunda aceptación: devuelve el mismo contrato y no duplica el cliente
   assert.equal((await (await acc({ name: "Marta Ruiz", doc: "900123456" })).json()).contract_url, r.contract_url);
   assert.equal((await (await adm("/agency/clients")).json()).filter((x: any) => x.name === "Clínica Aurora").length, 1);
