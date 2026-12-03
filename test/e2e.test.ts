@@ -328,3 +328,10 @@ test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar
   const file = await adminFetch(`/tenants/zapatos/messages/${img.id}/media`);
   assert.equal(file.status, 200); assert.equal(file.headers.get("content-type"), "image/jpeg");
 });
+
+test("app instalada: el manifest lleva la llave para entrar sin escribir nada", async () => {
+  const m = await (await fetch(base + "/manifest.webmanifest?k=bio_abcdefghijklmnopqrstuv")).json();
+  assert.equal(m.start_url, "/app?k=bio_abcdefghijklmnopqrstuv");
+  const plain = await (await fetch(base + "/manifest.webmanifest?k=<script>")).json();
+  assert.equal(plain.start_url, "/app", "no acepta llaves raras");
+});

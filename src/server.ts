@@ -84,7 +84,14 @@ app.get(["/formulario", "/formulario/"], page("formulario.html"));
 app.get(["/privacidad", "/privacy"], page("privacidad.html"));
 app.get(["/terminos", "/terms"], page("terminos.html"));
 app.get(["/eliminacion-datos", "/data-deletion"], page("eliminacion-datos.html"));
-app.get("/manifest.webmanifest", (_req, res) => res.type("application/manifest+json").sendFile(path.join(pub, "manifest.webmanifest")));
+// Manifest de la app del cliente: si trae su llave (?k=), la app instalada abre ya con sesión (en iPhone la app
+// instalada no comparte el almacenamiento de Safari, así que la llave debe ir en la dirección de inicio)
+app.get("/manifest.webmanifest", (req, res) => {
+  const m = JSON.parse(fs.readFileSync(path.join(pub, "manifest.webmanifest"), "utf8"));
+  const k = String(req.query.k ?? "");
+  if (/^bio_[A-Za-z0-9_-]{16,80}$/.test(k)) { m.id = "/app"; m.start_url = `/app?k=${k}`; res.set("Cache-Control", "no-store"); }
+  res.type("application/manifest+json").send(JSON.stringify(m));
+});
 app.get("/sw.js", (_req, res) => res.type("application/javascript").set("Service-Worker-Allowed", "/").sendFile(path.join(pub, "sw.js")));
 
 // Acceso fácil al panel de la agencia

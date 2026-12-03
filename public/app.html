@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#008069">
 <meta name="robots" content="noindex">
 <title>Bioagente · Chats</title>
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" id="manifestLink" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -145,7 +145,7 @@ textarea.inp{min-height:90px;resize:vertical}
   <img src="/assets/logo-icon-256.webp" alt="">
   <h2>Bioagente</h2>
   <p>Tu WhatsApp con asistente de IA.<br>Entra con el enlace que te envió tu asesor.</p>
-  <input class="inp" id="key" type="password" placeholder="O pega aquí tu llave de acceso">
+  <input class="inp" id="key" type="text" autocomplete="off" placeholder="Pega aquí el enlace o la llave de acceso">
   <p style="margin-top:12px"><button class="btn" id="enter" style="width:100%;justify-content:center">Entrar</button></p>
   <p id="lerr" style="color:var(--danger);font-size:.85rem"></p>
 </div></div>
@@ -232,9 +232,19 @@ function dayLabel(d) {
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 
 // ---------- Acceso: enlace mágico (#k=...) o llave guardada ----------
-const hashKey = new URLSearchParams(location.hash.slice(1)).get("k");
-if (hashKey) { ls.set("bioClientKey", hashKey); history.replaceState(null, "", location.pathname); }
+// La llave puede llegar en el enlace (#k=), en la dirección de inicio de la app instalada (?k=) o pegada a mano
+const IS_APP = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const keyFrom = (s) => { const m = String(s || "").match(/[#?&]k=([\w-]+)/) || String(s || "").match(/^(bio_[\w-]+)$/); return m ? m[1] : ""; };
+const urlKey = keyFrom(location.hash) || keyFrom(location.search);
+if (urlKey) ls.set("bioClientKey", urlKey);
 let KEY = ls.get("bioClientKey", "") || (() => { try { return localStorage.getItem("bioKey") || ""; } catch { return ""; } })();
+/** Deja la llave lista para "Agregar a inicio": en el manifest y en la dirección (iPhone usa la dirección actual). */
+function keepKeyForInstall() {
+  if (!/^bio_/.test(KEY)) return;
+  $("#manifestLink").href = "/manifest.webmanifest?k=" + encodeURIComponent(KEY);
+  history.replaceState(null, "", IS_APP ? location.pathname : location.pathname + "?k=" + encodeURIComponent(KEY));
+}
+keepKeyForInstall();
 let TENANT = null, CONTACTS = [], OPEN = null, FILTER = "all", TAB = "chats", LAST_SEEN_MAX = null, APPTS = [], HANDOFFS = [];
 const seen = ls.get("bioSeen", {});
 
@@ -584,7 +594,7 @@ $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
     if (window.__installPrompt) { window.__installPrompt.prompt(); window.__installPrompt = null; }
     else sheet(`<h3>Instalar Bioagente</h3><div class="card"><div class="t">📱 iPhone</div><div class="s">Toca <b>Compartir</b> (cuadro con flecha) → <b>Agregar a inicio</b>.</div></div><div class="card"><div class="t">🤖 Android</div><div class="s">Toca el menú <b>⋮</b> de Chrome → <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</div></div><p><button class="btn ghost" data-close>Listo</button></p>`);
   };
-  $("#mOut").onclick = () => { ls.set("bioClientKey", ""); location.reload(); };
+  $("#mOut").onclick = () => { ls.set("bioClientKey", ""); location.replace(location.pathname); };
 })();
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__installPrompt = e; });
 const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -593,7 +603,7 @@ $("#installX").onclick = () => { ls.set("bioInstallX", true); $("#installTip").c
 $("#installGo").onclick = () => { $("#menuBtn").click(); setTimeout(() => $("#mInstall")?.click(), 50); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
-$("#enter").onclick = () => { KEY = $("#key").value.trim(); ls.set("bioClientKey", KEY); boot(); };
+$("#enter").onclick = () => { const v = $("#key").value.trim(); KEY = keyFrom(v) || v; ls.set("bioClientKey", KEY); keepKeyForInstall(); boot(); };
 boot();
 </script>
 </body>
