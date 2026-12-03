@@ -21,6 +21,11 @@ export interface SiteSettings {
   agency_whatsapp: string; // número para el botón "Hablar con un asesor" (con indicativo, sin +)
   agency_email: string;
   payment_instructions: string;
+  // Cómo pagar según el país del cliente (si está vacío se usa payment_instructions)
+  payment_co: string;
+  payment_ve: string;
+  payment_ec: string;
+  payment_mx: string;
   hero_title: string;
   hero_subtitle: string;
   hero_image: string;
@@ -47,6 +52,10 @@ export const DEFAULT_SITE: SiteSettings = {
   agency_whatsapp: "573505457420", // WhatsApp de ventas de Bioagente (Colombia)
   agency_email: "",
   payment_instructions: "Transferencia o Nequi a nombre de la agencia. Envía el comprobante por WhatsApp.",
+  payment_co: "",
+  payment_ve: "",
+  payment_ec: "",
+  payment_mx: "",
   hero_title: "Tu WhatsApp atendiendo y vendiendo 24/7 con inteligencia artificial",
   hero_subtitle:
     "Un asesor virtual que responde en segundos, agenda citas, toma pedidos y te pasa los clientes listos para cerrar. Con la API oficial de WhatsApp Business: sin riesgo de bloqueos por apps piratas.",

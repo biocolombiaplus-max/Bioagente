@@ -214,7 +214,7 @@ agency.put("/site", (req, res) => {
   const body = req.body ?? {};
   const allowed: (keyof SiteSettings)[] = [
     "agency_name", "agency_legal_name", "agency_nit", "agency_city", "agency_whatsapp", "agency_email",
-    "payment_instructions", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live", "sector_images", "section_images", "commission_sale", "commission_renewal", "cost_platform", "cost_meta_rate_co", "cost_meta_rate_intl", "cost_meta_free",
+    "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live", "sector_images", "section_images", "commission_sale", "commission_renewal", "cost_platform", "cost_meta_rate_co", "cost_meta_rate_intl", "cost_meta_free",
   ];
   const patch: Partial<SiteSettings> = {};
   for (const k of allowed) if (body[k] !== undefined) (patch as any)[k] = body[k];

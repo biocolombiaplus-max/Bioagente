@@ -302,12 +302,23 @@ function statusPill(bs) {
     default: return `<span class="pill p-mute">Sin fecha de cobro</span>`;
   }
 }
+/** País del cliente por el código de su WhatsApp (o la moneda): CO · VE · EC · MX. */
+function countryOfPhone(p, currency) {
+  const d = String(p || "").replace(/\D/g, "");
+  if (d.startsWith("593") || /^57(0?9\d{8})$/.test(d) || (d.length === 9 && d.startsWith("9"))) return "EC";
+  if ((d.startsWith("58") && d.length >= 11) || /^57(0?4\d{9})$/.test(d)) return "VE";
+  if (d.startsWith("52") && d.length >= 12) return "MX";
+  if (d.startsWith("57") || (d.length === 10 && d.startsWith("3"))) return "CO";
+  return currency === "USD" ? "VE" : "CO";
+}
+/** Cómo pagar según el país del cliente. */
+const paymentFor = (phone, currency) => (SITE?.["payment_" + countryOfPhone(phone, currency).toLowerCase()] || "").trim() || SITE?.payment_instructions || "";
 function reminderText(c) {
   const b = c.billing, late = ["en_gracia", "suspendido"].includes(c.billing_status.status);
   return `Hola ${b.contact_name || c.name} 👋\n\n` + (late
     ? `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* venció el ${fdate(b.next_due_date)}. ${c.billing_status.status === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para evitar la suspensión del servicio, por favor realiza el pago lo antes posible."}`
     : `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* vence el *${fdate(b.next_due_date)}*.`) +
-    `\n\n${SITE?.payment_instructions || ""}\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
+    `\n\n💳 *Cómo pagar:*\n${paymentFor(b.contact_phone, b.currency)}\n\nEnvíanos el comprobante por aquí 🙌\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
 }
 const receiptText = (c, p) => `Hola ${c.billing.contact_name || c.name} 👋\n\nRecibimos tu pago de *${money(p.amount, p.currency)}*. ¡Muchas gracias! 🙌\n\n🧾 Tu recibo ${p.number}: ${location.origin}/r/${p.token}\n📅 Próximo cobro: ${fdate(p.period_to || c.billing.next_due_date)}\n\n${SITE?.agency_name || ""}`;
 const contractText = (c, k) => `Hola ${c.billing.contact_name || c.name} 👋\n\nTe comparto el contrato del servicio de agente de WhatsApp con IA para tu revisión y *aceptación electrónica*:\n${location.origin}/c/${k.token}\n\nCualquier duda me escribes. ¡Gracias!`;
@@ -745,7 +756,14 @@ function renderSite() {
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Agencia</h3><div class="grid3">
     ${field("agency_name", "Nombre comercial", s.agency_name)}${field("agency_legal_name", "Razón social", s.agency_legal_name)}${field("agency_nit", "NIT", s.agency_nit)}
     ${field("agency_whatsapp", "WhatsApp de ventas (botones de la landing)", s.agency_whatsapp, "tel", 'placeholder="573001234567"')}${field("agency_email", "Correo", s.agency_email)}${field("agency_city", "Ciudad", s.agency_city)}
-    ${field("payment_instructions", "Instrucciones de pago (van en los recordatorios)", s.payment_instructions, "area", 'style="min-height:70px"')}</div></div>
+    ${field("payment_instructions", "Instrucciones de pago generales (si el país no tiene las suyas)", s.payment_instructions, "area", 'style="min-height:70px"')}</div>
+    <h3 style="margin:1.2rem 0 .2rem">💳 Cómo pagar según el país del cliente</h3>
+    <p class="muted" style="margin:0 0 .4rem;font-size:.85rem">Salen en los recordatorios de cobro, en las propuestas y en los mensajes de las vendedoras. El país se toma del código del WhatsApp del cliente (+57, +58, +593, +52).</p>
+    <div class="grid2">
+    ${field("payment_co", "🇨🇴 Colombia", s.payment_co, "area", 'style="min-height:90px" placeholder="Ej: Llave Bre-B @… a nombre de … C.C. …"')}
+    ${field("payment_ve", "🇻🇪 Venezuela", s.payment_ve, "area", 'style="min-height:90px" placeholder="Ej: Zinli … · Binance ID …"')}
+    ${field("payment_ec", "🇪🇨 Ecuador", s.payment_ec, "area", 'style="min-height:90px" placeholder="Ej: tarjeta de débito o crédito…"')}
+    ${field("payment_mx", "🇲🇽 México", s.payment_mx, "area", 'style="min-height:90px" placeholder="Vacío = instrucciones generales"')}</div></div>
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Portada</h3><div class="grid2">
     ${field("hero_title", "Título principal", s.hero_title)}${field("demo_live", "Demo en vivo con IA en el teléfono", s.demo_live ? 1 : 0, [[1, "Activada"], [0, "Desactivada (solo guion)"]])}
     ${field("hero_subtitle", "Subtítulo", s.hero_subtitle, "area", 'style="min-height:80px"')}</div></div>
@@ -765,7 +783,7 @@ function renderSite() {
     const f = $("#siteForm");
     s.testimonials = [...f.querySelectorAll("[data-ti]")].map((el, i) => ({ name: $('[name="t_name"]', el).value, role: $('[name="t_role"]', el).value, text: $('[name="t_text"]', el).value, photo: s.testimonials[i]?.photo || "" }));
     s.plans = [...f.querySelectorAll("[data-pi]")].map((el) => ({ name: $('[name="p_name"]', el).value, price: Number($('[name="p_price"]', el).value || 0), setup: Number($('[name="p_setup"]', el).value || 0), conversations: Number($('[name="p_conv"]', el).value || 0), price_usd: Number($('[name="p_usd"]', el).value || 0), setup_usd: Number($('[name="p_susd"]', el).value || 0), tagline: $('[name="p_tag"]', el).value, highlight: $('[name="p_hl"]', el).value === "1", features: $('[name="p_feat"]', el).value.split("\n").map((x) => x.trim()).filter(Boolean) }));
-    for (const k of ["agency_name", "agency_legal_name", "agency_nit", "agency_whatsapp", "agency_email", "agency_city", "payment_instructions", "hero_title", "hero_subtitle"]) s[k] = f.elements[k].value;
+    for (const k of ["agency_name", "agency_legal_name", "agency_nit", "agency_whatsapp", "agency_email", "agency_city", "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle"]) s[k] = f.elements[k].value;
     s.demo_live = f.elements.demo_live.value === "1";
   };
   $("#addT").onclick = () => { collect(); s.testimonials.push({ name: "", role: "", text: "" }); testis(); };

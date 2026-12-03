@@ -430,3 +430,13 @@ test("ajustes por cliente: clave propia de Gemini, solo conversaciones nuevas y 
   assert.ok(!after.some((c) => c.body?.status === "read"), "deja los mensajes como no leídos");
   assert.ok(geminiCalls.slice(gBefore).every((c) => c.key === "AIza-propia-del-cliente"), "usa la clave propia del cliente");
 });
+
+test("cómo pagar según el país del cliente (propuestas)", async () => {
+  await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ payment_co: "Llave Bre-B @PRUEBA-CO", payment_ve: "Zinli prueba@correo · Binance ID 000", payment_ec: "Tarjeta débito o crédito" }) });
+  const mk = async (phone: string) => (await (await adminFetch("/agency/proposals", { method: "POST", body: JSON.stringify({ company: "Pago " + phone, phone, plan: "Pro", currency: phone.startsWith("57") ? "COP" : "USD" }) })).json());
+  const page = async (p: any) => (await fetch(base + "/p/" + p.token + "?vista=1")).text();
+  assert.match(await page(await mk("573001112233")), /Bre-B @PRUEBA-CO/);
+  const ve = await page(await mk("584121234567"));
+  assert.match(ve, /Zinli prueba@correo/); assert.doesNotMatch(ve, /Bre-B/);
+  assert.match(await page(await mk("593991234567")), /Tarjeta débito o crédito/);
+});

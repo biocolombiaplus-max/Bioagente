@@ -104,7 +104,7 @@ sellerApi.get("/me", auth, (_req, res) => {
     form_link: `${config.publicUrl}/formulario?ref=${encodeURIComponent(s.code)}`,
     rates: { sale: st.commission_sale ?? 50000, renewal: st.commission_renewal ?? 12000 },
     leaderboard: leaderboard(),
-    agency: { name: st.agency_name, whatsapp: st.agency_whatsapp, payment_instructions: st.payment_instructions, landing: config.landingUrl },
+    agency: { name: st.agency_name, whatsapp: st.agency_whatsapp, payment_instructions: st.payment_instructions, payment_by_country: { CO: st.payment_co, VE: st.payment_ve, EC: st.payment_ec, MX: st.payment_mx }, landing: config.landingUrl },
     plans: st.plans.map((p) => ({ name: p.name, price: p.price, price_usd: p.price_usd, conversations: p.conversations })),
   });
 });

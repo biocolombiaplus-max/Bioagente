@@ -156,7 +156,9 @@ function page(p: Proposal): string {
   const st = site.get();
   const pr = pricing(p);
   const plan = st.plans.find((x) => x.name === p.plan);
-  const law = LAWS[countryOf(p.phone, p.currency)];
+  const country = countryOf(p.phone, p.currency);
+  const law = LAWS[country];
+  const payText = (({ CO: st.payment_co, VE: st.payment_ve, EC: st.payment_ec, MX: st.payment_mx } as Record<string, string | undefined>)[country] || "").trim() || st.payment_instructions || "";
   const sec = findSector(p.sector);
   const group = sectorGroup(p.sector || p.company);
   const health = group === "salud", social = group === "social";
@@ -321,6 +323,7 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
   ${bonuses.length ? `<p class="kicker" style="margin-top:2rem">Bonos incluidos</p>${bonuses.map((b) => `<div class="bonus"><i>🎁</i><div>${esc(b)}</div></div>`).join("")}` : ""}
   ${other.length ? `<div class="others no-print">${other.map((x) => `<span>Plan ${esc(x.name)}: ${esc(money(priceOf(x)))}/mes</span>`).join("")}</div>` : ""}
   <p style="color:var(--muted);font-size:.82rem;margin-top:1rem">Valores ${p.currency === "USD" ? "en dólares estadounidenses (USD)" : "en pesos colombianos (COP)"}. No incluyen las tarifas de Meta, que se explican en las condiciones.</p>
+  ${payText ? `<div class="bonus" style="background:#eef6ff;border-color:#cfe0ff;margin-top:1.2rem"><i>💳</i><div><b>Cómo pagar</b><br><span style="white-space:pre-line">${esc(payText)}</span></div></div>` : ""}
 </section>
 
 <section class="pb">
