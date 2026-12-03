@@ -14,9 +14,9 @@ function buildHistory(contactId: number): ChatTurn[] {
   const rows = messages.recent(contactId, config.historyLimit);
   const out: ChatTurn[] = [];
   for (const r of rows) {
-    if (r.sender === "system") continue;
     const role = r.direction === "in" ? "user" : "assistant";
-    const text = r.sender === "human" ? `[Mensaje del asesor humano] ${r.body}` : r.body || "(vacío)";
+    // Los mensajes automáticos (saludo de la app WhatsApp Business, avisos) también cuentan: el cliente les responde
+    const text = r.sender === "human" ? `[Mensaje del asesor humano] ${r.body}` : r.sender === "system" ? `[Mensaje automático del negocio] ${r.body}` : r.body || "(vacío)";
     const last = out[out.length - 1];
     if (last && last.role === role) last.text += "\n" + text;
     else out.push({ role, text });
@@ -45,8 +45,16 @@ function tenantCountry(tenantId: string) {
   }
 }
 
-export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = []): Promise<AgentResult> {
+/** Instrucción para retomar un chat que estaba en manos de una persona o de la app. */
+const RESUME_NOTE = `[Indicación interna, no visible para el cliente] Retomas esta conversación: antes la atendió una persona del equipo o la app del negocio y ahora vuelves tú. Lee TODO lo hablado y responde lo que el cliente dejó pendiente (sus últimas preguntas, respuestas, fotos o audios), con naturalidad y continuidad: no vuelvas a saludar como si fuera la primera vez, no repitas lo que ya se le dijo y no menciones que eres otro asistente ni que "retomas". Si su último mensaje fue hace más de 30 minutos, empieza con una disculpa breve y cálida por la demora. Si no queda nada pendiente, haz una sola pregunta corta para avanzar al siguiente paso (pedido, cita o lo que corresponda).`;
+
+export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = [], opts: { resume?: boolean } = {}): Promise<AgentResult> {
   const history = buildHistory(contact.id);
+  if (opts.resume && history.length) {
+    // Si lo último fue un mensaje del negocio (por ejemplo el saludo automático), se agrega la indicación como turno del sistema
+    if (history[history.length - 1].role === "assistant") history.push({ role: "user", text: RESUME_NOTE });
+    else history[history.length - 1].text += "\n\n" + RESUME_NOTE;
+  }
   if (!history.length || history[history.length - 1].role !== "user") return { reply: null, handedOff: false };
 
   const providerName = tenant.provider || config.aiProvider;

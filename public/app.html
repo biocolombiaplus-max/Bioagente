@@ -330,7 +330,7 @@ async function openChat(cid, silent) {
   banner.innerHTML = c.bot_paused
     ? `<span>${att ? "⚠️ <b>Este cliente pidió hablar con una persona.</b> " : ""}👤 Tú estás atendiendo este chat. El asistente está en pausa.</span><button id="toggleBot">Devolver al asistente</button>`
     : `<span>🤖 El asistente de IA está respondiendo este chat.</span><button id="toggleBot">Tomar chat</button>`;
-  $("#toggleBot").onclick = async () => { await post(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { paused: !c.bot_paused }); toast(c.bot_paused ? "🤖 El asistente vuelve a responder" : "👤 Ahora atiendes tú"); refresh(); openChat(cid, true); };
+  $("#toggleBot").onclick = async () => { const r = await post(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { paused: !c.bot_paused }); toast(c.bot_paused ? (r.replying ? "🤖 El asistente retoma y ya le está respondiendo" : "🤖 El asistente vuelve a responder") : "👤 Ahora atiendes tú"); refresh(); openChat(cid, true); if (r.replying) setTimeout(() => OPEN === cid && openChat(cid, true), 6000); };
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   let html = "", lastDay = "", lastSide = "";
   for (const m of r.messages) {
@@ -591,7 +591,7 @@ $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
   $("#mQR").onclick = () => manageQR();
   $("#mResume").onclick = async () => {
     if (!confirm("¿Devolver todos los chats al asistente? Volverá a responder en los que estaban en pausa.")) return;
-    try { const r = await post(`/tenants/${TENANT.id}/resume-all`); toast(`🤖 ${r.resumed} chat${r.resumed === 1 ? "" : "s"} devuelto${r.resumed === 1 ? "" : "s"} al asistente`); document.querySelector("[data-close]")?.click(); refresh(); if (OPEN) openChat(OPEN, true); }
+    try { const r = await post(`/tenants/${TENANT.id}/resume-all`); toast(`🤖 ${r.resumed} chat${r.resumed === 1 ? "" : "s"} devuelto${r.resumed === 1 ? "" : "s"} al asistente${r.replying ? ` · ya está respondiendo a ${r.replying} que esperaban` : ""}`); document.querySelector("[data-close]")?.click(); refresh(); if (OPEN) openChat(OPEN, true); }
     catch (e) { toast("✖ " + e.message); }
   };
   $("#mInstall").onclick = async () => {

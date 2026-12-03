@@ -322,7 +322,7 @@ test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar
     await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
   }
   await wait(2000);
-  const call = geminiCalls.slice(before).find((c) => c.body.tools);
+  const call = geminiCalls.slice(before).find((c) => c.body.tools && JSON.stringify(c.body.contents).includes("inlineData"));
   assert.ok(call, "la IA respondió");
   const parts = call.body.contents.at(-1).parts.filter((p: any) => p.inlineData);
   assert.deepEqual(parts.map((p: any) => p.inlineData.mimeType), ["image/jpeg", "image/jpeg", "audio/ogg"], "2 fotos y la nota de voz");
@@ -360,4 +360,32 @@ test("app del cliente: el enlace con la llave entrega el manifest personalizado 
   assert.notEqual(nuevo.url, url); assert.equal(nuevo.rotated, true);
   const old = await fetch(base + "/api/me", { headers: { Authorization: "Bearer " + key } });
   assert.equal(old.status, 401, "la llave anterior ya no entra");
+});
+
+test("devolver al asistente: lee la conversación y responde al cliente que quedó esperando", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "retoma", name: "Retoma", phone_number_id: "9191", access_token: "EAAG-r", provider: "gemini" }) });
+  const send = (b: string) => fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  const echo = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "smb_message_echoes", value: {
+    metadata: { phone_number_id: "9191" }, message_echoes: [{ id: "wamid.re1", from: "9191", to: "573130000001", type: "text", text: { body: "Hola, ya te paso precios" } }] } }] }] });
+  await (await adminFetch("/tenants/retoma/contacts")).json();
+  await send(inbound("wamid.ri0", "Hola, info de sandalias", "9191", "573130000001"));
+  await wait(30);
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "retoma", name: "Retoma", phone_number_id: "9191", access_token: "EAAG-r", provider: "gemini" }) });
+  const cl = (await (await adminFetch("/tenants/retoma/contacts")).json())[0];
+  await adminFetch(`/tenants/retoma/contacts/${cl.id}/pause`, { method: "POST", body: JSON.stringify({ paused: true }) }); // el equipo toma el chat
+  await wait(1200);
+  await send(echo);                                                      // una persona escribió desde el celular
+  await wait(300);
+  await send(inbound("wamid.ri1", "Por mayor, ¿cuánto vale?", "9191", "573130000001")); // el cliente responde y queda esperando
+  await wait(1200);
+  const before = graphCalls.filter((c) => c.body?.to === "573130000001" && c.body.type === "text").length;
+  assert.equal(before, 0, "pausado: nadie respondió");
+  const r = await (await adminFetch("/tenants/retoma/resume-all", { method: "POST", body: "{}" })).json();
+  assert.equal(r.resumed, 1); assert.equal(r.replying, 1);
+  await wait(1500);
+  const sent = graphCalls.filter((c) => c.body?.to === "573130000001" && c.body.type === "text");
+  assert.equal(sent.length, 1, "el asistente retomó y respondió");
+  const last = geminiCalls.filter((c) => c.body.tools).at(-1);
+  const prompt = JSON.stringify(last.body.contents);
+  assert.match(prompt, /Retomas esta conversación/); assert.match(prompt, /Mensaje (del asesor humano|automático del negocio)\]/, "la IA ve lo que respondió el negocio");
 });

@@ -184,6 +184,40 @@ function handleEcho(tenant: Tenant, m: any): void {
   }
 }
 
+/**
+ * Retoma un chat al devolverlo al asistente: si el cliente quedó esperando respuesta (su último mensaje no tiene
+ * respuesta de una persona ni del asistente) y la ventana de 24 h de WhatsApp sigue abierta, el asistente lee la
+ * conversación y responde lo pendiente. Devuelve true si va a responder.
+ */
+function pendingInbound(contactId: number) {
+  const last = db.prepare("SELECT direction, wa_message_id, (julianday('now') - julianday(created_at)) * 24 AS hours FROM messages WHERE contact_id = ? AND sender != 'system' ORDER BY id DESC LIMIT 1")
+    .get(contactId) as { direction: string; wa_message_id: string | null; hours: number } | undefined;
+  return last && last.direction === "in" && last.hours < 23.5 ? last : null; // nada pendiente o ventana de 24 h cerrada
+}
+/** ¿El cliente quedó esperando respuesta y aún se le puede escribir? */
+export function shouldResume(tenantId: string, contactId: number): boolean {
+  const tenant = tenants.get(tenantId), contact = contacts.get(contactId);
+  return !!(tenant?.active && contact && contact.tenant_id === tenantId && pendingInbound(contactId));
+}
+export function resumeChat(tenantId: string, contactId: number): boolean {
+  const tenant = tenants.get(tenantId), contact = contacts.get(contactId);
+  if (!tenant?.active || !contact || contact.bot_paused || contact.tenant_id !== tenantId) return false;
+  const last = pendingInbound(contactId);
+  if (!last) return false;
+  void serial(contactId, async () => {
+    const c = contacts.get(contactId)!;
+    if (c.bot_paused) return; // alguien lo tomó de nuevo mientras tanto
+    if (last.wa_message_id) await wa.markReadAndTyping(tenant, last.wa_message_id);
+    const result = await runAgent(tenant, c, [], { resume: true });
+    if (result.reply) {
+      const ids = await wa.sendText(tenant, c.wa_id, result.reply);
+      messages.insert({ tenant_id: tenant.id, contact_id: c.id, direction: "out", sender: "bot", type: "text", body: result.reply, wa_message_id: ids[0] ?? null });
+      console.log(`[${tenant.id}] el asistente retomó el chat con ${c.wa_id}`);
+    }
+  });
+  return true;
+}
+
 /** Procesa el cuerpo completo de un webhook de Meta (puede traer varios números/clientes). */
 export async function processWebhook(body: any): Promise<void> {
   if (body?.object !== "whatsapp_business_account") return;

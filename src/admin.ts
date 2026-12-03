@@ -9,6 +9,7 @@ import { agency } from "./agency-routes.js";
 import { sellerAdmin, sellerApi } from "./seller-routes.js";
 import { intakeAdmin } from "./intake.js";
 import { assist } from "./assist.js";
+import { resumeChat, shouldResume } from "./webhook.js";
 import { kapsoAdmin } from "./kapso-routes.js";
 import { proposalAdmin } from "./proposals.js";
 
@@ -187,8 +188,12 @@ admin.post("/tenants/:tenantId/contacts/:contactId/pause", loadTenant, (req, res
   if (!c) return;
   const paused = !!req.body?.paused;
   contacts.update(c.id, { bot_paused: paused ? 1 : 0 });
-  if (!paused) handoffs.resolveForContact(c.id);
-  res.json({ ok: true, bot_paused: paused });
+  let replying = false;
+  if (!paused) {
+    handoffs.resolveForContact(c.id);
+    replying = resumeChat(res.locals.tenant.id, c.id); // si el cliente quedó esperando, el asistente le responde ya
+  }
+  res.json({ ok: true, bot_paused: paused, replying });
 });
 
 /** Foto, audio o documento de un mensaje (se descarga de WhatsApp al momento; Meta los guarda unos 30 días). */
@@ -224,9 +229,17 @@ admin.post("/tenants/:tenantId/contacts/:contactId/assist", loadTenant, async (r
 /** Devuelve al asistente todos los chats pausados (por ejemplo, tras activar la coexistencia). */
 admin.post("/tenants/:tenantId/resume-all", loadTenant, (_req, res) => {
   const t = res.locals.tenant as Tenant;
-  const r = db.prepare("UPDATE contacts SET bot_paused = 0 WHERE tenant_id = ? AND bot_paused = 1").run(t.id);
+  const ids = (db.prepare("SELECT id FROM contacts WHERE tenant_id = ? AND bot_paused = 1").all(t.id) as { id: number }[]).map((x) => x.id);
+  db.prepare("UPDATE contacts SET bot_paused = 0 WHERE tenant_id = ? AND bot_paused = 1").run(t.id);
   db.prepare("UPDATE handoffs SET resolved_at = datetime('now') WHERE tenant_id = ? AND resolved_at IS NULL").run(t.id);
-  res.json({ resumed: r.changes });
+  // Responde a los clientes que quedaron esperando, de a uno y con pausa (cuida los límites de WhatsApp y de la IA)
+  let replying = 0;
+  ids.forEach((id) => {
+    const delay = replying * 2500;
+    const tenantId = t.id;
+    if (shouldResume(tenantId, id)) { replying++; setTimeout(() => resumeChat(tenantId, id), delay); }
+  });
+  res.json({ resumed: ids.length, replying });
 });
 
 /** Mensaje manual de un asesor. Solo texto libre dentro de la ventana de 24h (regla de Meta). */
