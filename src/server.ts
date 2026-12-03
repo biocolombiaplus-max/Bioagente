@@ -77,7 +77,20 @@ runBillingCheck();
 setInterval(runBillingCheck, 60 * 60 * 1000).unref();
 // Páginas: app del cliente (estilo WhatsApp), conexión con Meta y páginas legales
 const page = (file: string) => (_req: express.Request, res: express.Response) => res.sendFile(path.join(pub, file));
-app.get("/app", page("app.html"));
+// App del cliente: si la dirección trae la llave (?k=), la página sale ya con el manifest personalizado.
+// Así, al "Agregar a inicio" (iPhone o Android), la app instalada abre con sesión aunque no comparta el
+// almacenamiento del navegador.
+const VALID_KEY = /^bio_[A-Za-z0-9_-]{16,80}$/;
+app.get(["/app", "/app/"], (req, res) => {
+  const k = String(req.query.k ?? "");
+  let html = fs.readFileSync(path.join(pub, "app.html"), "utf8");
+  if (VALID_KEY.test(k)) {
+    html = html.replace('href="/manifest.webmanifest"', `href="/manifest.webmanifest?k=${k}"`);
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
+  }
+  res.type("html").send(html);
+});
 app.get("/conectar", page("conectar.html"));
 app.get(["/vendedoras", "/vendedoras/"], page("vendedoras.html"));
 app.get(["/formulario", "/formulario/"], page("formulario.html"));
@@ -89,7 +102,7 @@ app.get(["/eliminacion-datos", "/data-deletion"], page("eliminacion-datos.html")
 app.get("/manifest.webmanifest", (req, res) => {
   const m = JSON.parse(fs.readFileSync(path.join(pub, "manifest.webmanifest"), "utf8"));
   const k = String(req.query.k ?? "");
-  if (/^bio_[A-Za-z0-9_-]{16,80}$/.test(k)) { m.id = "/app"; m.start_url = `/app?k=${k}`; res.set("Cache-Control", "no-store"); }
+  if (VALID_KEY.test(k)) { m.id = "/app"; m.start_url = `/app?k=${k}`; res.set("Cache-Control", "no-store"); }
   res.type("application/manifest+json").send(JSON.stringify(m));
 });
 app.get("/sw.js", (_req, res) => res.type("application/javascript").set("Service-Worker-Allowed", "/").sendFile(path.join(pub, "sw.js")));

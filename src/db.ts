@@ -95,6 +95,7 @@ for (const [col, def] of [
   ["wa_pin_enc", "TEXT"],                      // PIN de verificación en dos pasos del número (cifrado)
   ["coexistence", "INTEGER NOT NULL DEFAULT 0"], // 1 = el número también se usa en la app WhatsApp Business del celular
   ["connected_via", "TEXT"],                   // manual | embedded_signup
+  ["portal_key_enc", "TEXT"],                  // llave del portal cifrada, para reenviar siempre el mismo enlace
 ] as const) {
   if (!tenantCols.includes(col)) db.exec(`ALTER TABLE tenants ADD COLUMN ${col} ${def}`);
 }

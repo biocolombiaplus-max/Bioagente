@@ -7,7 +7,8 @@ import {
   registerPayment, runBillingCheck, setContractTemplate, site, today, webLeads, type SiteSettings,
 } from "./agency.js";
 import { config } from "./config.js";
-import { tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
+import { db, tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
+import { decrypt, encrypt } from "./crypto.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { invites, signupEnabled } from "./signup.js";
 
@@ -125,14 +126,26 @@ agency.post("/clients/:id/signup-link", (req, res) => {
 
 /**
  * Enlace de acceso de un toque a la app del cliente (estilo WhatsApp Business).
- * Genera una llave de portal nueva: la anterior deja de funcionar.
+ * Siempre devuelve el MISMO enlace (la llave se guarda cifrada), así las apps ya instaladas siguen entrando.
+ * Solo con { rotate: true } se genera una llave nueva y la anterior deja de funcionar (para cerrar un acceso).
  */
 agency.post("/clients/:id/app-link", (req, res) => {
-  const t = tenants.get(req.params.id);
+  const t = tenants.get(req.params.id) as (ReturnType<typeof tenants.get> & { portal_key_enc?: string | null }) | undefined;
   if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
-  const key = "bio_" + crypto.randomBytes(24).toString("base64url");
-  tenants.upsert({ id: t.id, portal_key_hash: crypto.createHash("sha256").update(key).digest("hex") });
-  res.json({ url: `${config.publicUrl}/app#k=${key}` });
+  let key = "";
+  if (!req.body?.rotate && t.portal_key_enc) {
+    try {
+      const k = decrypt(t.portal_key_enc);
+      if (crypto.createHash("sha256").update(k).digest("hex") === t.portal_key_hash) key = k;
+    } catch {}
+  }
+  const rotated = !key;
+  if (rotated) {
+    key = "bio_" + crypto.randomBytes(24).toString("base64url");
+    tenants.upsert({ id: t.id, portal_key_hash: crypto.createHash("sha256").update(key).digest("hex") });
+    db.prepare("UPDATE tenants SET portal_key_enc = ? WHERE id = ?").run(encrypt(key), t.id);
+  }
+  res.json({ url: `${config.publicUrl}/app?k=${key}`, rotated });
 });
 
 // ---------- Pagos y recibos ----------

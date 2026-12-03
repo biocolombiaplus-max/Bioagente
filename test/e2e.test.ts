@@ -210,7 +210,7 @@ test("conectar con un botón (registro integrado de Meta) con coexistencia + app
 
   // App del cliente: acceso de un toque
   const app = await (await adminFetch("/agency/clients/spa-glow/app-link", { method: "POST" })).json();
-  const key = decodeURIComponent(app.url.split("#k=")[1]);
+  const key = new URL(app.url).searchParams.get("k")!;
   const asClient = (p: string, init: RequestInit = {}) => fetch(base + "/api" + p, { ...init, headers: { "Content-Type": "application/json", Authorization: "Bearer " + key } });
   const list = await (await asClient("/tenants/spa-glow/contacts")).json();
   assert.equal(list.length, 1);
@@ -334,4 +334,21 @@ test("app instalada: el manifest lleva la llave para entrar sin escribir nada", 
   assert.equal(m.start_url, "/app?k=bio_abcdefghijklmnopqrstuv");
   const plain = await (await fetch(base + "/manifest.webmanifest?k=<script>")).json();
   assert.equal(plain.start_url, "/app", "no acepta llaves raras");
+});
+
+test("app del cliente: el enlace con la llave entrega el manifest personalizado desde el servidor", async () => {
+  await adminFetch("/agency/clients", { method: "POST", body: JSON.stringify({ id: "tienda-app", name: "Tienda App" }) });
+  const { url } = await (await adminFetch("/agency/clients/tienda-app/app-link", { method: "POST", body: "{}" })).json();
+  assert.match(url, /\/app\?k=bio_/);
+  const html = await (await fetch(base + new URL(url).pathname + new URL(url).search)).text();
+  const key = new URL(url).searchParams.get("k");
+  assert.ok(html.includes(`href="/manifest.webmanifest?k=${key}"`), "el manifest ya viene con la llave en el HTML");
+  assert.ok((await fetch(base + "/app")).ok);
+  // Reenviar el acceso no cambia el enlace (la app instalada sigue entrando); cerrar acceso sí
+  const again = await (await adminFetch("/agency/clients/tienda-app/app-link", { method: "POST", body: "{}" })).json();
+  assert.equal(again.url, url); assert.equal(again.rotated, false);
+  const nuevo = await (await adminFetch("/agency/clients/tienda-app/app-link", { method: "POST", body: JSON.stringify({ rotate: true }) })).json();
+  assert.notEqual(nuevo.url, url); assert.equal(nuevo.rotated, true);
+  const old = await fetch(base + "/api/me", { headers: { Authorization: "Bearer " + key } });
+  assert.equal(old.status, 401, "la llave anterior ya no entra");
 });

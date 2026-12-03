@@ -241,8 +241,12 @@ let KEY = ls.get("bioClientKey", "") || (() => { try { return localStorage.getIt
 /** Deja la llave lista para "Agregar a inicio": en el manifest y en la dirección (iPhone usa la dirección actual). */
 function keepKeyForInstall() {
   if (!/^bio_/.test(KEY)) return;
+  const want = location.pathname + "?k=" + encodeURIComponent(KEY);
+  // En el navegador la dirección debe llevar la llave para que el servidor entregue el manifest personalizado:
+  // si se abrió con un enlace antiguo (#k=) o sin la llave, recarga una vez con ?k= (antes de que se instale).
+  if (!IS_APP && location.pathname + location.search !== want) { location.replace(want); return; }
   $("#manifestLink").href = "/manifest.webmanifest?k=" + encodeURIComponent(KEY);
-  history.replaceState(null, "", IS_APP ? location.pathname : location.pathname + "?k=" + encodeURIComponent(KEY));
+  if (IS_APP && location.search) history.replaceState(null, "", location.pathname);
 }
 keepKeyForInstall();
 let TENANT = null, CONTACTS = [], OPEN = null, FILTER = "all", TAB = "chats", LAST_SEEN_MAX = null, APPTS = [], HANDOFFS = [];

@@ -586,8 +586,8 @@ async function renderTab(c, tab) {
       ${field("knowledge", "Base de conocimiento: productos, precios, horarios, preguntas frecuentes, políticas…", c.knowledge, "area", 'style="min-height:280px"')}</div>
       <p class="row"><button>Guardar agente</button><a class="btn ghost" href="/panel/" target="_blank">Ver conversaciones</a></p></form>
       <div class="card" style="margin-top:1rem"><h3 style="margin:0 0 .3rem">📱 App del cliente (estilo WhatsApp Business)</h3>
-        <p class="muted" style="margin:0 0 .8rem">Envíale su acceso de un toque. Abre sus chats en el celular y puede instalarla como app. <b>Al generar un enlace nuevo, el anterior deja de funcionar.</b></p>
-        <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button></div></div>
+        <p class="muted" style="margin:0 0 .8rem">Envíale su acceso de un toque. Abre sus chats en el celular y la instala como app: al abrirla desde el ícono entra sola. Puedes reenviar el enlace las veces que quieras: siempre es el mismo.</p>
+        <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button><button class="ghost sm" type="button" id="rotateApp" title="El enlace actual y las apps instaladas dejarán de funcionar">🔒 Cerrar acceso y crear uno nuevo</button></div></div>
       <div class="card" style="margin-top:1rem" id="intakeCard"></div>`;
     if (c.intake_at) api(`/agency/clients/${c.id}/intake`).then((f) => {
       if (!f || !$("#intakeCard")) return;
@@ -602,11 +602,12 @@ async function renderTab(c, tab) {
         await post(`/agency/clients/${c.id}/intake/rebuild`); await refresh(); toast("✓ Conocimiento actualizado"); openClient(c.id, "agent"); };
     }).catch(() => {});
     else $("#intakeCard").remove();
-    const appLink = async () => (await post(`/agency/clients/${c.id}/app-link`)).url;
-    const appSheet = async () => { const url = await appLink(); shareSheet({ icon: "📱", title: "Acceso a la app del cliente", link: url, phone: c.billing.contact_phone,
-      subtitle: `Para ${esc(c.name)}. Entra con un toque; el enlace anterior dejó de funcionar.`,
-      message: `Hola ${c.billing.contact_name || c.name} 👋\n\nAquí está tu acceso a *Bioagente*, donde ves todos tus chats de WhatsApp y lo que responde tu asistente de IA:\n${url}\n\n📲 Tip: ábrelo en tu celular y toca "Agregar a pantalla de inicio" para tenerlo como una app.` }); };
-    $("#sendApp").onclick = appSheet; $("#copyApp").onclick = appSheet;
+    const appSheet = async (rotate) => { const r = await post(`/agency/clients/${c.id}/app-link`, { rotate: rotate === true }); const url = r.url;
+      shareSheet({ icon: "📱", title: "Acceso a la app del cliente", link: url, phone: c.billing.contact_phone,
+      subtitle: r.rotated ? `Para ${esc(c.name)}. <b>Enlace nuevo:</b> los anteriores y las apps instaladas con ellos ya no entran.` : `Para ${esc(c.name)}. Es su enlace de siempre: la app instalada sigue funcionando.`,
+      message: `Hola ${titleName(c.billing.contact_name || c.name)} 👋\n\nAquí está tu acceso a *Bioagente*, donde ves todos tus chats de WhatsApp y lo que responde tu asistente de IA:\n${url}\n\n📲 Para tenerlo como app:\n*iPhone:* ábrelo en Safari → Compartir → "Agregar a inicio".\n*Android:* ábrelo en Chrome → menú ⋮ → "Instalar app".\n\nDespués solo tocas el ícono y entras directo 🙌` }); };
+    $("#sendApp").onclick = () => appSheet(); $("#copyApp").onclick = () => appSheet();
+    $("#rotateApp").onclick = async () => { if (await confirmSheet({ icon: "🔒", title: "¿Cerrar el acceso actual?", text: "El enlace actual y las apps instaladas con él dejarán de entrar. Se crea un enlace nuevo para enviar.", ok: "Cerrar y crear nuevo", danger: true })) appSheet(true); };
     $("#fAg").onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.provider) f.provider = null; if (!f.model) f.model = null;
       try { await post("/agency/clients", { id: c.id, ...f }); toast("✓ Agente guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
   }
