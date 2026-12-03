@@ -5,7 +5,7 @@
 import { ThinkingLevel } from "@google/genai";
 import { config } from "./config.js";
 import { aiUsage, db, messages, type Contact, type Tenant } from "./db.js";
-import { countryOf } from "./legal.js";
+import { clientCountry } from "./legal.js";
 import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
 import { buildSystemPrompt } from "./prompt.js";
 
@@ -21,8 +21,8 @@ function transcript(contactId: number): string {
 
 export async function assist(t: Tenant, c: Contact, mode: AssistMode, draft = ""): Promise<string[]> {
   if (!process.env.GEMINI_API_KEY && !tenantGeminiKey(t)) throw new Error("Las sugerencias necesitan GEMINI_API_KEY en el servidor");
-  const b = db.prepare("SELECT contact_phone, currency FROM billing WHERE tenant_id = ?").get(t.id) as { contact_phone?: string; currency?: string } | undefined;
-  const base = buildSystemPrompt(t, countryOf(b?.contact_phone, b?.currency));
+  const b = db.prepare("SELECT contact_phone, currency, country FROM billing WHERE tenant_id = ?").get(t.id) as { contact_phone?: string; currency?: string; country?: string } | undefined;
+  const base = buildSystemPrompt(t, clientCountry(b));
   const task = mode === "improve"
     ? `Ahora NO hablas con el cliente: ayudas a una persona del equipo de ${t.name} que está atendiendo este chat.
 Mejora el borrador que escribió: corrige ortografía, hazlo claro, cálido y profesional, con formato de WhatsApp, sin inventar datos que no estén en la información del negocio ni en el borrador.

@@ -9,7 +9,7 @@ import { config } from "./config.js";
 import { db, tenants } from "./db.js";
 import { uniqueId } from "./intake.js";
 import { findSector, sectorGroup } from "./sector-catalog.js";
-import { countryOf, LAWS, META_DATA } from "./legal.js";
+import { clientCountry, LAWS, META_DATA } from "./legal.js";
 import { sellers } from "./sellers.js";
 
 db.exec(`CREATE TABLE IF NOT EXISTS proposals (
@@ -42,11 +42,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS proposals (
   contract_token   TEXT,
   created_at       TEXT NOT NULL DEFAULT (datetime('now'))
 )`);
+if (!(db.prepare("PRAGMA table_info(proposals)").all() as { name: string }[]).some((c) => c.name === "country")) db.exec("ALTER TABLE proposals ADD COLUMN country TEXT NOT NULL DEFAULT ''");
 
 export interface Proposal {
   id: number; token: string; tenant_id: string | null; company: string; contact_name: string; contact_role: string; phone: string; email: string;
   city: string; sector: string; plan: string; currency: string; base_monthly: number; base_setup: number; discount_pct: number; discount_months: number;
-  setup_discount_pct: number; bonuses: string; intro: string; seller_id: number | null; valid_until: string; status: string; viewed_at: string | null;
+  setup_discount_pct: number; bonuses: string; intro: string; seller_id: number | null; country: string; valid_until: string; status: string; viewed_at: string | null;
   accepted_at: string | null; accepted_name: string | null; accepted_doc: string | null; contract_token: string | null; created_at: string;
 }
 
@@ -85,6 +86,7 @@ export const proposals = {
       email: String(input.email ?? "").trim().slice(0, 150),
       city: String(input.city ?? "").trim().slice(0, 80),
       sector: String(input.sector ?? "").trim().slice(0, 80),
+      country: ["CO", "VE", "EC", "MX", "OTRO"].includes(String(input.country ?? "").toUpperCase()) ? String(input.country).toUpperCase() : "",
       plan: plan.name,
       currency,
       base_monthly: Math.max(0, Math.round(Number(input.base_monthly ?? (currency === "USD" ? plan.price_usd : plan.price)) || 0)),
@@ -130,6 +132,7 @@ export function convert(p: Proposal, by: { name: string; doc: string }) {
     billing.update(tenantId, {
       contact_name: p.contact_name || b.contact_name, contact_phone: p.phone || b.contact_phone, contact_email: p.email || b.contact_email,
       city: p.city || b.city, sector: sectorRow?.[1] ?? (p.sector || b.sector), plan: p.plan, currency: p.currency,
+      ...(p.country ? { country: p.country } : {}),
       monthly_price: p.base_monthly, setup_fee: pr.setup,
       promo_price: p.discount_pct ? pr.monthly : null,
       promo_until: p.discount_pct ? (p.discount_months ? addDays(today(), p.discount_months * 30) : "2099-12-31") : null,
@@ -156,7 +159,7 @@ function page(p: Proposal): string {
   const st = site.get();
   const pr = pricing(p);
   const plan = st.plans.find((x) => x.name === p.plan);
-  const country = countryOf(p.phone, p.currency);
+  const country = clientCountry({ country: p.country, contact_phone: p.phone, currency: p.currency });
   const law = LAWS[country];
   const payText = (({ CO: st.payment_co, VE: st.payment_ve, EC: st.payment_ec, MX: st.payment_mx } as Record<string, string | undefined>)[country] || "").trim() || st.payment_instructions || "";
   const sec = findSector(p.sector);

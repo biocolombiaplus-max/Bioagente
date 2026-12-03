@@ -54,6 +54,12 @@ export const LAWS: Record<Country, Law> = {
   },
 };
 
+/** País elegido para el cliente; si no tiene, se deduce de su WhatsApp. */
+export function clientCountry(b: { country?: string | null; contact_phone?: string | null; currency?: string | null } | undefined): Country {
+  const c = String(b?.country ?? "").toUpperCase();
+  return (["CO", "VE", "EC", "MX"].includes(c) ? c : countryOf(b?.contact_phone, b?.currency)) as Country;
+}
+
 /** País del cliente según el código de su WhatsApp (o la moneda como respaldo). */
 export function countryOf(phone?: string | null, currency?: string | null): Country {
   const d = String(phone ?? "").replace(/\D/g, "");

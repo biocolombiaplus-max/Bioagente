@@ -311,14 +311,19 @@ function countryOfPhone(p, currency) {
   if (d.startsWith("57") || (d.length === 10 && d.startsWith("3"))) return "CO";
   return currency === "USD" ? "VE" : "CO";
 }
+const COUNTRIES = [["CO", "🇨🇴 Colombia"], ["VE", "🇻🇪 Venezuela"], ["EC", "🇪🇨 Ecuador"], ["MX", "🇲🇽 México"], ["OTRO", "🌎 Otro país"]];
+const COUNTRY_TXT = [["CO", "Colombia"], ["VE", "Venezuela"], ["EC", "Ecuador"], ["MX", "México"], ["OTRO", "Otro país"]]; // sin emojis: en Windows las banderas emoji no se ven
+/** País del cliente: el elegido en su ficha o, si no tiene, el de su WhatsApp. */
+const countryOf = (b) => (["CO", "VE", "EC", "MX"].includes(String(b?.country || "").toUpperCase()) ? String(b.country).toUpperCase() : countryOfPhone(b?.contact_phone, b?.currency));
+const flagImg = (cc) => ["CO", "VE", "EC", "MX"].includes(cc) ? `<img src="/assets/flags/${cc.toLowerCase()}.svg" alt="${cc}" title="${cc}" style="width:18px;height:13px;border-radius:2px;vertical-align:-1px;box-shadow:0 0 0 1px rgba(0,0,0,.1)">` : "🌎";
 /** Cómo pagar según el país del cliente. */
-const paymentFor = (phone, currency) => (SITE?.["payment_" + countryOfPhone(phone, currency).toLowerCase()] || "").trim() || SITE?.payment_instructions || "";
+const paymentFor = (b) => (SITE?.["payment_" + countryOf(b).toLowerCase()] || "").trim() || SITE?.payment_instructions || "";
 function reminderText(c) {
   const b = c.billing, late = ["en_gracia", "suspendido"].includes(c.billing_status.status);
   return `Hola ${b.contact_name || c.name} 👋\n\n` + (late
     ? `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* venció el ${fdate(b.next_due_date)}. ${c.billing_status.status === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para evitar la suspensión del servicio, por favor realiza el pago lo antes posible."}`
     : `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* vence el *${fdate(b.next_due_date)}*.`) +
-    `\n\n💳 *Cómo pagar:*\n${paymentFor(b.contact_phone, b.currency)}\n\nEnvíanos el comprobante por aquí 🙌\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
+    `\n\n💳 *Cómo pagar:*\n${paymentFor(b)}\n\nEnvíanos el comprobante por aquí 🙌\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
 }
 const receiptText = (c, p) => `Hola ${c.billing.contact_name || c.name} 👋\n\nRecibimos tu pago de *${money(p.amount, p.currency)}*. ¡Muchas gracias! 🙌\n\n🧾 Tu recibo ${p.number}: ${location.origin}/r/${p.token}\n📅 Próximo cobro: ${fdate(p.period_to || c.billing.next_due_date)}\n\n${SITE?.agency_name || ""}`;
 const contractText = (c, k) => `Hola ${c.billing.contact_name || c.name} 👋\n\nTe comparto el contrato del servicio de agente de WhatsApp con IA para tu revisión y *aceptación electrónica*:\n${location.origin}/c/${k.token}\n\nCualquier duda me escribes. ¡Gracias!`;
@@ -348,7 +353,7 @@ async function refresh() {
     <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-remind="${esc(c.id)}">Recordar por WhatsApp</button><button class="sm" data-pay="${esc(c.id)}">Registrar pago</button></div></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Aún no hay clientes con fecha de cobro.</td></tr>`;
 
   $("#clientRows").innerHTML = clients.map((c) => `<tr>
-    <td><b>${esc(c.name)}</b>${c.intake_at ? ' <span class="pill p-info" title="Llenó el formulario de alta">📋 Formulario</span>' : ""}<br><small class="muted">${esc(c.billing.sector || c.business_type)} · ${esc(c.billing.city)}</small></td>
+    <td>${flagImg(countryOf(c.billing))} <b>${esc(c.name)}</b>${c.intake_at ? ' <span class="pill p-info" title="Llenó el formulario de alta">📋 Formulario</span>' : ""}<br><small class="muted">${esc(c.billing.sector || c.business_type)} · ${esc(c.billing.city)}</small></td>
     <td>${esc(c.billing.plan)}<br><small class="muted">${money(c.billing.price_now ?? c.billing.monthly_price, c.billing.currency)}/mes${c.billing.price_now !== c.billing.monthly_price ? " 🏷️" : ""}</small></td>
     <td>${fdate(c.billing.next_due_date)}<br>${statusPill(c.billing_status)}</td>
     <td>${usageCell(c.usage)}</td>
@@ -420,6 +425,7 @@ async function renderTab(c, tab) {
       ${sectorField("sector", "Sector", b.sector)}
       ${field("seller_id", "Vendedora que trajo al cliente", b.seller_id ?? "", [["", "— Ninguna (venta directa)"], ...SELLERS.map((s) => [s.id, `${s.name} · ${s.code}`])])}
       ${field("plan", "Plan", b.plan, [...new Set([...planOpts, b.plan].filter(Boolean))])}
+      ${field("country", "País del cliente (pagos, moneda, ley de datos y emergencias)", isNew ? "CO" : countryOf(b), COUNTRY_TXT)}
       ${field("currency", "Moneda", b.currency || "COP", [["COP", "Pesos colombianos (COP) · Colombia"], ["USD", "Dólares (USD) · Venezuela, Ecuador, México"]])}
       ${field("monthly_price", "Mensualidad", b.monthly_price || (SITE.plans.find((p) => p.name === b.plan)?.price ?? 0), "number", 'min="0" step="any"')}
       ${field("setup_fee", "Valor de configuración", b.setup_fee || 0, "number", 'min="0" step="any"')}
@@ -438,6 +444,8 @@ async function renderTab(c, tab) {
       f.monthly_price.value = usd ? p.price_usd || 0 : p.price; f.setup_fee.value = usd ? p.setup_usd || 0 : p.setup || 0;
     };
     $("#fData").plan.onchange = fillPrice; $("#fData").currency.onchange = fillPrice;
+    // Al cambiar el país: moneda sugerida y código del WhatsApp (si aún no tiene número)
+    $("#fData").country.onchange = () => { const f = $("#fData"), cc = f.country.value; f.currency.value = cc === "CO" ? "COP" : "USD"; fillPrice(); f.contact_phone._ccCountry?.(cc); };
     $("#fData").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
       const billing = { ...f }; delete billing.id; delete billing.name;
@@ -734,7 +742,7 @@ async function loadLeads() {
   $("#leadRows").querySelectorAll("[data-lead]").forEach((b) => b.onclick = () => { const l = leads.find((x) => String(x.id) === b.dataset.lead); wa(l.phone, `Hola ${l.name} 👋, te escribo de ${SITE.agency_name}. Vimos tu interés en el agente de WhatsApp con IA${l.company ? " para " + l.company : ""}. ¿Te muestro cómo funcionaría en tu negocio?`); });
   $("#leadRows").querySelectorAll("[data-prop-lead]").forEach((b) => b.onclick = () => { const l = leads.find((x) => String(x.id) === b.dataset.propLead);
     const seller = SELLERS.find((x) => x.code === l.ref_code);
-    openProposal(null, { company: l.company || l.name, contact_name: l.name, phone: l.phone, sector: l.sector, currency: l.country && !/colombia|co/i.test(l.country) ? "USD" : "COP", seller_id: seller?.id || "" }); });
+    openProposal(null, { company: l.company || l.name, contact_name: l.name, phone: l.phone, sector: l.sector, country: (() => { const n = String(l.country || "").toLowerCase(); return /venez|^ve$/.test(n) ? "VE" : /ecuad|^ec$/.test(n) ? "EC" : /m[eé]x|^mx$/.test(n) ? "MX" : n && !/colom|^co$/.test(n) ? "OTRO" : "CO"; })(), currency: l.country && !/colombia|^co$/i.test(l.country) ? "USD" : "COP", seller_id: seller?.id || "" }); });
   $("#leadRows").querySelectorAll("[data-ls]").forEach((s) => s.onchange = async () => { await post(`/agency/leads/${s.dataset.ls}`, { status: s.value }, "PATCH"); toast("✓ Actualizado"); });
 }
 
@@ -894,7 +902,7 @@ async function openProposal(p, prefill = {}) {
         ${field("seller_id", "Vendedora (opcional)", v.seller_id || "", [["", "— Venta directa —"], ...SELLERS.map((s) => [s.id, `${s.name} · ${s.code}`])])}
         ${field("company", "Empresa / negocio", v.company, "text", "required")}${sectorField("sector", "Sector", v.sector || "")}
         ${field("contact_name", "Nombre del contacto", v.contact_name)}${field("contact_role", "Cargo", v.contact_role)}
-        ${field("phone", "WhatsApp", v.phone, "tel")}${field("email", "Correo", v.email, "email")}${field("city", "Ciudad", v.city)}
+        ${field("country", "País", v.country || (v.phone ? countryOfPhone(v.phone, v.currency) : "CO"), COUNTRY_TXT)}${field("phone", "WhatsApp", v.phone, "tel")}${field("email", "Correo", v.email, "email")}${field("city", "Ciudad", v.city)}
       </div>
       <h3 style="margin:1.4rem 0 .3rem">💼 Plan y precio</h3>
       <div class="grid2">
@@ -925,10 +933,11 @@ async function openProposal(p, prefill = {}) {
     f.querySelectorAll("[data-chips]").forEach((c) => c.querySelectorAll("button").forEach((b) => b.className = (Number(b.dataset.v) === Number(f[c.dataset.chips].value) ? "" : "ghost") + " sm")); };
   const fillPlan = () => { const pl = planOf(f.plan.value), usd = f.currency.value === "USD"; f.base_monthly.value = usd ? pl.price_usd || 0 : pl.price || 0; f.base_setup.value = usd ? pl.setup_usd || 0 : pl.setup || 0; sum(); };
   f.plan.onchange = fillPlan; f.currency.onchange = fillPlan; f.oninput = sum;
+  f.country.onchange = () => { f.currency.value = f.country.value === "CO" ? "COP" : "USD"; f.phone._ccCountry?.(f.country.value); fillPlan(); };
   f.tenant_id.onchange = () => { const c = byId(f.tenant_id.value); if (!c) return; const b = c.billing;
     f.company.value = c.name; f.contact_name.value = b.contact_name || ""; f.phone._ccSet ? f.phone._ccSet(b.contact_phone || "") : (f.phone.value = b.contact_phone || "");
     if (b.sector) f.sector.value = sectorOf(b.sector)?.label || b.sector; f.email.value = b.contact_email || ""; f.city.value = b.city || "";
-    if (b.currency) f.currency.value = b.currency; if (b.seller_id) f.seller_id.value = b.seller_id; fillPlan(); };
+    if (b.currency) f.currency.value = b.currency; f.country.value = countryOf(b); if (b.seller_id) f.seller_id.value = b.seller_id; fillPlan(); };
   f.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     const box = b.closest("[data-chips]"); if (box) { f[box.dataset.chips].value = b.dataset.v; sum(); }
     if (b.dataset.bonus) { const t = f.bonuses.value.trim(); if (!t.includes(b.dataset.bonus)) f.bonuses.value = (t ? t + "\n" : "") + b.dataset.bonus; } });

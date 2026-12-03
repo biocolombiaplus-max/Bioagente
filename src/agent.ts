@@ -1,6 +1,6 @@
 import { config } from "./config.js";
 import { db, messages, type Contact, type Tenant } from "./db.js";
-import { countryOf } from "./legal.js";
+import { clientCountry } from "./legal.js";
 import { claudeProvider } from "./llm/claude.js";
 import { geminiProvider } from "./llm/gemini.js";
 import type { Attachment, ChatTurn, Provider } from "./llm/types.js";
@@ -38,8 +38,8 @@ export interface AgentResult {
 /** País del negocio (según el WhatsApp de contacto del cliente) para aplicar su ley de datos y su línea de emergencias. */
 function tenantCountry(tenantId: string) {
   try {
-    const b = db.prepare("SELECT contact_phone, currency FROM billing WHERE tenant_id = ?").get(tenantId) as { contact_phone?: string; currency?: string } | undefined;
-    return countryOf(b?.contact_phone, b?.currency);
+    const b = db.prepare("SELECT contact_phone, currency, country FROM billing WHERE tenant_id = ?").get(tenantId) as { contact_phone?: string; currency?: string; country?: string } | undefined;
+    return clientCountry(b);
   } catch {
     return "CO" as const;
   }

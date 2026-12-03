@@ -156,7 +156,7 @@ export function createFromIntake(d: Intake): string {
     });
     billing.update(id, {
       legal_name: d.legal_name, nit: d.nit, contact_name: d.contact_name, contact_phone: d.contact_phone, contact_email: d.contact_email,
-      city: d.city, sector: sectorLabel(d), plan: plan?.name ?? "Pro", currency: usd ? "USD" : "COP",
+      city: d.city, sector: sectorLabel(d), plan: plan?.name ?? "Pro", currency: usd ? "USD" : "COP", country: d.country,
       monthly_price: (usd ? plan?.price_usd : plan?.price) ?? 0, setup_fee: (usd ? plan?.setup_usd : plan?.setup) ?? 0,
       seller_id: seller?.id ?? null,
       notes: `📋 Creado desde el formulario de alta el ${today()}.` +

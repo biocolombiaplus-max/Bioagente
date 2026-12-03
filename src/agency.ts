@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { aiUsage, db, tenants, type Tenant } from "./db.js";
 import { onClientPayment } from "./sellers.js";
 import { config } from "./config.js";
-import { contractDataClause, countryOf, E_SIGNATURE } from "./legal.js";
+import { clientCountry, contractDataClause, countryOf, E_SIGNATURE } from "./legal.js";
 import { sectorGroup } from "./sector-catalog.js";
 
 db.exec(`
@@ -86,6 +86,11 @@ addCol("billing", "platform_cost", "INTEGER");                    // costo mensu
 addCol("billing", "meta_paid_by", "TEXT NOT NULL DEFAULT 'cliente'"); // quién paga los mensajes a Meta: cliente | agencia
 addCol("billing", "promo_price", "INTEGER");                        // mensualidad con descuento (propuestas)
 addCol("billing", "promo_until", "TEXT");                           // hasta qué fecha aplica el descuento (vacío = sin descuento)
+addCol("billing", "country", "TEXT NOT NULL DEFAULT ''");           // país del cliente: CO · VE · EC · MX · OTRO
+// Clientes creados antes: se les asigna el país según su WhatsApp (se puede corregir en el panel)
+for (const r of db.prepare("SELECT tenant_id, contact_phone, currency FROM billing WHERE country = ''").all() as { tenant_id: string; contact_phone: string; currency: string }[]) {
+  db.prepare("UPDATE billing SET country = ? WHERE tenant_id = ?").run(countryOf(r.contact_phone, r.currency), r.tenant_id);
+}
 
 // Formulario de alta que llena el cliente (respuestas completas en JSON)
 db.exec(`CREATE TABLE IF NOT EXISTS intake_forms (
@@ -130,6 +135,7 @@ export interface Billing {
   meta_paid_by: string;
   promo_price: number | null;
   promo_until: string | null;
+  country: string;
   currency: string; // COP (Colombia) | USD (Venezuela, Ecuador, México...)
   monthly_price: number;
   setup_fee: number;
@@ -144,7 +150,7 @@ export interface Billing {
 export const BILLING_FIELDS = [
   "legal_name", "nit", "contact_name", "contact_phone", "contact_email", "city", "sector", "plan", "currency",
   "monthly_price", "setup_fee", "start_date", "next_due_date", "grace_days", "auto_suspend", "notes", "seller_id",
-  "platform_cost", "meta_paid_by", "promo_price", "promo_until",
+  "platform_cost", "meta_paid_by", "promo_price", "promo_until", "country",
 ] as const;
 
 /** Mensualidad vigente: la promocional mientras dure el descuento, si no la normal. */
@@ -381,7 +387,7 @@ export const contracts = {
       fecha: today(),
     };
     // Protección de datos según el país del cliente (y confidencialidad clínica si es del sector salud)
-    const country = countryOf(b.contact_phone, b.currency);
+    const country = clientCountry(b);
     vars.proteccion_datos = contractDataClause({ country, health: sectorGroup(b.sector || t.business_type) === "salud", place: "", who: "" });
     vars.ley_electronica = E_SIGNATURE[country];
     let tpl = contractTemplate();

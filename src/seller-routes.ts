@@ -86,7 +86,7 @@ export function sellerClients(sellerId: number) {
         activo: !!t.active && paid && !!(t.phone_number_id && t.access_token_enc),
       };
       return {
-        id: t.id, name: t.name, contact_name: b.contact_name, contact_phone: b.contact_phone, city: b.city, sector: b.sector,
+        id: t.id, name: t.name, contact_name: b.contact_name, contact_phone: b.contact_phone, country: b.country, city: b.city, sector: b.sector,
         plan: b.plan, monthly_price: b.monthly_price, currency: b.currency, next_due_date: b.next_due_date,
         billing_status: billingStatus(b, t), steps, created_at: t.created_at,
       };

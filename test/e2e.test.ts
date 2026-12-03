@@ -440,3 +440,15 @@ test("cómo pagar según el país del cliente (propuestas)", async () => {
   assert.match(ve, /Zinli prueba@correo/); assert.doesNotMatch(ve, /Bre-B/);
   assert.match(await page(await mk("593991234567")), /Tarjeta débito o crédito/);
 });
+
+test("país del cliente elegido en su ficha: manda sobre el número (contrato y propuesta)", async () => {
+  await adminFetch("/agency/clients", { method: "POST", body: JSON.stringify({ id: "pais-ec", name: "Clínica Quito", billing: { country: "EC", contact_phone: "573001112233", currency: "USD" } }) });
+  const c = (await (await adminFetch("/agency/clients")).json()).find((x: any) => x.id === "pais-ec");
+  assert.equal(c.billing.country, "EC");
+  const k = await (await adminFetch("/agency/clients/pais-ec/contracts", { method: "POST", body: "{}" })).json();
+  const html = await (await fetch(base + "/c/" + k.token)).text();
+  assert.match(html, /Ley Orgánica de Protección de Datos Personales/); assert.doesNotMatch(html, /Ley 1581/);
+  const p = await (await adminFetch("/agency/proposals", { method: "POST", body: JSON.stringify({ company: "Prop VE", phone: "573001112233", country: "VE", plan: "Pro", currency: "USD" }) })).json();
+  assert.equal(p.country, "VE");
+  assert.match(await (await fetch(base + "/p/" + p.token + "?vista=1")).text(), /Zinli prueba@correo/);
+});
