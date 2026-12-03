@@ -2,12 +2,13 @@ import crypto from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { config } from "./config.js";
 import {
-  adminSessions, appointments, contacts, handoffs, messages, stats, tenants, TENANT_EDITABLE_FIELDS, type Tenant,
+  adminSessions, appointments, contacts, db, handoffs, messages, stats, tenants, TENANT_EDITABLE_FIELDS, type Tenant,
 } from "./db.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { agency } from "./agency-routes.js";
 import { sellerAdmin, sellerApi } from "./seller-routes.js";
 import { intakeAdmin } from "./intake.js";
+import { assist } from "./assist.js";
 import { kapsoAdmin } from "./kapso-routes.js";
 import { proposalAdmin } from "./proposals.js";
 
@@ -188,6 +189,29 @@ admin.post("/tenants/:tenantId/contacts/:contactId/pause", loadTenant, (req, res
   contacts.update(c.id, { bot_paused: paused ? 1 : 0 });
   if (!paused) handoffs.resolveForContact(c.id);
   res.json({ ok: true, bot_paused: paused });
+});
+
+/** Copiloto del asesor: respuestas sugeridas por la IA o mejora del borrador. */
+admin.post("/tenants/:tenantId/contacts/:contactId/assist", loadTenant, async (req, res) => {
+  const c = loadContact(req, res);
+  if (!c) return;
+  const mode = req.body?.mode === "improve" ? "improve" : "suggest";
+  const draft = String(req.body?.draft ?? "").trim();
+  if (mode === "improve" && !draft) return res.status(400).json({ error: "Escribe primero un borrador para mejorarlo" });
+  try {
+    res.json({ suggestions: await assist(res.locals.tenant as Tenant, c, mode, draft) });
+  } catch (e) {
+    console.warn("[assist]", (e as Error).message);
+    res.status(503).json({ error: "La IA no está disponible en este momento. Intenta de nuevo." });
+  }
+});
+
+/** Devuelve al asistente todos los chats pausados (por ejemplo, tras activar la coexistencia). */
+admin.post("/tenants/:tenantId/resume-all", loadTenant, (_req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const r = db.prepare("UPDATE contacts SET bot_paused = 0 WHERE tenant_id = ? AND bot_paused = 1").run(t.id);
+  db.prepare("UPDATE handoffs SET resolved_at = datetime('now') WHERE tenant_id = ? AND resolved_at IS NULL").run(t.id);
+  res.json({ resumed: r.changes });
 });
 
 /** Mensaje manual de un asesor. Solo texto libre dentro de la ventana de 24h (regla de Meta). */

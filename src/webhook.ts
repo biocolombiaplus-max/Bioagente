@@ -1,6 +1,6 @@
 import { runAgent } from "./agent.js";
 import { config } from "./config.js";
-import { contacts, messages, tenants, type Contact, type Tenant } from "./db.js";
+import { contacts, db, messages, tenants, type Contact, type Tenant } from "./db.js";
 import { wa } from "./whatsapp.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
@@ -58,8 +58,14 @@ export function describeInbound(m: any): { text: string; media?: { id: string; m
 
 async function respond(p: Pending): Promise<void> {
   const tenant = tenants.get(p.tenant.id)!;
-  const contact = contacts.get(p.contact.id)!;
-  if (!tenant.active || contact.bot_paused) return;
+  let contact = contacts.get(p.contact.id)!;
+  if (!tenant.active) return;
+  if (contact.bot_paused && shouldAutoResume(contact.id)) {
+    contacts.update(contact.id, { bot_paused: 0 });
+    contact = contacts.get(contact.id)!;
+    console.log(`[${tenant.id}] el equipo no respondió a ${contact.wa_id} en ${AUTO_RESUME_MINUTES} min: el asistente retoma el chat`);
+  }
+  if (contact.bot_paused) return;
 
   await wa.markReadAndTyping(tenant, p.lastMessageId);
 
@@ -122,6 +128,26 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
 }
 
 /**
+ * Si una persona del equipo respondió (y por eso se pausó el asistente) pero dejó el chat sin atender un buen rato,
+ * el asistente retoma para que el cliente no se quede esperando. No aplica si el chat se tomó a mano sin escribir
+ * o si hay una solicitud de atención humana pendiente.
+ */
+const AUTO_RESUME_MINUTES = Number(process.env.AUTO_RESUME_MINUTES ?? 120);
+function shouldAutoResume(contactId: number): boolean {
+  if (AUTO_RESUME_MINUTES <= 0) return false;
+  if (db.prepare("SELECT 1 FROM handoffs WHERE contact_id = ? AND resolved_at IS NULL").get(contactId)) return false;
+  const h = db.prepare("SELECT (julianday('now') - julianday(created_at)) * 1440 AS mins FROM messages WHERE contact_id = ? AND direction = 'out' AND sender = 'human' ORDER BY id DESC LIMIT 1").get(contactId) as { mins: number } | undefined;
+  return !!h && h.mins >= AUTO_RESUME_MINUTES;
+}
+
+/** ¿El eco llegó a los pocos segundos de un mensaje del cliente? Entonces lo envió la app sola, no una persona. */
+const AUTO_ECHO_SECONDS = Number(process.env.AUTO_ECHO_SECONDS ?? 15);
+function isAutomaticEcho(contactId: number): boolean {
+  const row = db.prepare("SELECT (julianday('now') - julianday(created_at)) * 86400 AS secs FROM messages WHERE contact_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(contactId) as { secs: number } | undefined;
+  return !!row && row.secs >= 0 && row.secs <= AUTO_ECHO_SECONDS;
+}
+
+/**
  * Mensaje que el negocio envió desde su app del celular (coexistencia): se guarda en el chat
  * como respuesta humana y se pausa el asistente en esa conversación para no responder encima.
  */
@@ -130,10 +156,17 @@ function handleEcho(tenant: Tenant, m: any): void {
   if (!to) return;
   const contact = contacts.upsert(tenant.id, to);
   const { text } = describeInbound(m);
+  // Mensajes automáticos de la app (bienvenida, ausencia, respuestas rápidas automáticas): salen segundos después
+  // del mensaje del cliente. No son una persona respondiendo, así que NO pausan al asistente.
+  const automatic = isAutomaticEcho(contact.id);
   const isNew = messages.insert({
-    tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "human",
+    tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: automatic ? "system" : "human",
     type: m.type ?? "text", body: text, wa_message_id: m.id ?? null, status: "app", // enviado desde la app del celular: Meta no lo cobra
   });
+  if (automatic) {
+    if (isNew) console.log(`[${tenant.id}] mensaje automático de la app a ${to}: el asistente sigue activo`);
+    return;
+  }
   if (isNew && !contact.bot_paused) {
     contacts.update(contact.id, { bot_paused: 1 });
     console.log(`[${tenant.id}] el equipo respondió desde el celular a ${to}: asistente en pausa para ese chat`);

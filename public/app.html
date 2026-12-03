@@ -96,6 +96,16 @@ button{cursor:pointer;border:0;background:none}
 .send{width:48px;height:48px;border-radius:50%;background:var(--send);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .closed{margin:6px 10px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-radius:12px;padding:12px 14px;font-size:.86rem;color:var(--muted);display:flex;gap:10px;align-items:center;box-shadow:0 1px .5px rgba(11,20,26,.13)}
 .closed span{flex:1}.closed button{background:var(--send);color:#fff;border-radius:18px;padding:8px 14px;font-weight:600;flex:none}
+.ai-bar{padding:6px 8px 0;display:flex;flex-direction:column;gap:6px}
+.ai-bar .hd{display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:700;color:var(--teal);padding:0 4px}
+.ai-bar .hd span{flex:1}.ai-bar .hd button{color:var(--teal);font-weight:700;font-size:.75rem;background:var(--panel);border-radius:14px;padding:4px 10px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.ai-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.ai-chips::-webkit-scrollbar{display:none}
+.ai-chips button{flex:none;max-width:78%;text-align:left;background:var(--panel);color:var(--text,inherit);border:1.5px solid var(--chipon);border-radius:16px;padding:8px 12px;font-size:.86rem;line-height:1.3;box-shadow:0 1px .5px rgba(11,20,26,.13);white-space:normal}
+.ai-chips button:hover{border-color:var(--teal)}.ai-chips .sk{min-width:180px;height:38px;background:linear-gradient(90deg,var(--bg2),var(--panel),var(--bg2));background-size:200% 100%;animation:sk 1.2s infinite;border:0}
+@keyframes sk{to{background-position:-200% 0}}
+.compose .spark{color:var(--teal);width:34px;height:40px;display:grid;place-items:center;font-size:1.05rem}
+.install{display:flex;align-items:center;gap:10px;margin:8px 10px 0;padding:10px 12px;border-radius:12px;background:var(--chipon);color:var(--chiponk);font-size:.84rem}
+.install span{flex:1}.install button{background:var(--teal);color:#fff;border-radius:16px;padding:6px 12px;font-weight:700;font-size:.8rem}.install .x{background:transparent;color:inherit;padding:4px}
 .qrpop{position:absolute;left:10px;right:10px;bottom:66px;background:var(--panel);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-height:46vh;overflow:auto;z-index:5}
 .qrpop div{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}.qrpop div:hover{background:var(--bg2)}.qrpop b{color:var(--teal)}
 .welcome{flex:1;display:grid;place-items:center;text-align:center;color:var(--muted);padding:30px;background:var(--bg2)}
@@ -160,6 +170,7 @@ textarea.inp{min-height:90px;resize:vertical}
       <div class="chips" id="filters">
         <button data-f="all" class="on">Todos</button><button data-f="unread">No leídos</button><button data-f="att">Requieren atención</button><button data-f="ai">🤖 IA atendiendo</button><button data-f="me">👤 Tú atiendes</button>
       </div>
+      <div class="install hide" id="installTip"><span>📲 <b>Instala la app</b> en tu celular para recibir y responder tus chats como en WhatsApp.</span><button type="button" id="installGo">Instalar</button><button type="button" class="x" id="installX" aria-label="Cerrar">✕</button></div>
       <div class="list" id="list"></div>
     </div>
     <div id="v-att" class="pane hide"></div>
@@ -179,8 +190,9 @@ textarea.inp{min-height:90px;resize:vertical}
       <div class="banner" id="banner"></div>
       <div class="msgs" id="msgs"></div>
       <div id="qrPop" class="qrpop hide"></div>
+      <div class="ai-bar hide" id="aiBar"><div class="hd"><span>✨ Respuestas sugeridas por la IA</span><button type="button" id="aiMore">↻ Otras</button></div><div class="ai-chips" id="aiChips"></div></div>
       <form class="compose" id="compose" autocomplete="off">
-        <div class="box"><button type="button" class="qr" id="qrBtn" title="Respuestas rápidas">/</button><textarea id="txt" rows="1" placeholder="Mensaje"></textarea></div>
+        <div class="box"><button type="button" class="qr" id="qrBtn" title="Respuestas rápidas">/</button><button type="button" class="spark" id="aiImprove" title="Mejorar mi mensaje con IA">✨</button><textarea id="txt" rows="1" placeholder="Mensaje"></textarea></div>
         <button class="send" title="Enviar"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
       </form>
       <div class="closed hide" id="closed"><span>Pasaron más de 24 horas desde el último mensaje del cliente. Por reglas de WhatsApp, para escribirle usa una plantilla aprobada.</span><button id="tplSend">Enviar plantilla</button></div>
@@ -314,10 +326,40 @@ async function openChat(cid, silent) {
   box.innerHTML = html;
   if (first || atBottom || !silent) box.scrollTop = box.scrollHeight;
   $("#compose").classList.toggle("hide", !r.window_open); $("#closed").classList.toggle("hide", r.window_open);
+  aiSuggest(c, r, first);
   const last = r.messages[r.messages.length - 1];
   if (last) { seen[cid] = Math.max(seen[cid] || 0, last.id); ls.set("bioSeen", seen); }
   renderList();
 }
+// ---------- Copiloto de IA para cuando atiendes tú ----------
+const aiCache = {}; // por chat: id del último mensaje del cliente → sugerencias
+function aiRender(list, loading) {
+  $("#aiChips").innerHTML = loading ? '<button class="sk"></button><button class="sk"></button><button class="sk"></button>'
+    : list.length ? list.map((t, i) => `<button type="button" data-ai="${i}">${fmt(t)}</button>`).join("") : '<span style="font-size:.8rem;color:var(--muted);padding:6px">Sin sugerencias por ahora.</span>';
+  $("#aiChips").querySelectorAll("[data-ai]").forEach((b) => b.onclick = () => { txt.value = list[+b.dataset.ai]; txt.dispatchEvent(new Event("input")); txt.focus(); });
+}
+async function aiSuggest(c, r, first, force) {
+  const bar = $("#aiBar"), lastIn = [...r.messages].reverse().find((m) => m.direction === "in");
+  const show = !!(c.bot_paused && r.window_open && lastIn);
+  bar.classList.toggle("hide", !show);
+  if (!show) return;
+  const key = `${c.id}:${lastIn.id}`;
+  if (!force && aiCache[key]) return aiRender(aiCache[key]);
+  if (!force && aiCache.__busy === key) return; // ya se están pidiendo
+  aiCache.__busy = key; aiRender([], true);
+  try { aiCache[key] = (await post(`/tenants/${TENANT.id}/contacts/${c.id}/assist`, { mode: "suggest" })).suggestions || []; }
+  catch (e) { aiCache[key] = []; toast("✨ " + e.message); }
+  aiCache.__busy = null;
+  if (OPEN === c.id) aiRender(aiCache[key]);
+}
+$("#aiMore").onclick = () => CHAT && aiSuggest(CHAT.contact, CHAT, true, true);
+$("#aiImprove").onclick = async () => {
+  const draft = txt.value.trim();
+  if (!draft) return toast("✍️ Escribe tu mensaje y toca ✨ para mejorarlo");
+  $("#aiBar").classList.remove("hide"); aiRender([], true);
+  try { const r = await post(`/tenants/${TENANT.id}/contacts/${OPEN}/assist`, { mode: "improve", draft }); aiRender(r.suggestions || []); toast("✨ Elige la versión que prefieras"); }
+  catch (e) { toast("✖ " + e.message); aiRender([]); }
+};
 $("#back").onclick = () => { OPEN = null; showWelcome(); renderList(); };
 const txt = $("#txt");
 txt.addEventListener("input", () => { txt.style.height = "auto"; txt.style.height = Math.min(120, txt.scrollHeight) + "px"; quickRepliesPopup(); });
@@ -501,10 +543,16 @@ $("#notifBtn").onclick = async () => {
 };
 $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
   <div class="card" style="cursor:pointer" id="mQR"><div class="t">⚡ Respuestas rápidas</div><div class="s">Atajos con "/" para responder más rápido</div></div>
+  <div class="card" style="cursor:pointer" id="mResume"><div class="t">🤖 Devolver todos los chats al asistente</div><div class="s">El asistente vuelve a responder en todos los chats que estaban en pausa</div></div>
   <div class="card" style="cursor:pointer" id="mInstall"><div class="t">📲 Instalar como app</div><div class="s">Agrega Bioagente a la pantalla de inicio de tu celular</div></div>
   <div class="card" style="cursor:pointer" id="mOut"><div class="t" style="color:var(--danger)">Salir</div></div>
   <p><button class="btn ghost" data-close>Cerrar</button></p>`) || (() => {
   $("#mQR").onclick = () => manageQR();
+  $("#mResume").onclick = async () => {
+    if (!confirm("¿Devolver todos los chats al asistente? Volverá a responder en los que estaban en pausa.")) return;
+    try { const r = await post(`/tenants/${TENANT.id}/resume-all`); toast(`🤖 ${r.resumed} chat${r.resumed === 1 ? "" : "s"} devuelto${r.resumed === 1 ? "" : "s"} al asistente`); document.querySelector("[data-close]")?.click(); refresh(); if (OPEN) openChat(OPEN, true); }
+    catch (e) { toast("✖ " + e.message); }
+  };
   $("#mInstall").onclick = async () => {
     if (window.__installPrompt) { window.__installPrompt.prompt(); window.__installPrompt = null; }
     else sheet(`<h3>Instalar Bioagente</h3><div class="card"><div class="t">📱 iPhone</div><div class="s">Toca <b>Compartir</b> (cuadro con flecha) → <b>Agregar a inicio</b>.</div></div><div class="card"><div class="t">🤖 Android</div><div class="s">Toca el menú <b>⋮</b> de Chrome → <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</div></div><p><button class="btn ghost" data-close>Listo</button></p>`);
@@ -512,6 +560,10 @@ $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
   $("#mOut").onclick = () => { ls.set("bioClientKey", ""); location.reload(); };
 })();
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__installPrompt = e; });
+const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+if (!STANDALONE && !ls.get("bioInstallX", false)) $("#installTip").classList.remove("hide");
+$("#installX").onclick = () => { ls.set("bioInstallX", true); $("#installTip").classList.add("hide"); };
+$("#installGo").onclick = () => { $("#menuBtn").click(); setTimeout(() => $("#mInstall")?.click(), 50); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 $("#enter").onclick = () => { KEY = $("#key").value.trim(); ls.set("bioClientKey", KEY); boot(); };

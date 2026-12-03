@@ -38,6 +38,9 @@ function startMock(): Promise<number> {
     }
     if (req.url?.includes(":generateContent")) {
       geminiCalls.push({ url: req.url, body, key: req.headers["x-goog-api-key"] });
+      if (body.generationConfig?.responseMimeType === "application/json") {
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ respuestas: ["¡Hola! Sí tenemos ese modelo 👟", "Claro, ¿qué talla buscas?", "¿Te lo separo para hoy?"] }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 20 } }));
+      }
       const hadTool = body.contents.some((c: any) => c.parts?.some((p: any) => p.functionResponse));
       const parts = hadTool
         ? [{ text: "¡Perfecto Luis! Tu solicitud de glicemia quedó registrada ✅" }]
@@ -267,4 +270,33 @@ test("Kapso: enlace de conexión, vínculo seguro del número, recepción firmad
   // Verificar conexión desde el panel
   const chk = await (await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: "{}" })).json();
   assert.equal(chk.connected, true);
+});
+
+test("coexistencia: el saludo automático de la app no pausa al asistente; el copiloto sugiere respuestas", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "calzado", name: "Calzado H", phone_number_id: "555", access_token: "EAAG-c", provider: "gemini", knowledge: "Tenis $120.000" }) });
+  const echo = (id: string, to: string, text: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "smb_message_echoes", value: {
+    metadata: { phone_number_id: "555" }, message_echoes: [{ id, from: "555", to, type: "text", text: { body: text } }] } }] }] });
+  const send = (b: string) => fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  // 1) El cliente escribe y la app responde sola con el saludo en segundos: el asistente sigue activo
+  await send(inbound("wamid.h1", "Hola, info de tenis", "555", "573110000001"));
+  await send(echo("wamid.e1", "573110000001", "Bienvenida a Calzado H ✨"));
+  await wait(1500);
+  let list = await (await adminFetch("/tenants/calzado/contacts")).json();
+  const auto = list.find((c: any) => c.wa_id === "573110000001");
+  assert.equal(auto.bot_paused, 0, "el saludo automático no pausa");
+  // 2) Una persona responde desde el celular a un chat viejo: sí se pausa
+  await send(echo("wamid.e2", "573110000002", "Hola, soy Diany"));
+  await wait(300);
+  list = await (await adminFetch("/tenants/calzado/contacts")).json();
+  assert.equal(list.find((c: any) => c.wa_id === "573110000002").bot_paused, 1);
+  // 3) Copiloto: sugerencias y mejora del borrador
+  await send(inbound("wamid.h2", "¿Tienen talla 38?", "555", "573110000002"));
+  await wait(800);
+  const cid = list.find((c: any) => c.wa_id === "573110000002").id;
+  const sug = await (await adminFetch(`/tenants/calzado/contacts/${cid}/assist`, { method: "POST", body: JSON.stringify({ mode: "suggest" }) })).json();
+  assert.equal(sug.suggestions.length, 3);
+  assert.equal((await adminFetch(`/tenants/calzado/contacts/${cid}/assist`, { method: "POST", body: JSON.stringify({ mode: "improve" }) })).status, 400);
+  // 4) Devolver todos al asistente
+  const r = await (await adminFetch("/tenants/calzado/resume-all", { method: "POST", body: "{}" })).json();
+  assert.equal(r.resumed, 1);
 });
