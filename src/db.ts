@@ -241,6 +241,7 @@ export const contacts = {
       .prepare(
         `SELECT c.*, lm.body AS last_message, lm.created_at AS last_at, lm.id AS last_id, lm.direction AS last_dir,
                 lm.sender AS last_sender, lm.status AS last_status,
+                (SELECT direction FROM messages m2 WHERE m2.contact_id = c.id AND m2.sender != 'system' ORDER BY m2.id DESC LIMIT 1) AS last_real_dir,
                 (SELECT COUNT(*) FROM handoffs h WHERE h.contact_id = c.id AND h.resolved_at IS NULL) AS open_handoffs
          FROM contacts c
          LEFT JOIN messages lm ON lm.id = (SELECT id FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1)

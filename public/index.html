@@ -31,7 +31,11 @@ main{padding:1.2rem;max-width:1300px;margin:0 auto}
 .tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}.tabs button{background:transparent;color:var(--muted);border:1px solid var(--line)}.tabs button.on{background:var(--brand-soft);color:var(--brand-2);border-color:var(--brand)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem}
 .inbox{display:grid;grid-template-columns:320px 1fr;gap:.8rem;height:calc(100vh - 290px);min-height:420px}
-.list{overflow:auto;padding:0}.item{padding:.75rem 1rem;border-bottom:1px solid var(--line);cursor:pointer}.item:hover,.item.on{background:var(--brand-soft)}
+.list{overflow:auto;padding:0}
+.lsearch{padding:.6rem;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}.lsearch input{width:100%}
+.lfil{display:flex;gap:.35rem;margin-top:.45rem;flex-wrap:wrap}.lfil button{padding:.25rem .6rem;font-size:.78rem;border-radius:999px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:600}.lfil button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.item .wait{background:#fff3dc;color:#9a4a00}.aialert{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;background:#fde8e8;border:2px solid var(--danger);color:#7f1d1d;border-radius:14px;padding:.8rem 1rem;margin-bottom:1rem}.aialert span{flex:1;min-width:240px}
+.aiok{display:flex;gap:.6rem;align-items:center;justify-content:flex-end;margin:-.4rem 0 .6rem;font-size:.82rem;color:var(--muted)}.item{padding:.75rem 1rem;border-bottom:1px solid var(--line);cursor:pointer}.item:hover,.item.on{background:var(--brand-soft)}
 .item .n{font-weight:600;display:flex;justify-content:space-between;gap:.5rem}.item .p{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag{font-size:.7rem;padding:.1rem .45rem;border-radius:99px;background:var(--warn-soft);color:var(--warn);font-weight:700}
 .chat{display:flex;flex-direction:column;padding:0}.chat-h{padding:.8rem 1rem;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
@@ -73,6 +77,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
   <button class="ghost" id="logout">Salir</button>
 </header>
 <main>
+  <div id="aiAlert"></div>
+  <div class="aiok"><span id="aiOk"></span><button class="ghost" id="aiTest" style="padding:.3rem .7rem;font-size:.8rem">🧪 Probar IA</button></div>
   <div class="kpis" id="kpis"></div>
   <div class="tabs" id="tabs">
     <button data-t="inbox" class="on">Conversaciones</button>
@@ -83,7 +89,11 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
   </div>
 
   <section id="t-inbox" class="inbox">
-    <div class="card list" id="clist"></div>
+    <div class="card list" style="display:flex;flex-direction:column">
+      <div class="lsearch"><input id="cq" type="search" placeholder="🔎 Buscar nombre, número o mensaje…" autocomplete="off">
+        <div class="lfil" id="cfil"><button data-f="all" class="on">Todos</button><button data-f="wait">⏳ Sin responder</button><button data-f="ai">🤖 IA</button><button data-f="me">👤 Humano</button></div></div>
+      <div id="clist" style="overflow:auto;flex:1"></div>
+    </div>
     <div class="card chat">
       <div class="chat-h"><b id="chatName">Selecciona una conversación</b><span id="chatTag"></span><div class="spacer"></div>
         <button class="ghost hide" id="toggleBot"></button><button class="ghost resume" id="resumeAll" title="Devolver al asistente todos los chats en pausa">🤖 Todos al bot</button></div>
@@ -169,13 +179,38 @@ async function selectTenant(id) {
   const pb = $("#portalBtn"); if (pb) pb.onclick = async () => { const r = await api(`/tenants/${TENANT.id}/portal-key`, { method: "POST" }); prompt("Llave del portal (cópiala, no se vuelve a mostrar):", r.portal_key); };
 }
 
+let CL = [], CFIL = "all";
+/** Chat sin responder: el último mensaje (sin contar los automáticos) es del cliente. */
+const waiting = (c) => (c.last_real_dir ?? c.last_dir) === "in";
+function renderList() {
+  const q = ($("#cq").value || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const qd = q.replace(/\D/g, "");
+  let rows = CL.filter((c) => CFIL === "all" || (CFIL === "wait" && waiting(c)) || (CFIL === "ai" && !c.bot_paused) || (CFIL === "me" && c.bot_paused));
+  if (q) rows = rows.filter((c) => [c.full_name, c.profile_name, c.last_message].some((x) => String(x || "").toLowerCase().includes(q)) || (qd.length >= 3 && String(c.wa_id).includes(qd)));
+  $("#cfil").querySelector('[data-f="wait"]').textContent = `⏳ Sin responder (${CL.filter(waiting).length})`;
+  $("#clist").innerHTML = rows.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${waiting(c) ? '<span class="tag wait">ESPERA</span>' : ""}${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div></div>`).join("")
+    || `<p class="muted" style="padding:1rem">${CL.length ? "Ningún chat coincide con la búsqueda." : "Aún no hay conversaciones."}</p>`;
+}
+async function aiTest() {
+  const b = $("#aiTest"); b.disabled = true; b.textContent = "Probando…";
+  try { const r = await api(`/tenants/${TENANT.id}/ai-test`, { method: "POST", body: "{}" });
+    alert(r.ok ? `✅ La IA responde bien${r.ms ? ` (${(r.ms / 1000).toFixed(1)} s)` : ""}.` : `⚠️ ${r.error}`); refresh();
+  } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = "🧪 Probar IA"; }
+}
+
 async function refresh() {
   if (!TENANT) return;
   const id = TENANT.id;
   const [s, cl, ap, ho] = await Promise.all([api(`/tenants/${id}/stats`), api(`/tenants/${id}/contacts`), api(`/tenants/${id}/appointments`), api(`/tenants/${id}/handoffs`)]);
   $("#kpis").innerHTML = [["Contactos", s.contacts], ["Mensajes hoy", s.messages_today], ["Respuestas IA hoy", s.bot_replies_today], ["Citas pendientes", s.pending_appointments], ["Requieren humano", s.open_handoffs]]
     .map(([l, v]) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join("");
-  $("#clist").innerHTML = cl.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div></div>`).join("") || '<p class="muted" style="padding:1rem">Aún no hay conversaciones.</p>';
+  // Estado del asistente: aviso claro si la IA o WhatsApp están fallando
+  const ai = s.ai || {};
+  $("#aiAlert").innerHTML = !ai.active ? `<div class="aialert"><span>⏸️ <b>El asistente de ${esc(TENANT.name)} está suspendido</b> (pago vencido o pausado desde el panel de agencia). Mientras tanto no responde.</span></div>`
+    : ai.failing ? `<div class="aialert"><span>⚠️ <b>El asistente no está pudiendo responder.</b> ${esc(ai.error)}<br><small>Último fallo: ${esc(ai.error_at)} · Los chats afectados aparecen en “Requieren humano”.</small></span><button id="aiTest2">🧪 Probar de nuevo</button></div>` : "";
+  $("#aiOk").textContent = ai.ok_at && !ai.failing ? `✅ IA funcionando · última respuesta ${ai.ok_at}` : "";
+  if ($("#aiTest2")) $("#aiTest2").onclick = aiTest;
+  CL = cl; renderList();
   $("#appts").innerHTML = ap.map((a) => `<tr><td>${a.id}</td><td>${esc(a.patient_name)}<br><small class="muted">${esc(a.document_id)}</small></td><td>${esc(a.service)}</td><td>${esc(a.preferred_date)}</td><td>+${esc(a.wa_id)}</td><td>${esc(a.notes)}</td><td><select data-a="${a.id}">${["pendiente", "confirmada", "atendida", "cancelada"].map((o) => `<option ${o === a.status ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("") || '<tr><td colspan="7" class="muted">Sin solicitudes.</td></tr>';
   $("#handoffs").innerHTML = ho.map((h) => `<tr><td>${h.urgent ? '<span class="tag" style="background:var(--danger);color:#fff">URGENTE</span> ' : ""}${esc(h.name || "+" + h.wa_id)}</td><td>${esc(h.reason)}</td><td>${esc(h.created_at)}</td><td><button class="ghost" data-open="${h.contact_id}">Abrir chat</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nada pendiente 🎉</td></tr>';
   if (CONTACT) openChat(CONTACT, true);
@@ -263,6 +298,9 @@ $("#enter").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.s
 $("#logout").onclick = () => { try { localStorage.removeItem("bioKey"); } catch {} location.reload(); };
 $("#tenantSel").onchange = (e) => selectTenant(e.target.value);
 $("#tabs").onclick = (e) => e.target.dataset.t && showTab(e.target.dataset.t);
+$("#cq").oninput = renderList;
+$("#cfil").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; CFIL = b.dataset.f; $("#cfil").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderList(); };
+$("#aiTest").onclick = aiTest;
 $("#clist").onclick = (e) => { const i = e.target.closest(".item"); if (i) openChat(Number(i.dataset.c)); };
 $("#handoffs").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) { showTab("inbox"); openChat(Number(b.dataset.open)); } };
 $("#appts").onchange = async (e) => { const a = e.target.dataset.a; if (a) await api(`/tenants/${TENANT.id}/appointments/${a}`, { method: "PATCH", body: JSON.stringify({ status: e.target.value }) }); refresh(); };

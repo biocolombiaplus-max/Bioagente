@@ -1,6 +1,7 @@
 import { runAgent } from "./agent.js";
 import { config } from "./config.js";
-import { contacts, db, messages, tenants, type Contact, type Tenant } from "./db.js";
+import { contacts, db, handoffs, messages, tenants, type Contact, type Tenant } from "./db.js";
+import { recordAiError, recordAiOk } from "./health.js";
 import { wa } from "./whatsapp.js";
 import { saveUnderstanding, understandMedia } from "./media-ai.js";
 
@@ -88,13 +89,27 @@ async function respond(p: Pending): Promise<void> {
   const attachments = files.filter((f): f is { data: Buffer; mimeType: string } => !!f); // en el orden en que llegaron
   if (!willReply) return;
 
-  const result = await runAgent(tenant, contact, attachments);
-  if (result.reply) {
-    const ids = await wa.sendText(tenant, contact.wa_id, result.reply);
-    messages.insert({
-      tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "bot",
-      type: "text", body: result.reply, wa_message_id: ids[0] ?? null,
-    });
+  await replyWithAgent(tenant, contact, attachments);
+}
+
+/** Genera y envía la respuesta. Si la IA o WhatsApp fallan, lo registra para el panel y el chat pasa a "Requieren humano". */
+async function replyWithAgent(tenant: Tenant, contact: Contact, attachments: { data: Buffer; mimeType: string }[], opts: { resume?: boolean } = {}): Promise<boolean> {
+  try {
+    const result = await runAgent(tenant, contact, attachments, opts);
+    if (result.reply) {
+      const ids = await wa.sendText(tenant, contact.wa_id, result.reply);
+      messages.insert({ tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "bot", type: "text", body: result.reply, wa_message_id: ids[0] ?? null });
+    }
+    recordAiOk(tenant.id);
+    return !!result.reply;
+  } catch (e) {
+    const why = recordAiError(tenant.id, e);
+    console.error(`[${tenant.id}] el asistente no pudo responder a ${contact.wa_id}: ${why}`, e);
+    // Que nadie se quede sin respuesta: aparece en "Requieren humano" (sin repetir el aviso si ya hay uno abierto)
+    if (!db.prepare("SELECT 1 FROM handoffs WHERE contact_id = ? AND resolved_at IS NULL").get(contact.id)) {
+      handoffs.create(tenant.id, contact.id, `⚠ El asistente no pudo responder: ${why}`, false);
+    }
+    return false;
   }
 }
 
@@ -208,12 +223,7 @@ export function resumeChat(tenantId: string, contactId: number): boolean {
     const c = contacts.get(contactId)!;
     if (c.bot_paused) return; // alguien lo tomó de nuevo mientras tanto
     if (last.wa_message_id) await wa.markReadAndTyping(tenant, last.wa_message_id);
-    const result = await runAgent(tenant, c, [], { resume: true });
-    if (result.reply) {
-      const ids = await wa.sendText(tenant, c.wa_id, result.reply);
-      messages.insert({ tenant_id: tenant.id, contact_id: c.id, direction: "out", sender: "bot", type: "text", body: result.reply, wa_message_id: ids[0] ?? null });
-      console.log(`[${tenant.id}] el asistente retomó el chat con ${c.wa_id}`);
-    }
+    if (await replyWithAgent(tenant, c, [], { resume: true })) console.log(`[${tenant.id}] el asistente retomó el chat con ${c.wa_id}`);
   });
   return true;
 }

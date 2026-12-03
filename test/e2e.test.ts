@@ -38,6 +38,7 @@ function startMock(): Promise<number> {
     }
     if (req.url?.includes(":generateContent")) {
       geminiCalls.push({ url: req.url, body, key: req.headers["x-goog-api-key"] });
+      if (JSON.stringify(body.contents ?? "").includes("Responde solo: OK")) { res.statusCode = 429; return res.end(JSON.stringify({ error: { code: 429, message: "Resource has been exhausted (e.g. check quota).", status: "RESOURCE_EXHAUSTED" } })); }
       // Transcripción / descripción de archivos (sin herramientas ni JSON)
       if (!body.tools && body.generationConfig?.responseMimeType !== "application/json" && body.contents?.[0]?.parts?.some((p: any) => p.inlineData)) {
         const audio = body.contents[0].parts.some((p: any) => p.inlineData?.mimeType?.startsWith("audio/"));
@@ -388,4 +389,18 @@ test("devolver al asistente: lee la conversación y responde al cliente que qued
   const last = geminiCalls.filter((c) => c.body.tools).at(-1);
   const prompt = JSON.stringify(last.body.contents);
   assert.match(prompt, /Retomas esta conversación/); assert.match(prompt, /Mensaje (del asesor humano|automático del negocio)\]/, "la IA ve lo que respondió el negocio");
+});
+
+test("salud del asistente: el panel explica por qué la IA no responde", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "salud-ia", name: "Salud IA", phone_number_id: "4545", access_token: "EAAG-s", provider: "gemini" }) });
+  const t = await (await adminFetch("/tenants/salud-ia/ai-test", { method: "POST", body: "{}" })).json();
+  assert.equal(t.ok, false); assert.match(t.error, /sin cupo/);
+  let st = await (await adminFetch("/tenants/salud-ia/stats")).json();
+  assert.equal(st.ai.failing, true); assert.match(st.ai.error, /facturación/);
+  // Cuando vuelve a responder bien, el aviso desaparece
+  const b = inbound("wamid.salud1", "Hola", "4545", "573140000001");
+  await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(1500);
+  st = await (await adminFetch("/tenants/salud-ia/stats")).json();
+  assert.equal(st.ai.failing, false);
 });

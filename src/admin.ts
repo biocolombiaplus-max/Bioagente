@@ -9,6 +9,8 @@ import { agency } from "./agency-routes.js";
 import { sellerAdmin, sellerApi } from "./seller-routes.js";
 import { intakeAdmin } from "./intake.js";
 import { assist } from "./assist.js";
+import { aiStatus, recordAiError, recordAiOk } from "./health.js";
+import { generateWithFallback } from "./llm/gemini.js";
 import { resumeChat, shouldResume } from "./webhook.js";
 import { kapsoAdmin } from "./kapso-routes.js";
 import { proposalAdmin } from "./proposals.js";
@@ -164,7 +166,21 @@ admin.post("/tenants/:tenantId/portal-key", onlyAdmin, loadTenant, (_req, res) =
 });
 
 admin.get("/tenants/:tenantId", loadTenant, (_req, res) => res.json(publicTenant(res.locals.tenant)));
-admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json(stats(res.locals.tenant.id)));
+admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...stats(res.locals.tenant.id), ai: aiStatus(res.locals.tenant.id) }));
+
+/** Prueba rápida: ¿la IA responde ahora mismo para este cliente? */
+admin.post("/tenants/:tenantId/ai-test", loadTenant, async (_req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const t0 = Date.now();
+  try {
+    if ((t.provider || config.aiProvider) === "claude") return res.json({ ok: true, note: "Este cliente usa Claude" });
+    const r = await generateWithFallback([t.model || config.geminiModel, ...config.geminiFallbackModels], (model) => ({ model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }));
+    recordAiOk(t.id);
+    res.json({ ok: true, ms: Date.now() - t0, reply: (r.text ?? "").trim().slice(0, 40) });
+  } catch (e) {
+    res.json({ ok: false, error: recordAiError(t.id, e) });
+  }
+});
 admin.get("/tenants/:tenantId/contacts", loadTenant, (_req, res) => res.json(contacts.listForTenant(res.locals.tenant.id)));
 admin.get("/tenants/:tenantId/appointments", loadTenant, (_req, res) =>
   res.json(appointments.listForTenant(res.locals.tenant.id)),
