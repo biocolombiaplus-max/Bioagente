@@ -495,11 +495,11 @@ test("clientes nuevos de redes: responde a 'vengo de Instagram' y no a clientes 
   await wait(1100);
   const from = graphCalls.length, g0 = geminiCalls.length;
   await send(inbound("wamid.l1", "hola diany vengo de Instagram me interesa este modelo 🤎", "777", "573170000001")); // nuevo de Instagram
-  await send(inbound("wamid.l2", "Aparto?", "777", "573170000002"));                                                 // mensaje suelto
+  await send(inbound("wamid.l2", "Precio?", "777", "573170000002"));                                                 // frase corta de alguien nuevo
   await send(inbound("wamid.l3", "Hola vengo de Instagram, ¿precio?", "777", "573160000009"));                       // ya conversaba (Kapso)
   await wait(1800);
   assert.equal(repliedTo("573170000001", from), true, "lead nuevo de Instagram");
-  assert.equal(repliedTo("573170000002", from), false, "sin intención de compra: lo atiende el equipo");
+  assert.equal(repliedTo("573170000002", from), true, "cliente nuevo aunque escriba algo corto");
   assert.equal(repliedTo("573160000009", from), false, "cliente antiguo aunque diga Instagram");
   const prompt = JSON.stringify(geminiCalls.slice(g0).filter((c) => c.body.tools).map((c) => c.body.contents));
   assert.match(prompt, /CLIENTE NUEVO que llega desde Instagram/);

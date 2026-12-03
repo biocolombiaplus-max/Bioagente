@@ -219,23 +219,28 @@ type BehaviorTenant = Tenant & { reply_scope?: string; new_since?: string | null
 const markRead = (t: Tenant) => (t as BehaviorTenant).mark_read !== 0;
 type ScopeContact = Contact & { known_before?: number; known_checked?: number; from_ad?: number; lead_source?: string | null };
 
-/** Frases con las que escribe un cliente nuevo (desde Instagram, Facebook, TikTok, anuncios o pidiendo información). */
-const LEAD_RE = /vengo de|vi (su|tu|el|la) (publicaci|anuncio|perfil|p[aá]gina|video|historia)|instagram|insta\b|facebook|\bface\b|tiktok|publicidad|anuncio|me interesa|m[aá]s info|\binfo\b|informaci[oó]n|precio|cu[aá]nto (vale|cuesta|es)|valor|cat[aá]logo|disponib|quiero (saber|comprar|pedir|hacer un pedido|el|la|este|esta)|tienen\b|manejan|hacen env[ií]os|por mayor|al detal/i;
+/** Para saber de dónde llega un cliente nuevo y darle la bienvenida adecuada. */
+function leadSourceOf(text: string): string {
+  if (/instagram|insta\b|\big\b/i.test(text)) return "Instagram";
+  if (/facebook|\bface\b|\bfb\b/i.test(text)) return "Facebook";
+  if (/tiktok/i.test(text)) return "TikTok";
+  if (/anuncio|publicidad|publicaci[oó]n|promo/i.test(text)) return "la publicidad";
+  return "WhatsApp (escribe por primera vez)";
+}
 /**
- * Marca como "cliente nuevo" (lead) a quien, en sus primeros mensajes, llega desde una red o anuncio o pide información.
- * Solo aplica a contactos sin historial: una clienta de siempre que pregunta un precio no se vuelve lead.
+ * Marca como "cliente nuevo" (lead) a todo contacto sin historial con el negocio, sin importar qué escriba
+ * ("hola", "precio", "ubicación", "contra entrega", "vengo de Instagram"…). Una clienta de siempre nunca se vuelve lead.
  */
 function detectLead(t: Tenant, c: Contact, text: string) {
   const x = contacts.get(c.id) as ScopeContact | undefined;
   if (!x || x.lead_source || x.known_before) return;
   const inbound = (db.prepare("SELECT COUNT(*) n FROM messages WHERE contact_id = ? AND direction = 'in'").get(c.id) as { n: number }).n;
-  if (inbound > 3) return; // ya no son los primeros mensajes
-  const extra = String((t as Tenant & { lead_keywords?: string }).lead_keywords ?? "").split("\n").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const low = text.toLowerCase();
-  if (!LEAD_RE.test(text) && !extra.some((k) => low.includes(k))) return;
-  const source = /instagram|insta\b/i.test(text) ? "Instagram" : /facebook|\bface\b/i.test(text) ? "Facebook" : /tiktok/i.test(text) ? "TikTok" : /anuncio|publicidad/i.test(text) ? "la publicidad" : "una consulta de información";
-  db.prepare("UPDATE contacts SET lead_source = ? WHERE id = ?").run(source, c.id);
+  if (inbound > 3) return; // solo con los primeros mensajes
+  const b = t as BehaviorTenant;
+  if (b.new_since && c.created_at < b.new_since) return; // ya existía antes de activar la opción: es antiguo
+  db.prepare("UPDATE contacts SET lead_source = ? WHERE id = ?").run(leadSourceOf(text), c.id);
 }
+
 /** Con "solo nuevas" o "solo anuncios", el asistente no atiende a clientes que el negocio ya tenía (sin consultar a Kapso). */
 function isOldConversation(t: Tenant, c: Contact): boolean {
   const b = t as BehaviorTenant, x = contacts.get(c.id) as ScopeContact ?? (c as ScopeContact);
