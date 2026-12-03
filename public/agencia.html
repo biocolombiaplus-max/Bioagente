@@ -152,7 +152,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
     <div class="card"><h2 style="margin:0 0 .3rem">💸 Costos para calcular tu ganancia real</h2>
       <p class="muted" style="margin:0 0 .6rem">La ganancia de cada cliente = mensualidad − IA − plataforma de WhatsApp − mensajes de Meta (si los pagas tú) − comisión de la vendedora. Puedes cambiar estos valores por cliente en <b>Datos y plan</b>.</p>
       <div class="grid3">
-        <div><label>Plataforma por cliente conectado (Kapso u otra) · COP/mes</label><input id="cPlat" type="number" min="0" step="1000"></div>
+        <div><label>Plataforma por cliente conectado (Kapso u otra) · COP/mes</label><input id="cPlat" type="number" min="0" step="any"></div>
         <div><label>Meta: mensajes gratis por número al mes</label><input id="cFree" type="number" min="0" step="100"></div>
         <div><label>Meta: valor por mensaje en Colombia · USD</label><input id="cCo" type="number" min="0" step="0.0001"></div>
         <div><label>Meta: valor por mensaje en otros países · USD</label><input id="cIntl" type="number" min="0" step="0.0001"></div>
@@ -186,7 +186,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
     <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2 style="margin:0">Vendedoras y creadoras UGC</h2><button id="sellerInvite">+ Enlace de registro</button></div>
     <div class="kpis" id="sellerKpis"></div>
     <div class="card" style="margin-bottom:.8rem"><div class="row" style="justify-content:space-between"><b>Comisiones</b><span class="muted" style="font-size:.85rem">Se generan solas al registrar pagos de clientes asignados a una vendedora</span></div>
-      <div class="grid3"><div><label>Por venta cerrada (primer pago) · COP</label><input id="comSale" type="number" min="0" step="1000"></div><div><label>Por mensualidad pagada a tiempo · COP</label><input id="comRen" type="number" min="0" step="1000"></div><div><label>&nbsp;</label><button id="comSave">Guardar montos</button></div></div></div>
+      <div class="grid3"><div><label>Por venta cerrada (primer pago) · COP</label><input id="comSale" type="number" min="0" step="any"></div><div><label>Por mensualidad pagada a tiempo · COP</label><input id="comRen" type="number" min="0" step="any"></div><div><label>&nbsp;</label><button id="comSave">Guardar montos</button></div></div></div>
     <div class="card scroll"><table><thead><tr><th>Vendedora</th><th>Código</th><th>Prospectos</th><th>Clientes</th><th>Ventas</th><th>Por pagar</th><th>Pagado</th><th>Estado</th><th></th></tr></thead><tbody id="sellerRows"></tbody></table></div>
   </section>
 
@@ -403,14 +403,14 @@ async function renderTab(c, tab) {
       ${field("seller_id", "Vendedora que trajo al cliente", b.seller_id ?? "", [["", "— Ninguna (venta directa)"], ...SELLERS.map((s) => [s.id, `${s.name} · ${s.code}`])])}
       ${field("plan", "Plan", b.plan, [...new Set([...planOpts, b.plan].filter(Boolean))])}
       ${field("currency", "Moneda", b.currency || "COP", [["COP", "Pesos colombianos (COP) · Colombia"], ["USD", "Dólares (USD) · Venezuela, Ecuador, México"]])}
-      ${field("monthly_price", "Mensualidad", b.monthly_price || (SITE.plans.find((p) => p.name === b.plan)?.price ?? 0), "number", 'min="0" step="1000"')}
-      ${field("setup_fee", "Valor de configuración", b.setup_fee || 0, "number", 'min="0" step="1000"')}
-      ${field("promo_price", "Mensualidad con descuento (opcional)", b.promo_price ?? "", "number", 'min="0" step="1000"')}${field("promo_until", "Descuento válido hasta", b.promo_until, "date")}
+      ${field("monthly_price", "Mensualidad", b.monthly_price || (SITE.plans.find((p) => p.name === b.plan)?.price ?? 0), "number", 'min="0" step="any"')}
+      ${field("setup_fee", "Valor de configuración", b.setup_fee || 0, "number", 'min="0" step="any"')}
+      ${field("promo_price", "Mensualidad con descuento (opcional)", b.promo_price ?? "", "number", 'min="0" step="any"')}${field("promo_until", "Descuento válido hasta", b.promo_until, "date")}
       ${field("next_due_date", "Próxima fecha de cobro", b.next_due_date, "date")}
       ${field("grace_days", "Días de gracia antes de suspender", b.grace_days, "number", 'min="0" max="30"')}
       ${field("auto_suspend", "Suspensión automática por no pago", b.auto_suspend, [[1, "Sí"], [0, "No"]])}
       ${field("meta_paid_by", "¿Quién paga los mensajes a Meta?", b.meta_paid_by || "cliente", [["cliente", "El cliente (con su tarjeta en Meta)"], ["agencia", "La agencia (yo)"]])}
-      ${field("platform_cost", `Costo de su número en la plataforma · COP/mes (vacío = ${cop(SITE.cost_platform ?? 40000)}; 0 = cuenta gratis del cliente)`, b.platform_cost ?? "", "number", 'min="0" step="1000"')}
+      ${field("platform_cost", `Costo de su número en la plataforma · COP/mes (vacío = ${cop(SITE.cost_platform ?? 40000)}; 0 = cuenta gratis del cliente)`, b.platform_cost ?? "", "number", 'min="0" step="any"')}
       ${field("notes", "Notas internas", b.notes, "area", 'style="min-height:70px"')}
     </div><p class="row"><button>${isNew ? "Crear cliente" : "Guardar"}</button>
     ${isNew ? "" : `<button type="button" class="${c.active ? "danger" : ""} sm" id="toggleActive">${c.active ? "Suspender agente" : "Activar agente"}</button>`}</p></form>`;
@@ -853,7 +853,7 @@ async function openProposal(p, prefill = {}) {
       <h3 style="margin:1.4rem 0 .3rem">💼 Plan y precio</h3>
       <div class="grid2">
         ${field("plan", "Plan", v.plan, SITE.plans.map((x) => x.name))}${field("currency", "Moneda", v.currency, [["COP", "Pesos colombianos (COP)"], ["USD", "Dólares (USD)"]])}
-        ${field("base_monthly", "Mensualidad normal", v.base_monthly, "number", 'min="0" step="1000"')}${field("base_setup", "Configuración normal", v.base_setup, "number", 'min="0" step="1000"')}
+        ${field("base_monthly", "Mensualidad normal", v.base_monthly, "number", 'min="0" step="any"')}${field("base_setup", "Configuración normal", v.base_setup, "number", 'min="0" step="any"')}
       </div>
       <h3 style="margin:1.4rem 0 .3rem">🎁 Descuentos</h3>
       <label>Descuento en la mensualidad</label>${chips("discount_pct", [0, 10, 15, 20, 25, 30, 50], v.discount_pct, "%")}

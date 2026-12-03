@@ -228,6 +228,12 @@ table{width:100%;border-collapse:collapse;margin-top:1.4rem}td{padding:.75rem 0;
 tr.total td{border:0;font-size:1.2rem;font-weight:800;padding-top:1rem}tr.save td{color:var(--brand)}
 .bonus{display:flex;gap:12px;align-items:flex-start;background:#fff9e8;border:1px solid #f6e3a8;border-radius:16px;padding:14px 16px;margin-top:10px}.bonus i{font-style:normal;font-size:1.3rem}
 .others{display:flex;gap:10px;flex-wrap:wrap;margin-top:1rem}.others span{border:1px solid var(--line);border-radius:14px;padding:.5rem .8rem;font-size:.88rem;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:1.3rem}@media (max-width:640px){.stats{grid-template-columns:1fr}}
+.stats div{background:linear-gradient(135deg,#e9fbf2,#e6f7ff);border-radius:16px;padding:14px 16px}.stats b{display:block;font-size:1.45rem;letter-spacing:-.03em}.stats span{font-size:.82rem;color:var(--muted)}
+.terms{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:640px){.terms{grid-template-columns:1fr}}
+.terms .box{border:1px solid var(--line);border-radius:20px;padding:22px;background:#fff}.terms h3{margin:0 0 .8rem;font-size:1.1rem;display:flex;gap:.5rem;align-items:center}
+.terms ul{margin:0;padding:0;list-style:none}.terms li{padding:.55rem 0 .55rem 1.7rem;position:relative;border-bottom:1px dashed var(--line);font-size:.92rem}.terms li:last-child{border:0}
+.terms li::before{content:"•";position:absolute;left:.5rem;color:var(--brand);font-weight:800;font-size:1.2rem;line-height:1.2}.terms li b{color:var(--ink)}
 .trust{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media (max-width:640px){.trust{grid-template-columns:1fr 1fr}}
 .trust div{text-align:center;border:1px solid var(--line);border-radius:18px;padding:16px 10px}.trust i{font-style:normal;font-size:1.6rem}.trust b{display:block;font-size:.92rem;margin-top:.3rem}.trust span{font-size:.8rem;color:var(--muted)}
 /* Aceptación */
@@ -289,6 +295,11 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
   <div class="plan"><div class="in">
     <div class="top"><div><h3>Plan ${esc(p.plan)}</h3><div class="tag">${esc(plan?.tagline ?? "")}${plan?.conversations ? ` · hasta ${plan.conversations.toLocaleString("es-CO")} conversaciones al mes` : ""}</div></div>
       <div class="price">${p.discount_pct ? `<span class="off">-${p.discount_pct}%</span><br><s>${esc(money(p.base_monthly))}</s>` : ""}<b>${esc(money(pr.monthly))}</b><small>al mes${p.discount_pct ? (p.discount_months ? ` · primeros ${p.discount_months} meses` : " · precio especial permanente") : ""}</small></div></div>
+    <div class="stats">
+      <div><b>${plan?.conversations ? plan.conversations.toLocaleString("es-CO") : "Ilimitadas"}</b><span>conversaciones al mes (personas distintas que te escriben)</span></div>
+      <div><b>24/7</b><span>atención automática, incluidos noches y festivos</span></div>
+      <div><b>1</b><span>número de WhatsApp conectado (el tuyo, sin cambiarlo)</span></div>
+    </div>
     ${plan?.features?.length ? `<ul>${plan.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
   </div></div>
   <table>
@@ -300,7 +311,30 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
   </table>
   ${bonuses.length ? `<p class="kicker" style="margin-top:2rem">Bonos incluidos</p>${bonuses.map((b) => `<div class="bonus"><i>🎁</i><div>${esc(b)}</div></div>`).join("")}` : ""}
   ${other.length ? `<div class="others no-print">${other.map((x) => `<span>Plan ${esc(x.name)}: ${esc(money(priceOf(x)))}/mes</span>`).join("")}</div>` : ""}
-  <p style="color:var(--muted);font-size:.82rem;margin-top:1rem">Valores ${p.currency === "USD" ? "en dólares estadounidenses (USD)" : "en pesos colombianos (COP)"}. Las tarifas de Meta por mensajes de plantilla se pagan aparte, directamente a Meta, si se usan.</p>
+  <p style="color:var(--muted);font-size:.82rem;margin-top:1rem">Valores ${p.currency === "USD" ? "en dólares estadounidenses (USD)" : "en pesos colombianos (COP)"}. No incluyen las tarifas de Meta, que se explican en las condiciones.</p>
+</section>
+
+<section class="pb">
+  <p class="kicker">Condiciones claras</p><h2>Todo lo que incluye y cómo funciona</h2>
+  <p class="lead">Sin letra pequeña: así funciona el servicio y así cobra WhatsApp (Meta) por sus mensajes.</p>
+  <div class="terms">
+    <div class="box"><h3>🤖 Del servicio</h3><ul>
+      <li><b>Conversaciones incluidas:</b> ${plan?.conversations ? `hasta ${plan.conversations.toLocaleString("es-CO")} al mes` : "sin límite"}. Una conversación es <b>cada persona distinta que escribe en el mes</b>, sin importar cuántos mensajes envíe.</li>
+      <li><b>Si tu negocio crece</b> y superas las conversaciones del plan, te avisamos con anticipación para ajustar al plan siguiente. Nunca subimos el valor sin tu autorización.</li>
+      <li><b>Pago mensual anticipado</b> por periodos de 30 días. La configuración es un pago único al iniciar.</li>
+      <li><b>Días de gracia:</b> si un pago se retrasa, el asistente sigue funcionando 3 días; después se pausa y se reactiva al pagar.</li>
+      <li><b>Incluye:</b> configuración, entrenamiento con la información de tu ${esc(place)}, ajustes durante el servicio y acceso a la app donde ves todas las conversaciones.</li>
+      <li><b>Tu número sigue siendo tuyo:</b> lo sigues usando en WhatsApp Business en tu celular y, si respondes tú, el asistente te cede esa conversación.</li>
+    </ul></div>
+    <div class="box"><h3>💬 De WhatsApp (Meta)</h3><ul>
+      <li><b>Responder es casi gratis:</b> cuando un ${esc(who)} te escribe, se abre una ventana de 24 horas. Meta regala <b>1.000 respuestas al mes por número</b>; desde la 1.001 cobra una tarifa muy baja por mensaje, según el país.</li>
+      <li><b>Chats que llegan de tus anuncios</b> de Facebook o Instagram (botón de WhatsApp): todos los mensajes son <b>gratis durante 72 horas</b>.</li>
+      <li><b>Mensajes que inicias tú</b> fuera de las 24 horas (recordatorios, promociones, avisos) deben ser plantillas aprobadas por Meta y tienen una tarifa por mensaje según el país y el tipo.</li>
+      <li><b>Las tarifas de Meta las pagas directamente a Meta</b> con tu tarjeta en tu cuenta; no pasan por nosotros y solo aplican si se usan.</li>
+      <li><b>API oficial:</b> el servicio usa la plataforma oficial de WhatsApp Business. Para cuidar tu número se deben respetar las políticas de Meta: no enviar spam y contar con la autorización de quien recibe mensajes promocionales.</li>
+    </ul></div>
+  </div>
+  <p style="color:var(--muted);font-size:.78rem;margin-top:1rem">Las tarifas y reglas de Meta pueden cambiar; aplican las publicadas por Meta en su página oficial de precios de WhatsApp Business.</p>
 </section>
 
 <section style="background:var(--soft)">
