@@ -10,6 +10,7 @@ import { config } from "./config.js";
 import { db, tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
 import { decrypt, encrypt } from "./crypto.js";
 import { explainError } from "./health.js";
+import { LEARN_EVERY_HOURS, runLearning } from "./learning.js";
 import { generateWithFallback, modelChain } from "./llm/gemini.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { invites, signupEnabled } from "./signup.js";
@@ -171,6 +172,35 @@ agency.put("/clients/:id/gemini-key", async (req, res) => {
       return res.json({ ok: true, own: true, warning: msg });
     }
     res.status(400).json({ error: msg });
+  }
+});
+
+// ---------- Aprendizaje de las conversaciones del equipo ----------
+const learningView = (id: string) => {
+  const r = db.prepare("SELECT learn_enabled, learned_knowledge, learned_at, learn_summary FROM tenants WHERE id = ?").get(id) as
+    { learn_enabled: number; learned_knowledge: string; learned_at: string | null; learn_summary: string | null } | undefined;
+  if (!r) return null;
+  const humanMsgs = (db.prepare("SELECT COUNT(*) n FROM messages WHERE tenant_id = ? AND sender = 'human'").get(id) as { n: number }).n;
+  return { enabled: !!r.learn_enabled, knowledge: r.learned_knowledge ?? "", learned_at: r.learned_at, summary: r.learn_summary, every_hours: LEARN_EVERY_HOURS, human_messages: humanMsgs };
+};
+agency.get("/clients/:id/learning", (req, res) => {
+  const v = learningView(req.params.id);
+  return v ? res.json(v) : res.status(404).json({ error: "Cliente no encontrado" });
+});
+agency.put("/clients/:id/learning", (req, res) => {
+  if (!tenants.get(req.params.id)) return res.status(404).json({ error: "Cliente no encontrado" });
+  const b = req.body ?? {};
+  if (typeof b.enabled === "boolean") db.prepare("UPDATE tenants SET learn_enabled = ? WHERE id = ?").run(b.enabled ? 1 : 0, req.params.id);
+  if (typeof b.knowledge === "string") db.prepare("UPDATE tenants SET learned_knowledge = ? WHERE id = ?").run(b.knowledge.slice(0, 5000), req.params.id);
+  res.json(learningView(req.params.id));
+});
+agency.post("/clients/:id/learning/run", async (req, res) => {
+  try {
+    const r = await runLearning(req.params.id, { force: true });
+    if (!r.ok) return res.status(400).json({ error: r.skipped });
+    res.json({ ...r, ...learningView(req.params.id) });
+  } catch (e) {
+    res.status(502).json({ error: explainError(e) });
   }
 });
 

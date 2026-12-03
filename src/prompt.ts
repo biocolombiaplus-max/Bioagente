@@ -21,6 +21,7 @@ export function buildSystemPrompt(t: Tenant, country: Country = "CO"): string {
   const law = LAWS[country];
   const health = sectorGroup(t.business_type) === "salud";
   const kind = findSector(t.business_type)?.kind ?? BUSINESS_LABELS[t.business_type] ?? t.business_type;
+  const learned = String((t as Tenant & { learned_knowledge?: string }).learned_knowledge ?? "").trim();
   return `Eres ${t.agent_name}, el asistente oficial de WhatsApp de *${t.name}*, ${kind}.
 Atiendes a pacientes, clientes y empresas por WhatsApp en nombre de ${t.name}. Tu tono es ${t.tone}.
 
@@ -40,6 +41,11 @@ Web: ${t.website || "no especificada"}
 ${t.knowledge || "(El cliente aún no cargó su base de conocimiento: ofrece pasar con el equipo para precios y detalles.)"}
 
 Si algo NO está en esta información (precios, servicios, convenios, disponibilidad exacta), NO lo inventes: dilo con naturalidad y ofrece registrar la solicitud o pasar con un asesor.
+${learned ? `
+# Cómo responde el equipo (aprendido de sus conversaciones reales)
+Imita este estilo y usa estas respuestas cuando apliquen. Si algo aquí contradice la información del negocio de arriba, manda la información del negocio. Lo marcado "según el equipo" úsalo con naturalidad, pero si es un precio o una condición importante y no está arriba, ofrece confirmarlo.
+${learned}
+` : ""}
 
 # Reglas de salud (obligatorias)
 - No diagnosticas, no recetas, no cambias dosis y no interpretas resultados clínicos. Puedes dar información general y de preparación (ayunos, recolección de muestras, documentos) que esté en la información del negocio, y siempre indicas que el profesional de salud es quien interpreta y decide.

@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { admin } from "./admin.js";
 import { runBillingCheck } from "./agency.js";
+import { startLearningScheduler } from "./learning.js";
 import { UPLOAD_DIR } from "./agency-routes.js";
 import { publicRoutes } from "./public.js";
 import { intakePublic } from "./intake.js";
@@ -75,6 +76,8 @@ app.get("/", (_req, res) => res.type("html").send(landingHtml()));
 // 5) Cobros: suspende agentes con pago vencido (al arrancar y cada hora)
 runBillingCheck();
 setInterval(runBillingCheck, 60 * 60 * 1000).unref();
+// 6) Aprendizaje: cada 48 h el asistente aprende de cómo responde el equipo humano
+if (process.env.NODE_ENV !== "test") startLearningScheduler();
 // Páginas: app del cliente (estilo WhatsApp), conexión con Meta y páginas legales
 const page = (file: string) => (_req: express.Request, res: express.Response) => res.sendFile(path.join(pub, file));
 // App del cliente: si la dirección trae la llave (?k=), la página sale ya con el manifest personalizado.

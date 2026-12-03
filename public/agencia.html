@@ -623,6 +623,9 @@ async function renderTab(c, tab) {
         <div class="row"><input id="gKey" type="password" autocomplete="off" placeholder="${c.has_own_gemini_key ? "Clave guardada ✓ (escribe otra para cambiarla)" : "Pega la clave de Gemini del cliente"}" style="max-width:380px">
           <button type="button" id="gKeySave">Probar y guardar</button>${c.has_own_gemini_key ? '<button type="button" class="ghost" id="gKeyDel">Usar la de la agencia</button>' : ""}<button type="button" class="ghost" id="aiTestBtn">🧪 Probar IA</button></div>
         <div id="gRes" class="muted" style="margin-top:.5rem;font-size:.85rem"></div></div>
+      <div class="card" style="margin-top:1rem" id="learnCard"><h3 style="margin:0 0 .3rem">🧠 Aprende de las conversaciones del equipo</h3>
+        <p class="muted" style="margin:0 0 .6rem">Cada 48 horas el asistente revisa los chats que respondió una persona del equipo (desde la app o el panel) y aprende su tono, sus respuestas frecuentes y cómo cierra ventas. Solo aprende de las respuestas del equipo, no guarda datos personales ni clínicos y la base de conocimiento siempre manda.</p>
+        <div id="learnBody" class="muted">Cargando…</div></div>
       <div class="card" style="margin-top:1rem"><h3 style="margin:0 0 .3rem">📱 App del cliente (estilo WhatsApp Business)</h3>
         <p class="muted" style="margin:0 0 .8rem">Envíale su acceso de un toque. Abre sus chats en el celular y la instala como app: al abrirla desde el ícono entra sola. Puedes reenviar el enlace las veces que quieras: siempre es el mismo.</p>
         <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button><button class="ghost sm" type="button" id="rotateApp" title="El enlace actual y las apps instaladas dejarán de funcionar">🔒 Cerrar acceso y crear uno nuevo</button></div></div>
@@ -658,6 +661,25 @@ async function renderTab(c, tab) {
       catch (err) { gShow("✖ " + esc(err.message), true); } };
     if ($("#gKeyDel")) $("#gKeyDel").onclick = async () => { await post(`/agency/clients/${c.id}/gemini-key`, { key: "" }, "PUT"); toast("✓ Usará la clave de la agencia"); await refresh(); openClient(c.id, "agent"); };
     $("#aiTestBtn").onclick = async () => { gShow("Probando…"); try { const r = await post(`/tenants/${c.id}/ai-test`); r.ok ? gShow(`✓ La IA responde (${((r.ms || 0) / 1000).toFixed(1)} s · ${esc(r.model || "")} · ${r.own_key ? "clave propia" : "clave de la agencia"})`) : gShow("✖ " + esc(r.error), true); } catch (err) { gShow("✖ " + esc(err.message), true); } };
+    const learnRender = (L) => { if (!$("#learnBody")) return;
+      $("#learnBody").classList.remove("muted");
+      $("#learnBody").innerHTML = `<div class="row" style="align-items:center"><label style="display:flex;gap:.4rem;align-items:center;margin:0"><input type="checkbox" id="lOn" ${L.enabled ? "checked" : ""} style="width:auto"> Aprender automáticamente cada ${L.every_hours} horas</label>
+          <button type="button" id="lRun">🧠 Aprender ahora</button></div>
+        <p class="muted" style="font-size:.85rem;margin:.5rem 0">${L.learned_at ? `Última revisión: <b>${esc(L.learned_at.slice(0, 16))}</b> (UTC)${L.summary ? " · " + esc(L.summary) : ""}` : "Aún no ha revisado conversaciones."} · ${L.human_messages} respuestas del equipo registradas.</p>
+        <label>Lo que aprendió (puedes corregirlo o borrar lo que no quieras que use)</label>
+        <textarea id="lText" style="min-height:220px" placeholder="Aquí aparecerá lo que aprenda: tono y estilo, respuestas frecuentes, precios y condiciones según el equipo, cómo cierra ventas…">${esc(L.knowledge)}</textarea>
+        <p class="row" style="margin-top:.5rem"><button type="button" id="lSave">Guardar cambios</button><button type="button" class="ghost" id="lClear">🗑 Borrar lo aprendido</button></p>
+        <div id="lRes" class="muted" style="font-size:.85rem"></div>`;
+      const lShow = (t, bad) => ($("#lRes").innerHTML = `<span style="color:${bad ? "var(--bad)" : "var(--ok)"}">${t}</span>`);
+      $("#lOn").onchange = async () => { const r = await post(`/agency/clients/${c.id}/learning`, { enabled: $("#lOn").checked }, "PUT"); toast(r.enabled ? "✓ Aprendizaje activado" : "Aprendizaje en pausa"); };
+      $("#lSave").onclick = async () => { await post(`/agency/clients/${c.id}/learning`, { knowledge: $("#lText").value }, "PUT"); toast("✓ Aprendizaje guardado"); };
+      $("#lClear").onclick = async () => { if (!(await confirmSheet({ icon: "🗑", title: "¿Borrar lo aprendido?", text: "El asistente dejará de usarlo. En la próxima revisión volverá a aprender de los chats nuevos del equipo.", ok: "Borrar", danger: true }))) return;
+        learnRender(await post(`/agency/clients/${c.id}/learning`, { knowledge: "" }, "PUT")); toast("✓ Borrado"); };
+      $("#lRun").onclick = async () => { $("#lRun").disabled = true; lShow("Revisando las conversaciones del equipo (últimos 7 días)…");
+        try { const r = await post(`/agency/clients/${c.id}/learning/run`); learnRender(r); lShow(r.conversations ? `✓ Aprendió de ${r.conversations} conversación${r.conversations === 1 ? "" : "es"}.` : "No hay conversaciones del equipo recientes para aprender."); }
+        catch (err) { $("#lRun").disabled = false; lShow("✖ " + esc(err.message), true); } };
+    };
+    api(`/agency/clients/${c.id}/learning`).then(learnRender).catch(() => $("#learnCard")?.remove());
     $("#fAg").onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.provider) f.provider = null; if (!f.model) f.model = null;
       try { await post("/agency/clients", { id: c.id, ...f }); toast("✓ Agente guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
   }

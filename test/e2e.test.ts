@@ -44,6 +44,9 @@ function startMock(): Promise<number> {
         const audio = body.contents[0].parts.some((p: any) => p.inlineData?.mimeType?.startsWith("audio/"));
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: audio ? "Hola, ¿tienen la sandalia en talla 38?" : "Sandalia de tacón bajo color nude con tiras cruzadas" }] }, finishReason: "STOP" }] }));
       }
+      if (JSON.stringify(body.contents ?? "").includes("entrena al asistente")) {
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ aprendizajes: "TONO Y ESTILO\n• Saluda con calidez y se presenta por su nombre.\nCÓMO CIERRA VENTAS\n• Ofrece separar el par para hoy.", resumen: "Aprendió el saludo del equipo." }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 40 } }));
+      }
       if (body.generationConfig?.responseMimeType === "application/json") {
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ respuestas: ["¡Hola! Sí tenemos ese modelo 👟", "Claro, ¿qué talla buscas?", "¿Te lo separo para hoy?"] }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 20 } }));
       }
@@ -314,6 +317,28 @@ test("coexistencia: el saludo automático de la app no pausa al asistente; el co
   // 4) Devolver todos al asistente
   const r = await (await adminFetch("/tenants/calzado/resume-all", { method: "POST", body: "{}" })).json();
   assert.equal(r.resumed, 1);
+});
+
+test("aprendizaje: aprende de las respuestas del equipo y el asistente lo usa", async () => {
+  const before = geminiCalls.length;
+  const r = await (await adminFetch("/agency/clients/calzado/learning/run", { method: "POST", body: "{}" })).json();
+  assert.equal(r.ok, true);
+  assert.ok(r.conversations >= 1, "revisó la conversación atendida por el equipo");
+  assert.match(r.knowledge, /Saluda con calidez/);
+  const sent = JSON.stringify(geminiCalls.slice(before).at(-1)!.body.contents);
+  assert.match(sent, /EQUIPO: Hola, soy Diany/, "aprende de lo que respondió el equipo");
+  // El asistente lo recibe en sus instrucciones
+  const b = inbound("wamid.h9", "Hola, ¿precio de los tenis?", "555", "573110000077");
+  const n = geminiCalls.length;
+  await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(1200);
+  const call = geminiCalls.slice(n).find((c) => c.body.tools && JSON.stringify(c.body.contents).includes("precio de los tenis"));
+  assert.ok(call, "el asistente respondió");
+  assert.match(JSON.stringify(call.body.systemInstruction), /Cómo responde el equipo[\s\S]*Saluda con calidez/);
+  // Se puede pausar y editar
+  const put = await (await adminFetch("/agency/clients/calzado/learning", { method: "PUT", body: JSON.stringify({ enabled: false, knowledge: "• Responde corto." }) })).json();
+  assert.equal(put.enabled, false);
+  assert.equal(put.knowledge, "• Responde corto.");
 });
 
 test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {
