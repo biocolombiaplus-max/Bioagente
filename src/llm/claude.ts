@@ -11,30 +11,23 @@ const claude = () => (client ??= new Anthropic());
 
 const claudeTools: Anthropic.Beta.BetaTool[] = tools.map((t) => ({ ...t, strict: true }));
 
-export const claudeProvider: Provider = async ({ tenant, system, turnContext, history, attachment, state }) => {
+export const claudeProvider: Provider = async ({ tenant, system, turnContext, history, attachments = [], state }) => {
   const convo: Msg[] = history.map((h) => ({ role: h.role, content: h.text }));
 
   const last = convo[convo.length - 1];
-  if (attachment) {
-    const text: Anthropic.Beta.BetaTextBlockParam = { type: "text", text: last.content as string };
-    if (/^image\/(jpeg|png|gif|webp)$/.test(attachment.mimeType)) {
-      last.content = [
-        {
-          type: "image",
-          source: {
-            type: "base64",
-            media_type: attachment.mimeType as "image/jpeg" | "image/png" | "image/gif" | "image/webp",
-            data: attachment.data.toString("base64"),
-          },
-        },
-        text,
-      ];
-    } else if (attachment.mimeType === "application/pdf") {
-      last.content = [
-        { type: "document", source: { type: "base64", media_type: "application/pdf", data: attachment.data.toString("base64") } },
-        text,
-      ];
-    }
+  const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
+  let voice = false;
+  for (const a of attachments) {
+    const mime = a.mimeType.split(";")[0].trim();
+    if (/^image\/(jpeg|png|gif|webp)$/.test(mime)) {
+      blocks.push({ type: "image", source: { type: "base64", media_type: mime as "image/jpeg" | "image/png" | "image/gif" | "image/webp", data: a.data.toString("base64") } });
+    } else if (mime === "application/pdf") {
+      blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: a.data.toString("base64") } });
+    } else if (mime.startsWith("audio/")) voice = true;
+  }
+  if (blocks.length || voice) {
+    const note = voice ? "\n[Envió una nota de voz que no puedes escuchar: pide amablemente que lo escriba en texto]" : "";
+    last.content = [...blocks, { type: "text", text: (last.content as string) + note }];
   }
   // Contexto dinámico como mensaje de sistema al final => no rompe la caché del prompt
   convo.push({ role: "system", content: turnContext });

@@ -44,6 +44,9 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}.muted{color:var(--muted)}.hide{display:none!important}
 #login{max-width:420px;margin:12vh auto}
 @media (max-width:800px){.inbox{grid-template-columns:1fr;height:auto}.list{max-height:260px}.grid2{grid-template-columns:1fr}.b{max-width:90%}}
+.mimg{display:block;max-width:240px;max-height:300px;min-height:60px;min-width:120px;border-radius:8px;margin:2px 0 4px;cursor:zoom-in;background:rgba(0,0,0,.06);object-fit:cover}
+.maud{display:block;width:250px;min-width:250px;max-width:70vw;height:44px;margin:2px 0 4px}.b:has(.maud),.b:has(.mimg){min-width:min(270px,75vw)}.mvid{display:block;max-width:240px;border-radius:8px;margin:2px 0 4px}
+.mdoc{display:block;margin:2px 0 4px;padding:.4rem .7rem;border-radius:8px;background:rgba(0,0,0,.06);color:inherit;font-weight:600}
 .aibar{padding:.5rem .8rem 0;border-top:1px solid var(--line)}.aihd{display:flex;align-items:center;gap:.5rem;font-size:.8rem;font-weight:700;color:var(--brand)}.aihd span{flex:1}.aihd button{padding:.25rem .6rem;font-size:.78rem}
 .aichips{display:flex;gap:.5rem;overflow-x:auto;padding:.45rem 0}.aichips button{flex:none;max-width:60%;text-align:left;white-space:normal;background:var(--brand-soft);color:var(--ink);border:1px solid var(--brand);font-weight:500;font-size:.86rem;line-height:1.3}
 .aichips .sk{min-width:200px;height:40px;opacity:.5;animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.2}}
@@ -189,10 +192,34 @@ async function openChat(cid, silent) {
   tb.onclick = async () => { await api(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { method: "POST", body: JSON.stringify({ paused: !c.bot_paused }) }); refresh(); };
   $("#sendForm").classList.toggle("hide", !r.window_open);
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  box.innerHTML = r.messages.map((m) => `<div class="b ${m.direction} ${m.sender === "human" ? "human" : ""}">${esc(m.body)}<small>${m.sender === "bot" ? "IA" : m.sender === "human" ? "Asesor" : m.sender === "system" ? "Sistema" : ""} · ${esc(m.created_at)} ${m.status ? "· " + esc(m.status) : ""}</small></div>`).join("");
+  const html = r.messages.map((m) => `<div class="b ${m.direction} ${m.sender === "human" ? "human" : ""}">${mediaHtml(m)}${m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : esc(m.body.replace(/^\[(Imagen enviada|Video enviado)\]\s*/, ""))}<small>${m.sender === "bot" ? "IA" : m.sender === "human" ? "Asesor" : m.sender === "system" ? "Sistema" : ""} · ${esc(m.created_at)} ${m.status ? "· " + esc(m.status) : ""}</small></div>`).join("");
+  if (box.__html !== html || box.__cid !== cid) { box.__html = html; box.__cid = cid; box.innerHTML = html; hydrateMedia(box); }
   if (!silent || atBottom) box.scrollTop = box.scrollHeight;
   aiSuggest(c, r);
   document.querySelectorAll(".item").forEach((i) => i.classList.toggle("on", Number(i.dataset.c) === cid));
+}
+
+
+// ---------- Fotos, audios y videos de los chats (se piden con la llave de acceso) ----------
+const MEDIA = {};
+function mediaHtml(m) {
+  if (!m.media_id) return "";
+  const mime = String(m.media_mime || ""), u = MEDIA[m.id];
+  if (m.type === "image" || m.type === "sticker" || mime.startsWith("image/")) return `<img class="mimg" data-mid="${m.id}" ${u ? `src="${u}"` : ""} alt="Foto" loading="lazy">`;
+  if (m.type === "audio" || mime.startsWith("audio/")) return `<audio class="maud" data-mid="${m.id}" controls preload="none" ${u ? `src="${u}"` : ""}></audio>`;
+  if (m.type === "video" || mime.startsWith("video/")) return `<video class="mvid" data-mid="${m.id}" controls preload="none" ${u ? `src="${u}"` : ""}></video>`;
+  return `<button type="button" class="mdoc" data-mdoc="${m.id}">📄 Abrir documento</button>`;
+}
+async function mediaUrl(id) {
+  if (MEDIA[id]) return MEDIA[id];
+  const r = await fetch(`/api/tenants/${TENANT.id}/messages/${id}/media`, { headers: { Authorization: "Bearer " + KEY } });
+  if (!r.ok) throw new Error("El archivo ya no está disponible");
+  return (MEDIA[id] = URL.createObjectURL(await r.blob()));
+}
+function hydrateMedia(box) {
+  box.querySelectorAll("[data-mid]:not([src])").forEach(async (el) => { try { el.src = await mediaUrl(el.dataset.mid); } catch { el.replaceWith(Object.assign(document.createElement("small"), { textContent: "(archivo no disponible)" })); } });
+  box.querySelectorAll("img[data-mid]").forEach((img) => (img.onclick = () => img.src && window.open(img.src, "_blank")));
+  box.querySelectorAll("[data-mdoc]").forEach((b) => (b.onclick = async () => { try { window.open(await mediaUrl(b.dataset.mdoc), "_blank"); } catch (e) { alert(e.message); } }));
 }
 
 // ---------- Copiloto de IA para el asesor ----------

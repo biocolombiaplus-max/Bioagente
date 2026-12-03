@@ -99,6 +99,11 @@ for (const [col, def] of [
   if (!tenantCols.includes(col)) db.exec(`ALTER TABLE tenants ADD COLUMN ${col} ${def}`);
 }
 
+// Archivos de los mensajes (foto, audio, documento): se guarda el id de Meta para verlos desde el panel
+const msgCols = (db.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name);
+if (!msgCols.includes("media_id")) db.exec("ALTER TABLE messages ADD COLUMN media_id TEXT");
+if (!msgCols.includes("media_mime")) db.exec("ALTER TABLE messages ADD COLUMN media_mime TEXT");
+
 // ---------- Tipos ----------
 export interface Tenant {
   id: string;
@@ -152,6 +157,8 @@ export interface MessageRow {
   body: string;
   wa_message_id: string | null;
   status: string | null;
+  media_id?: string | null;
+  media_mime?: string | null;
   created_at: string;
 }
 
@@ -248,10 +255,10 @@ export const messages = {
   insert(m: Omit<MessageRow, "id" | "created_at" | "status"> & { status?: string | null }): boolean {
     const res = db
       .prepare(
-        `INSERT OR IGNORE INTO messages (tenant_id, contact_id, direction, sender, type, body, wa_message_id, status)
-         VALUES (@tenant_id, @contact_id, @direction, @sender, @type, @body, @wa_message_id, @status)`,
+        `INSERT OR IGNORE INTO messages (tenant_id, contact_id, direction, sender, type, body, wa_message_id, status, media_id, media_mime)
+         VALUES (@tenant_id, @contact_id, @direction, @sender, @type, @body, @wa_message_id, @status, @media_id, @media_mime)`,
       )
-      .run({ status: null, ...m });
+      .run({ status: null, media_id: null, media_mime: null, ...m });
     return res.changes > 0;
   },
   recent(contactId: number, limit: number): MessageRow[] {

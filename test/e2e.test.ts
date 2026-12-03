@@ -62,6 +62,12 @@ function startMock(): Promise<number> {
       if (req.url === "/platform/v1/whatsapp/phone_numbers/888") return res.end(JSON.stringify({ data: { phone_number_id: "888", customer_id: "otro-cliente" } }));
       res.statusCode = 404; return res.end("{}");
     }
+    // Descarga de archivos de WhatsApp (fotos y audios)
+    if (req.method === "GET" && /\/media-(img|aud)\d$/.test(req.url ?? "")) {
+      const kind = req.url!.includes("img") ? "image/jpeg" : "audio/ogg";
+      return res.end(JSON.stringify({ url: `http://127.0.0.1:${(mock.address() as any).port}/file-${kind.replace("/", "-")}`, mime_type: kind }));
+    }
+    if (req.method === "GET" && req.url?.startsWith("/file-")) { res.setHeader("Content-Type", "application/octet-stream"); return res.end(Buffer.from("fake-bytes")); }
     graphCalls.push({ url: req.url, body, auth: req.headers.authorization, apiKey: req.headers["x-api-key"], method: req.method });
     if (req.url?.includes("/oauth/access_token")) return res.end(JSON.stringify({ access_token: "EAAI-integration-token", token_type: "bearer" }));
     if (req.url?.includes("/message_templates") && req.method === "GET") return res.end(JSON.stringify({ data: [{ name: "recordatorio_cita", status: "APPROVED", category: "UTILITY", language: "es", components: [{ type: "BODY", text: "Hola {{1}}" }] }] }));
@@ -299,4 +305,26 @@ test("coexistencia: el saludo automático de la app no pausa al asistente; el co
   // 4) Devolver todos al asistente
   const r = await (await adminFetch("/tenants/calzado/resume-all", { method: "POST", body: "{}" })).json();
   assert.equal(r.resumed, 1);
+});
+
+test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "zapatos", name: "Zapatos Z", phone_number_id: "7781", access_token: "EAAG-z", provider: "gemini" }) });
+  const media = (id: string, type: "image" | "audio", n: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "7781" }, contacts: [{ wa_id: "573120000009", profile: { name: "Lu" } }],
+    messages: [{ id, from: "573120000009", type, [type]: { id: `media-${type === "image" ? "img" : "aud"}${n}`, mime_type: type === "image" ? "image/jpeg" : "audio/ogg; codecs=opus" } }] } }] }] });
+  const before = geminiCalls.length;
+  for (const b of [media("wamid.m1", "image", "1"), media("wamid.m2", "image", "2"), media("wamid.m3", "audio", "1")]) {
+    await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  }
+  await wait(2000);
+  const call = geminiCalls.slice(before).find((c) => !c.body.generationConfig?.responseMimeType);
+  assert.ok(call, "la IA respondió");
+  const parts = call.body.contents.at(-1).parts.filter((p: any) => p.inlineData);
+  assert.deepEqual(parts.map((p: any) => p.inlineData.mimeType), ["image/jpeg", "image/jpeg", "audio/ogg"], "2 fotos y la nota de voz");
+  const list = await (await adminFetch("/tenants/zapatos/contacts")).json();
+  const msgs = (await (await adminFetch(`/tenants/zapatos/contacts/${list[0].id}/messages`)).json()).messages;
+  const img = msgs.find((m: any) => m.type === "image");
+  assert.ok(img.media_id);
+  const file = await adminFetch(`/tenants/zapatos/messages/${img.id}/media`);
+  assert.equal(file.status, 200); assert.equal(file.headers.get("content-type"), "image/jpeg");
 });

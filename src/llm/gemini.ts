@@ -61,7 +61,7 @@ export async function generateWithFallback(models: string[], build: (model: stri
 export { toWhatsAppFormat } from "../format.js";
 import { toWhatsAppFormat } from "../format.js";
 
-export const geminiProvider: Provider = async ({ tenant, system, turnContext, history, attachment, state }) => {
+export const geminiProvider: Provider = async ({ tenant, system, turnContext, history, attachments = [], state }) => {
   const model = tenant.model || config.geminiModel;
   const models = [model, ...config.geminiFallbackModels];
 
@@ -72,8 +72,11 @@ export const geminiProvider: Provider = async ({ tenant, system, turnContext, hi
 
   // Imagen/PDF y contexto del turno van en el último mensaje del usuario
   const last = contents[contents.length - 1];
-  if (attachment && /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/.test(attachment.mimeType)) {
-    last.parts!.unshift({ inlineData: { mimeType: attachment.mimeType, data: attachment.data.toString("base64") } });
+  for (const a of [...attachments].reverse()) {
+    const mime = a.mimeType.split(";")[0].trim().toLowerCase(); // "audio/ogg; codecs=opus" → "audio/ogg"
+    if (/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf|audio\/(ogg|mpeg|mp3|mp4|aac|wav|webm|amr|flac))$/.test(mime)) {
+      last.parts!.unshift({ inlineData: { mimeType: mime === "audio/mp3" ? "audio/mpeg" : mime, data: a.data.toString("base64") } });
+    }
   }
   last.parts!.push({ text: `\n[Contexto del sistema, no visible para el usuario]\n${turnContext}` });
 

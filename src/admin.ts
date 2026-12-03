@@ -191,6 +191,21 @@ admin.post("/tenants/:tenantId/contacts/:contactId/pause", loadTenant, (req, res
   res.json({ ok: true, bot_paused: paused });
 });
 
+/** Foto, audio o documento de un mensaje (se descarga de WhatsApp al momento; Meta los guarda unos 30 días). */
+admin.get("/tenants/:tenantId/messages/:messageId/media", loadTenant, async (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const m = db.prepare("SELECT media_id, media_mime FROM messages WHERE id = ? AND tenant_id = ?").get(Number(req.params.messageId), t.id) as { media_id: string | null; media_mime: string | null } | undefined;
+  if (!m?.media_id) return res.status(404).json({ error: "Este mensaje no tiene archivo" });
+  try {
+    const f = await wa.downloadMedia(t, m.media_id);
+    res.set("Content-Type", (f.mimeType || m.media_mime || "application/octet-stream").split(";")[0]);
+    res.set("Cache-Control", "private, max-age=86400");
+    res.send(f.data);
+  } catch (e) {
+    res.status(410).json({ error: "El archivo ya no está disponible en WhatsApp" });
+  }
+});
+
 /** Copiloto del asesor: respuestas sugeridas por la IA o mejora del borrador. */
 admin.post("/tenants/:tenantId/contacts/:contactId/assist", loadTenant, async (req, res) => {
   const c = loadContact(req, res);

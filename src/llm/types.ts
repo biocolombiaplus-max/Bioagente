@@ -18,7 +18,7 @@ export interface ProviderInput {
   system: string;      // prompt estable del cliente
   turnContext: string; // fecha/hora y estado del contacto
   history: ChatTurn[]; // empieza por "user"
-  attachment?: Attachment;
+  attachments?: Attachment[]; // fotos, PDF o notas de voz que el usuario acaba de enviar (máx. 4)
   state: TurnState;
 }
 

@@ -45,7 +45,7 @@ function tenantCountry(tenantId: string) {
   }
 }
 
-export async function runAgent(tenant: Tenant, contact: Contact, attachment?: Attachment): Promise<AgentResult> {
+export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = []): Promise<AgentResult> {
   const history = buildHistory(contact.id);
   if (!history.length || history[history.length - 1].role !== "user") return { reply: null, handedOff: false };
 
@@ -60,7 +60,7 @@ export async function runAgent(tenant: Tenant, contact: Contact, attachment?: At
     system: buildSystemPrompt(tenant, tenantCountry(tenant.id)),
     turnContext: buildTurnContext(contact),
     history,
-    attachment,
+    attachments,
     state,
   });
   return { reply, handedOff: state.handedOff };

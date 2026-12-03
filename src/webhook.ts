@@ -10,7 +10,7 @@ interface Pending {
   tenant: Tenant;
   contact: Contact;
   lastMessageId: string;
-  media?: { id: string; mimeType: string };
+  media: { id: string; mimeType: string }[]; // fotos / audios / PDF del bloque de mensajes (máx. 4)
   timer: NodeJS.Timeout;
 }
 const pending = new Map<number, Pending>();
@@ -35,22 +35,22 @@ export function describeInbound(m: any): { text: string; media?: { id: string; m
     case "button":
       return { text: m.button?.text ?? "(botón)" };
     case "image":
-      return { text: `[Imagen enviada]${m.image?.caption ? " " + m.image.caption : ""}`, media: { id: m.image.id, mimeType: m.image.mime_type } };
+      return { text: `[Imagen enviada]${m.image?.caption ? " " + m.image.caption : ""}`, media: { id: m.image.id, mimeType: m.image.mime_type ?? "image/jpeg" } };
     case "document":
       return {
         text: `[Documento enviado: ${m.document?.filename ?? "archivo"}]${m.document?.caption ? " " + m.document.caption : ""}`,
-        media: m.document?.mime_type === "application/pdf" ? { id: m.document.id, mimeType: "application/pdf" } : undefined,
+        media: m.document?.id ? { id: m.document.id, mimeType: m.document.mime_type ?? "application/octet-stream" } : undefined,
       };
     case "audio":
-      return { text: "[Nota de voz: no puedes escucharla. Pide amablemente que lo escriba en texto]" };
+      return { text: "[Nota de voz]", media: m.audio?.id ? { id: m.audio.id, mimeType: m.audio.mime_type ?? "audio/ogg" } : undefined };
     case "video":
-      return { text: "[Video enviado]" };
+      return { text: `[Video enviado]${m.video?.caption ? " " + m.video.caption : ""}`, media: m.video?.id ? { id: m.video.id, mimeType: m.video.mime_type ?? "video/mp4" } : undefined };
+    case "sticker":
+      return { text: "[Sticker]", media: m.sticker?.id ? { id: m.sticker.id, mimeType: m.sticker.mime_type ?? "image/webp" } : undefined };
     case "location":
       return { text: `[Ubicación compartida: ${m.location?.name ?? ""} ${m.location?.address ?? ""} (${m.location?.latitude}, ${m.location?.longitude})]` };
     case "contacts":
       return { text: "[Contacto compartido]" };
-    case "sticker":
-      return { text: "[Sticker]" };
     default:
       return { text: `[Mensaje de tipo ${m.type}]` };
   }
@@ -69,16 +69,18 @@ async function respond(p: Pending): Promise<void> {
 
   await wa.markReadAndTyping(tenant, p.lastMessageId);
 
-  let image: { data: Buffer; mimeType: string } | undefined;
-  if (p.media) {
+  // Fotos, PDF y notas de voz del bloque: la IA los ve / escucha (video y stickers no se envían a la IA)
+  const attachments: { data: Buffer; mimeType: string }[] = [];
+  for (const md of p.media.filter((x) => /^(image\/(?!webp)|application\/pdf|audio\/)/.test(x.mimeType)).slice(-4)) {
     try {
-      image = await wa.downloadMedia(tenant, p.media.id);
+      const f = await wa.downloadMedia(tenant, md.id);
+      if (f.data.length <= 15 * 1024 * 1024) attachments.push({ data: f.data, mimeType: f.mimeType || md.mimeType });
     } catch (e) {
       console.warn(`[${tenant.id}] no se pudo descargar media:`, (e as Error).message);
     }
   }
 
-  const result = await runAgent(tenant, contact, image);
+  const result = await runAgent(tenant, contact, attachments);
   if (result.reply) {
     const ids = await wa.sendText(tenant, contact.wa_id, result.reply);
     messages.insert({
@@ -96,7 +98,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   const { text, media } = describeInbound(m);
   const isNew = messages.insert({
     tenant_id: tenant.id, contact_id: contact.id, direction: "in", sender: "contact",
-    type: m.type, body: text, wa_message_id: m.id,
+    type: m.type, body: text, wa_message_id: m.id, media_id: media?.id ?? null, media_mime: media?.mimeType ?? null,
   });
   if (!isNew) return; // Meta reintentó el webhook: ya lo procesamos
   contacts.touchInbound(contact.id);
@@ -118,7 +120,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   if (prev) clearTimeout(prev.timer);
   const entry: Pending = {
     tenant, contact, lastMessageId: m.id,
-    media: media ?? prev?.media,
+    media: [...(prev?.media ?? []), ...(media ? [media] : [])].slice(-4),
     timer: setTimeout(() => {
       pending.delete(contact.id);
       void serial(contact.id, () => respond(entry));
@@ -155,13 +157,14 @@ function handleEcho(tenant: Tenant, m: any): void {
   const to = String(m.to ?? m.recipient_id ?? "");
   if (!to) return;
   const contact = contacts.upsert(tenant.id, to);
-  const { text } = describeInbound(m);
+  const { text, media } = describeInbound(m);
   // Mensajes automáticos de la app (bienvenida, ausencia, respuestas rápidas automáticas): salen segundos después
   // del mensaje del cliente. No son una persona respondiendo, así que NO pausan al asistente.
   const automatic = isAutomaticEcho(contact.id);
   const isNew = messages.insert({
     tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: automatic ? "system" : "human",
     type: m.type ?? "text", body: text, wa_message_id: m.id ?? null, status: "app", // enviado desde la app del celular: Meta no lo cobra
+    media_id: media?.id ?? null, media_mime: media?.mimeType ?? null,
   });
   if (automatic) {
     if (isNew) console.log(`[${tenant.id}] mensaje automático de la app a ${to}: el asistente sigue activo`);

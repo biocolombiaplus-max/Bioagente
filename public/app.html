@@ -96,6 +96,9 @@ button{cursor:pointer;border:0;background:none}
 .send{width:48px;height:48px;border-radius:50%;background:var(--send);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .closed{margin:6px 10px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-radius:12px;padding:12px 14px;font-size:.86rem;color:var(--muted);display:flex;gap:10px;align-items:center;box-shadow:0 1px .5px rgba(11,20,26,.13)}
 .closed span{flex:1}.closed button{background:var(--send);color:#fff;border-radius:18px;padding:8px 14px;font-weight:600;flex:none}
+.mimg{display:block;max-width:240px;max-height:300px;min-height:60px;min-width:120px;border-radius:8px;margin:2px 0 4px;cursor:zoom-in;background:rgba(0,0,0,.06);object-fit:cover}
+.maud{display:block;width:250px;min-width:250px;max-width:70vw;height:44px;margin:2px 0 4px}.b:has(.maud),.b:has(.mimg){min-width:min(270px,75vw)}.mvid{display:block;max-width:240px;border-radius:8px;margin:2px 0 4px}
+.mdoc{display:block;margin:2px 0 4px;padding:.4rem .7rem;border-radius:8px;background:rgba(0,0,0,.06);color:inherit;font-weight:600}
 .ai-bar{padding:6px 8px 0;display:flex;flex-direction:column;gap:6px}
 .ai-bar .hd{display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:700;color:var(--teal);padding:0 4px}
 .ai-bar .hd span{flex:1}.ai-bar .hd button{color:var(--teal);font-weight:700;font-size:.75rem;background:var(--panel);border-radius:14px;padding:4px 10px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
@@ -321,9 +324,10 @@ async function openChat(cid, silent) {
     if (dl !== lastDay) { html += `<div class="day">${dayLabel(d)}</div>`; lastDay = dl; lastSide = ""; }
     const side = m.direction === "in" ? "in" : "out", firstB = side !== lastSide; lastSide = side;
     const who = side === "out" ? (m.sender === "bot" ? '<span class="who bot">🤖 Asistente IA</span>' : m.sender === "human" ? '<span class="who hum">👤 Equipo</span>' : '<span class="who sys">Mensaje automático</span>') : "";
-    html += `<div class="b ${side} ${firstB ? "first" : ""}">${who}${fmt(m.body)}<span class="meta">${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}${side === "out" ? TICK(m.status) : ""}</span></div>`;
+    const body = m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : fmt(m.body.replace(/^\[(Imagen enviada|Video enviado)\]\s*/, ""));
+    html += `<div class="b ${side} ${firstB ? "first" : ""}">${who}${mediaHtml(m)}${body}<span class="meta">${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}${side === "out" ? TICK(m.status) : ""}</span></div>`;
   }
-  box.innerHTML = html;
+  if (box.__html !== html || first) { box.__html = html; box.innerHTML = html; hydrateMedia(box); }
   if (first || atBottom || !silent) box.scrollTop = box.scrollHeight;
   $("#compose").classList.toggle("hide", !r.window_open); $("#closed").classList.toggle("hide", r.window_open);
   aiSuggest(c, r, first);
@@ -331,6 +335,29 @@ async function openChat(cid, silent) {
   if (last) { seen[cid] = Math.max(seen[cid] || 0, last.id); ls.set("bioSeen", seen); }
   renderList();
 }
+
+// ---------- Fotos, audios y videos de los chats (se piden con la llave de acceso) ----------
+const MEDIA = {};
+function mediaHtml(m) {
+  if (!m.media_id) return "";
+  const mime = String(m.media_mime || ""), u = MEDIA[m.id];
+  if (m.type === "image" || m.type === "sticker" || mime.startsWith("image/")) return `<img class="mimg" data-mid="${m.id}" ${u ? `src="${u}"` : ""} alt="Foto" loading="lazy">`;
+  if (m.type === "audio" || mime.startsWith("audio/")) return `<audio class="maud" data-mid="${m.id}" controls preload="none" ${u ? `src="${u}"` : ""}></audio>`;
+  if (m.type === "video" || mime.startsWith("video/")) return `<video class="mvid" data-mid="${m.id}" controls preload="none" ${u ? `src="${u}"` : ""}></video>`;
+  return `<button type="button" class="mdoc" data-mdoc="${m.id}">📄 Abrir documento</button>`;
+}
+async function mediaUrl(id) {
+  if (MEDIA[id]) return MEDIA[id];
+  const r = await fetch(`/api/tenants/${TENANT.id}/messages/${id}/media`, { headers: { Authorization: "Bearer " + KEY } });
+  if (!r.ok) throw new Error("El archivo ya no está disponible");
+  return (MEDIA[id] = URL.createObjectURL(await r.blob()));
+}
+function hydrateMedia(box) {
+  box.querySelectorAll("[data-mid]:not([src])").forEach(async (el) => { try { el.src = await mediaUrl(el.dataset.mid); } catch { el.replaceWith(Object.assign(document.createElement("small"), { textContent: "(archivo no disponible)" })); } });
+  box.querySelectorAll("img[data-mid]").forEach((img) => (img.onclick = () => img.src && window.open(img.src, "_blank")));
+  box.querySelectorAll("[data-mdoc]").forEach((b) => (b.onclick = async () => { try { window.open(await mediaUrl(b.dataset.mdoc), "_blank"); } catch (e) { alert(e.message); } }));
+}
+
 // ---------- Copiloto de IA para cuando atiendes tú ----------
 const aiCache = {}; // por chat: id del último mensaje del cliente → sugerencias
 function aiRender(list, loading) {
