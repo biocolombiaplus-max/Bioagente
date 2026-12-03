@@ -26,8 +26,8 @@ agency.get("/overview", (_req, res) => {
   const active = clients.filter((c) => c.active);
   res.json({
     today: today(),
-    mrr: active.filter((c) => c.billing.currency !== "USD").reduce((s, c) => s + (c.billing.monthly_price || 0), 0),
-    mrr_usd: active.filter((c) => c.billing.currency === "USD").reduce((s, c) => s + (c.billing.monthly_price || 0), 0),
+    mrr: active.filter((c) => c.billing.currency !== "USD").reduce((s, c) => s + (c.billing.price_now || 0), 0),
+    mrr_usd: active.filter((c) => c.billing.currency === "USD").reduce((s, c) => s + (c.billing.price_now || 0), 0),
     collected_this_month: payments.monthTotal().COP,
     collected_this_month_usd: payments.monthTotal().USD,
     clients: clients.length,

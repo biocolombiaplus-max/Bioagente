@@ -131,7 +131,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 <header><div class="in">
   <div class="brand"><img src="/assets/logo-icon-256.webp" alt="" style="width:34px;height:34px"><span id="agName">Agencia</span></div>
   <nav class="tabs" id="tabs">
-    <button data-t="home" class="on">Resumen</button><button data-t="clients">Clientes</button><button data-t="leads">Prospectos</button><button data-t="site">Landing</button><button data-t="contract">Contrato</button><button data-t="sellers">Vendedoras</button>
+    <button data-t="home" class="on">Resumen</button><button data-t="clients">Clientes</button><button data-t="leads">Prospectos</button><button data-t="proposals">Propuestas</button><button data-t="site">Landing</button><button data-t="contract">Contrato</button><button data-t="sellers">Vendedoras</button>
   </nav>
   <div class="sp"></div>
   <a href="/panel/">💬 Conversaciones</a><a href="/" target="_blank">🌐 Ver landing</a>
@@ -173,6 +173,11 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
   </section>
 
   <!-- LANDING -->
+  <section id="t-proposals" class="hide">
+    <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><div><h2 style="margin:0">Propuestas comerciales</h2><p class="muted" style="margin:.2rem 0 0">Página premium descargable en PDF. Si el cliente la acepta, se crea en tu panel y se genera su contrato.</p></div><button id="newProposal">+ Nueva propuesta</button></div>
+    <div class="kpis" id="propKpis"></div>
+    <div class="card scroll"><table><thead><tr><th>Propuesta</th><th>Plan y valor</th><th>Estado</th><th>Vence</th><th></th></tr></thead><tbody id="propRows"></tbody></table></div>
+  </section>
   <section id="t-site" class="hide"><form id="siteForm"></form></section>
 
   <!-- CONTRATO -->
@@ -292,8 +297,8 @@ function statusPill(bs) {
 function reminderText(c) {
   const b = c.billing, late = ["en_gracia", "suspendido"].includes(c.billing_status.status);
   return `Hola ${b.contact_name || c.name} 👋\n\n` + (late
-    ? `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.monthly_price, b.currency)}* venció el ${fdate(b.next_due_date)}. ${c.billing_status.status === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para evitar la suspensión del servicio, por favor realiza el pago lo antes posible."}`
-    : `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.monthly_price, b.currency)}* vence el *${fdate(b.next_due_date)}*.`) +
+    ? `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* venció el ${fdate(b.next_due_date)}. ${c.billing_status.status === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para evitar la suspensión del servicio, por favor realiza el pago lo antes posible."}`
+    : `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* vence el *${fdate(b.next_due_date)}*.`) +
     `\n\n${SITE?.payment_instructions || ""}\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
 }
 const receiptText = (c, p) => `Hola ${c.billing.contact_name || c.name} 👋\n\nRecibimos tu pago de *${money(p.amount, p.currency)}*. ¡Muchas gracias! 🙌\n\n🧾 Tu recibo ${p.number}: ${location.origin}/r/${p.token}\n📅 Próximo cobro: ${fdate(p.period_to || c.billing.next_due_date)}\n\n${SITE?.agency_name || ""}`;
@@ -320,12 +325,12 @@ async function refresh() {
   ].map(([l, v, cls]) => `<div class="kpi ${cls || ""}"><small>${l}</small><b>${v}</b></div>`).join("");
 
   const due = [...clients].filter((c) => c.billing.next_due_date).sort((a, b) => a.billing.next_due_date.localeCompare(b.billing.next_due_date));
-  $("#dueList").innerHTML = due.map((c) => `<tr><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.billing.contact_name)}</small></td><td>${money(c.billing.monthly_price, c.billing.currency)}</td><td>${fdate(c.billing.next_due_date)}</td><td>${statusPill(c.billing_status)}</td>
+  $("#dueList").innerHTML = due.map((c) => `<tr><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.billing.contact_name)}</small></td><td>${money(c.billing.price_now ?? c.billing.monthly_price, c.billing.currency)}</td><td>${fdate(c.billing.next_due_date)}</td><td>${statusPill(c.billing_status)}</td>
     <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-remind="${esc(c.id)}">Recordar por WhatsApp</button><button class="sm" data-pay="${esc(c.id)}">Registrar pago</button></div></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Aún no hay clientes con fecha de cobro.</td></tr>`;
 
   $("#clientRows").innerHTML = clients.map((c) => `<tr>
     <td><b>${esc(c.name)}</b>${c.intake_at ? ' <span class="pill p-info" title="Llenó el formulario de alta">📋 Formulario</span>' : ""}<br><small class="muted">${esc(c.billing.sector || c.business_type)} · ${esc(c.billing.city)}</small></td>
-    <td>${esc(c.billing.plan)}<br><small class="muted">${money(c.billing.monthly_price, c.billing.currency)}/mes</small></td>
+    <td>${esc(c.billing.plan)}<br><small class="muted">${money(c.billing.price_now ?? c.billing.monthly_price, c.billing.currency)}/mes${c.billing.price_now !== c.billing.monthly_price ? " 🏷️" : ""}</small></td>
     <td>${fdate(c.billing.next_due_date)}<br>${statusPill(c.billing_status)}</td>
     <td>${usageCell(c.usage)}</td>
     <td>${c.whatsapp_ready ? '<span class="pill p-ok">✓ Conectado</span>' : '<span class="pill p-warn">Pendiente</span>'}</td>
@@ -387,6 +392,7 @@ async function renderTab(c, tab) {
       ${field("currency", "Moneda", b.currency || "COP", [["COP", "🇨🇴 Pesos colombianos (COP)"], ["USD", "💵 Dólares (USD) · Venezuela, Ecuador, México"]])}
       ${field("monthly_price", "Mensualidad", b.monthly_price || (SITE.plans.find((p) => p.name === b.plan)?.price ?? 0), "number", 'min="0" step="1000"')}
       ${field("setup_fee", "Valor de configuración", b.setup_fee || 0, "number", 'min="0" step="1000"')}
+      ${field("promo_price", "Mensualidad con descuento (opcional)", b.promo_price ?? "", "number", 'min="0" step="1000"')}${field("promo_until", "Descuento válido hasta", b.promo_until, "date")}
       ${field("next_due_date", "Próxima fecha de cobro", b.next_due_date, "date")}
       ${field("grace_days", "Días de gracia antes de suspender", b.grace_days, "number", 'min="0" max="30"')}
       ${field("auto_suspend", "Suspensión automática por no pago", b.auto_suspend, [[1, "Sí"], [0, "No"]])}
@@ -407,6 +413,8 @@ async function renderTab(c, tab) {
       if (!b.monthly_price && !Number(billing.monthly_price)) { const p = SITE.plans.find((x) => x.name === billing.plan); if (p) billing.monthly_price = billing.currency === "USD" ? p.price_usd : p.price; }
       ["monthly_price", "setup_fee", "grace_days", "auto_suspend"].forEach((k) => (billing[k] = Number(billing[k] || 0)));
       billing.seller_id = billing.seller_id ? Number(billing.seller_id) : null;
+      billing.promo_price = billing.promo_price === "" || billing.promo_price == null ? null : Number(billing.promo_price);
+      if (!billing.promo_until) billing.promo_until = null;
       billing.platform_cost = billing.platform_cost === "" || billing.platform_cost == null ? null : Number(billing.platform_cost);
       try {
         const id = isNew ? f.id : c.id;
@@ -514,7 +522,7 @@ async function renderTab(c, tab) {
   if (tab === "pay") {
     const list = await api(`/agency/clients/${c.id}/payments`);
     body.innerHTML = `<div class="card"><h3 style="margin-top:0">Registrar pago</h3>
-      <form id="fPay"><div class="grid3">${field("amount", `Valor recibido (${b.currency || "COP"})`, b.monthly_price || "", "number", 'required min="1" step="1"')}
+      <form id="fPay"><div class="grid3">${field("amount", `Valor recibido (${b.currency || "COP"})`, b.price_now ?? b.monthly_price ?? "", "number", 'required min="1" step="1"')}
         ${field("months", "Meses que paga", 1, [[1, "1 mes"], [2, "2 meses"], [3, "3 meses"], [6, "6 meses"], [12, "12 meses"], [0, "Otro concepto (no mueve la fecha)"]])}
         ${field("method", "Medio de pago", "Transferencia", ["Transferencia", "Nequi", "Daviplata", "Efectivo", "Tarjeta", "PSE", "Otro"])}
         ${field("reference", "Referencia / comprobante", "")}${field("paid_at", "Fecha del pago", new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }), "date")}${field("concept", "Concepto (opcional)", "")}</div>
@@ -670,8 +678,11 @@ async function loadLeads() {
   const leads = await api("/agency/leads");
   $("#leadRows").innerHTML = leads.map((l) => `<tr><td>${esc(l.created_at)}</td><td><b>${esc(l.name)}</b></td>
     <td><button class="wa sm" data-lead="${l.id}">${esc(l.phone)}</button></td><td>${esc(l.company)}<br><small class="muted">${esc(l.sector)}${l.country ? " · " + esc(l.country) : ""}</small>${l.ref_code ? `<br><span class="pill p-info">🏷️ ${esc(l.ref_code)}${SELLERS.find((s) => s.code === l.ref_code) ? " · " + esc(SELLERS.find((s) => s.code === l.ref_code).name.split(" ")[0]) : ""}</span>` : ""}</td><td style="max-width:320px">${esc(l.message)}</td>
-    <td><select data-ls="${l.id}">${["nuevo", "contactado", "demo agendada", "cliente", "descartado"].map((s) => `<option ${s === l.status ? "selected" : ""}>${s}</option>`).join("")}</select></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Aún no llegan prospectos desde la landing.</td></tr>`;
+    <td><button class="ghost sm" data-prop-lead="${l.id}" style="margin-bottom:.3rem">📄 Propuesta</button><br><select data-ls="${l.id}">${["nuevo", "contactado", "demo agendada", "cliente", "descartado"].map((s) => `<option ${s === l.status ? "selected" : ""}>${s}</option>`).join("")}</select></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Aún no llegan prospectos desde la landing.</td></tr>`;
   $("#leadRows").querySelectorAll("[data-lead]").forEach((b) => b.onclick = () => { const l = leads.find((x) => String(x.id) === b.dataset.lead); wa(l.phone, `Hola ${l.name} 👋, te escribo de ${SITE.agency_name}. Vimos tu interés en el agente de WhatsApp con IA${l.company ? " para " + l.company : ""}. ¿Te muestro cómo funcionaría en tu negocio?`); });
+  $("#leadRows").querySelectorAll("[data-prop-lead]").forEach((b) => b.onclick = () => { const l = leads.find((x) => String(x.id) === b.dataset.propLead);
+    const seller = SELLERS.find((x) => x.code === l.ref_code);
+    openProposal(null, { company: l.company || l.name, contact_name: l.name, phone: l.phone, sector: l.sector, currency: l.country && !/colombia|co/i.test(l.country) ? "USD" : "COP", seller_id: seller?.id || "" }); });
   $("#leadRows").querySelectorAll("[data-ls]").forEach((s) => s.onchange = async () => { await post(`/agency/leads/${s.dataset.ls}`, { status: s.value }, "PATCH"); toast("✓ Actualizado"); });
 }
 
@@ -759,11 +770,121 @@ function renderSite() {
 async function loadTpl() { const r = await api("/agency/contract-template"); $("#tpl").value = r.template; $("#resetTpl").onclick = () => { if (confirm("¿Restaurar la plantilla original?")) $("#tpl").value = r.default; }; }
 $("#saveTpl").onclick = async () => { try { await post("/agency/contract-template", { template: $("#tpl").value }, "PUT"); toast("✓ Plantilla guardada"); } catch (e) { toast("✖ " + e.message); } };
 
+// ----- Propuestas -----
+let PROPS = [];
+const PSTATE = { enviada: ["p-mute", "📨 Enviada"], vista: ["p-info", "👀 La abrió"], aceptada: ["p-ok", "✅ Aceptada"], rechazada: ["p-bad", "✖ Rechazada"], vencida: ["p-warn", "⏳ Vencida"] };
+const BONUS_SUGG = ["Configuración y entrenamiento prioritario en 48 horas", "Capacitación de 1 hora para tu equipo", "Plantillas de recordatorio de citas listas", "Primer mes de ajustes ilimitados sin costo", "Reporte mensual de conversaciones"];
+const propPricing = (p) => { const m = Math.round(p.base_monthly * (100 - p.discount_pct) / 100), su = Math.round(p.base_setup * (100 - p.setup_discount_pct) / 100);
+  const months = p.discount_pct ? (p.discount_months || 12) : 0; return { monthly: m, setup: su, first: m + su, saving: (p.base_monthly - m) * Math.min(months, 12) + (p.base_setup - su) }; };
+async function loadProposals() {
+  if (!SELLERS.length) { try { SELLERS = await api("/agency/sellers"); } catch {} }
+  PROPS = await api("/agency/proposals");
+  const by = (s) => PROPS.filter((p) => p.state === s).length, acc = by("aceptada");
+  $("#propKpis").innerHTML = [["Propuestas", PROPS.length, "hero"], ["Abiertas por el cliente", by("vista")], ["Aceptadas", acc], ["Tasa de cierre", PROPS.length ? Math.round((acc / PROPS.length) * 100) + "%" : "—"]]
+    .map(([l, v, c]) => `<div class="kpi ${c || ""}"><small>${l}</small><b>${v}</b></div>`).join("");
+  $("#propRows").innerHTML = PROPS.map((p) => { const [cls, lbl] = PSTATE[p.state] || ["p-mute", p.state]; return `<tr>
+    <td><b>${esc(p.company)}</b><br><small class="muted">${esc(p.number)} · ${esc(p.contact_name || "")}</small></td>
+    <td>Plan ${esc(p.plan)}<br><small class="muted">${money(p.pricing.monthly, p.currency)}/mes${p.discount_pct ? ` · <b style="color:var(--bad)">-${p.discount_pct}%</b>` : ""}</small></td>
+    <td><span class="pill ${cls}">${lbl}</span>${p.viewed_at && p.state !== "aceptada" ? `<br><small class="muted">${esc(p.viewed_at.slice(0, 16))}</small>` : ""}</td>
+    <td>${fdate(p.valid_until)}</td>
+    <td><div class="row" style="justify-content:flex-end">
+      ${p.state === "aceptada" ? `<button class="wa sm" data-pc="${p.id}">📄 Contrato</button>` : `<button class="wa sm" data-ps="${p.id}">Enviar</button>`}
+      <a class="btn ghost sm" href="${esc(p.url)}?vista=1" target="_blank">Ver</a><a class="btn ghost sm" href="${esc(p.url)}?vista=1&pdf=1" target="_blank">PDF</a>
+      ${p.state !== "aceptada" ? `<button class="ghost sm" data-pe="${p.id}">Editar</button><button class="sm" data-pc="${p.id}" title="El cliente aceptó por otro medio">Cerrar venta</button>` : ""}
+      <button class="ghost sm" data-pd="${p.id}" title="Duplicar">⧉</button>${p.state !== "aceptada" ? `<button class="ghost sm" data-px="${p.id}" title="Eliminar">🗑</button>` : ""}</div></td></tr>`; }).join("")
+    || `<tr><td colspan="5" class="muted">Crea tu primera propuesta con “+ Nueva propuesta” o desde un prospecto.</td></tr>`;
+}
+function shareProposal(p) {
+  shareSheet({ icon: "📄", title: `Propuesta ${p.number}`, link: p.url, phone: p.phone,
+    subtitle: `Para ${esc(p.company)}. Te avisamos aquí cuando la abra.`,
+    message: `Hola ${titleName(p.contact_name) || ""} 👋\n\nTe comparto la propuesta personalizada para *${p.company}*: tu asistente de WhatsApp con inteligencia artificial atendiendo 24/7 🤖\n\n👉 ${p.url}\n\n${p.discount_pct ? `🎁 Incluye *${p.discount_pct}% de descuento*${p.discount_months ? ` los primeros ${p.discount_months} meses` : ""}. ` : ""}Las condiciones son válidas hasta el *${fdate(p.valid_until)}*.\n\nPuedes aceptarla desde el mismo enlace y te llega el contrato para firmar en línea ✍️\n\n*${SITE.agency_name}*`,
+    tip: "💡 El enlace muestra la propuesta como página premium y tiene el botón <b>Descargar PDF</b>. En la lista verás cuando la abra (👀)." });
+}
+async function contractFromProposal(p) {
+  if (p.state !== "aceptada" && !(await confirmSheet({ icon: "🤝", title: "¿Cerrar la venta?", text: `Se crea <b>${esc(p.company)}</b> como cliente con el plan ${esc(p.plan)} y su precio con descuento, y se genera el contrato para que lo firme.`, ok: "Sí, crear cliente y contrato" }))) return;
+  try {
+    const r = await post(`/agency/proposals/${p.id}/convert`);
+    await Promise.all([loadProposals(), refresh()]);
+    shareSheet({ icon: "✍️", title: "Contrato listo para firmar", link: r.contract_url, phone: p.phone, subtitle: `${esc(p.company)} ya está en tus clientes.`,
+      message: `Hola ${titleName(p.contact_name) || ""} 👋\n\n¡Bienvenido a *${SITE.agency_name}*! 🎉 Aquí está tu contrato para revisarlo y *aceptarlo en línea* (toma 1 minuto):\n\n👉 ${r.contract_url}\n\nEn cuanto lo firmes empezamos con la configuración de tu asistente 🚀` });
+  } catch (e) { toast("✖ " + e.message); }
+}
+$("#propRows").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const id = Number(b.dataset.ps || b.dataset.pc || b.dataset.pe || b.dataset.pd || b.dataset.px); const p = PROPS.find((x) => x.id === id); if (!p) return;
+  if (b.dataset.ps) shareProposal(p);
+  if (b.dataset.pc) contractFromProposal(p);
+  if (b.dataset.pe) openProposal(p);
+  if (b.dataset.pd) { const { id: _i, token, status, viewed_at, accepted_at, accepted_name, accepted_doc, contract_token, valid_until, ...copy } = p; openProposal(null, { ...copy, tenant_id: "" }); }
+  if (b.dataset.px && (await confirmSheet({ icon: "🗑", title: "¿Eliminar la propuesta?", text: "El enlace dejará de funcionar.", ok: "Eliminar", danger: true }))) { await api(`/agency/proposals/${id}`, { method: "DELETE" }); loadProposals(); }
+});
+$("#newProposal").onclick = () => openProposal(null);
+
+function openProposal(p, prefill = {}) {
+  const v = { plan: (SITE.plans.find((x) => x.highlight) || SITE.plans[0] || {}).name, currency: "COP", discount_pct: 0, discount_months: 3, setup_discount_pct: 0, bonuses: "", intro: "", valid_days: 15, ...prefill, ...(p || {}) };
+  const planOf = (n) => SITE.plans.find((x) => x.name === n) || {};
+  if (v.base_monthly == null) { const pl = planOf(v.plan); v.base_monthly = v.currency === "USD" ? pl.price_usd : pl.price; v.base_setup = v.currency === "USD" ? pl.setup_usd : pl.setup; }
+  const d = $("#drawer");
+  const chips = (name, vals, cur, suf) => `<div class="row" data-chips="${name}" style="gap:6px">${vals.map((x) => `<button type="button" class="${Number(cur) === x ? "" : "ghost"} sm" data-v="${x}">${x}${suf}</button>`).join("")}</div>`;
+  d.innerHTML = `<div class="overlay"><div class="drawer">
+    <div class="top"><div class="row" style="justify-content:space-between"><h3>${p ? "Editar propuesta " + esc(p.number) : "Nueva propuesta"}</h3><button class="ghost sm" style="color:#fff;border-color:rgba(255,255,255,.25)" id="dClose">✕</button></div></div>
+    <div class="body"><form id="fProp">
+      <h3 style="margin:0 0 .3rem">👤 ¿Para quién es?</h3>
+      <div class="grid2">
+        ${field("tenant_id", "Cliente existente (opcional)", v.tenant_id || "", [["", "— Nuevo prospecto —"], ...CLIENTS.map((c) => [c.id, c.name])])}
+        ${field("seller_id", "Vendedora (opcional)", v.seller_id || "", [["", "— Venta directa —"], ...SELLERS.map((s) => [s.id, `${s.name} · ${s.code}`])])}
+        ${field("company", "Empresa / negocio", v.company, "text", "required")}${field("sector", "Sector", v.sector || "", ["", ...SECTORS])}
+        ${field("contact_name", "Nombre del contacto", v.contact_name)}${field("contact_role", "Cargo", v.contact_role)}
+        ${field("phone", "WhatsApp", v.phone, "tel")}${field("email", "Correo", v.email, "email")}${field("city", "Ciudad", v.city)}
+      </div>
+      <h3 style="margin:1.4rem 0 .3rem">💼 Plan y precio</h3>
+      <div class="grid2">
+        ${field("plan", "Plan", v.plan, SITE.plans.map((x) => x.name))}${field("currency", "Moneda", v.currency, [["COP", "🇨🇴 Pesos (COP)"], ["USD", "💵 Dólares (USD)"]])}
+        ${field("base_monthly", "Mensualidad normal", v.base_monthly, "number", 'min="0" step="1000"')}${field("base_setup", "Configuración normal", v.base_setup, "number", 'min="0" step="1000"')}
+      </div>
+      <h3 style="margin:1.4rem 0 .3rem">🎁 Descuentos</h3>
+      <label>Descuento en la mensualidad</label>${chips("discount_pct", [0, 10, 15, 20, 25, 30, 50], v.discount_pct, "%")}
+      <div class="grid2" style="margin-top:.4rem"><div><label>Otro %</label><input type="number" min="0" max="100" name="discount_pct" value="${esc(v.discount_pct)}"></div>
+        ${field("discount_months", "¿Por cuánto tiempo?", v.discount_months, [[1, "1 mes"], [2, "2 meses"], [3, "3 meses"], [6, "6 meses"], [12, "12 meses"], [0, "Siempre (permanente)"]])}</div>
+      <label>Descuento en la configuración</label>${chips("setup_discount_pct", [0, 25, 50, 100], v.setup_discount_pct, "%")}
+      <input type="hidden" name="setup_discount_pct" value="${esc(v.setup_discount_pct)}">
+      <div class="card" id="propSum" style="margin-top:1rem;background:var(--soft)"></div>
+      <h3 style="margin:1.4rem 0 .3rem">✍️ Personalización</h3>
+      ${field("intro", "Mensaje personal (aparece como carta al inicio; vacío = texto automático)", v.intro, "area", 'style="min-height:110px" placeholder="Ej: Gracias por la reunión del martes. Como conversamos, tu equipo pierde cerca de 3 horas diarias respondiendo WhatsApp…"')}
+      <label>Bonos incluidos (uno por línea)</label><div class="row" style="gap:6px;margin-bottom:.4rem">${BONUS_SUGG.map((x) => `<button type="button" class="ghost sm" data-bonus="${esc(x)}">+ ${esc(x)}</button>`).join("")}</div>
+      <textarea name="bonuses" style="min-height:90px">${esc(v.bonuses)}</textarea>
+      <div class="grid2">${field("valid_days", "Vigencia de la oferta", p ? "" : v.valid_days, [...(p ? [["", `Mantener (hasta ${fdate(p.valid_until)})`]] : []), [3, "3 días (urgencia)"], [7, "7 días"], [15, "15 días"], [30, "30 días"]])}</div>
+      <p class="row" style="margin-top:1.2rem"><button>${p ? "Guardar cambios" : "Crear propuesta"}</button>${p ? `<a class="btn ghost" href="${esc(p.url)}?vista=1" target="_blank">Ver</a>` : ""}</p>
+    </form></div></div></div>`;
+  $("#dClose").onclick = () => (d.innerHTML = ""); $(".overlay", d).onclick = (e) => { if (e.target.classList.contains("overlay")) d.innerHTML = ""; };
+  const f = $("#fProp");
+  const sum = () => { const x = { base_monthly: Number(f.base_monthly.value) || 0, base_setup: Number(f.base_setup.value) || 0, discount_pct: Number(f.discount_pct.value) || 0, discount_months: Number(f.discount_months.value), setup_discount_pct: Number(f.setup_discount_pct.value) || 0 };
+    const r = propPricing(x), cur = f.currency.value;
+    $("#propSum").innerHTML = `<div class="grid2"><div><label>Mensualidad${x.discount_pct ? (x.discount_months ? ` (primeros ${x.discount_months} meses)` : " (siempre)") : ""}</label><b style="font-size:1.3rem">${money(r.monthly, cur)}</b>${x.discount_pct ? ` <s class="muted">${money(x.base_monthly, cur)}</s>` : ""}</div>
+      <div><label>Configuración</label><b style="font-size:1.3rem">${money(r.setup, cur)}</b>${x.setup_discount_pct ? ` <s class="muted">${money(x.base_setup, cur)}</s>` : ""}</div>
+      <div><label>Primer pago</label><b style="font-size:1.3rem;color:var(--ok)">${money(r.first, cur)}</b></div><div><label>Ahorro del cliente</label><b style="font-size:1.3rem">${money(r.saving, cur)}</b></div></div>`;
+    f.querySelectorAll("[data-chips]").forEach((c) => c.querySelectorAll("button").forEach((b) => b.className = (Number(b.dataset.v) === Number(f[c.dataset.chips].value) ? "" : "ghost") + " sm")); };
+  const fillPlan = () => { const pl = planOf(f.plan.value), usd = f.currency.value === "USD"; f.base_monthly.value = usd ? pl.price_usd || 0 : pl.price || 0; f.base_setup.value = usd ? pl.setup_usd || 0 : pl.setup || 0; sum(); };
+  f.plan.onchange = fillPlan; f.currency.onchange = fillPlan; f.oninput = sum;
+  f.tenant_id.onchange = () => { const c = byId(f.tenant_id.value); if (!c) return; const b = c.billing;
+    f.company.value = c.name; f.contact_name.value = b.contact_name || ""; f.phone.value = b.contact_phone || ""; f.email.value = b.contact_email || ""; f.city.value = b.city || "";
+    if (b.currency) f.currency.value = b.currency; if (b.seller_id) f.seller_id.value = b.seller_id; fillPlan(); };
+  f.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+    const box = b.closest("[data-chips]"); if (box) { f[box.dataset.chips].value = b.dataset.v; sum(); }
+    if (b.dataset.bonus) { const t = f.bonuses.value.trim(); if (!t.includes(b.dataset.bonus)) f.bonuses.value = (t ? t + "\n" : "") + b.dataset.bonus; } });
+  sum();
+  f.onsubmit = async (e) => { e.preventDefault(); const body = Object.fromEntries(new FormData(f));
+    if (!body.valid_days) delete body.valid_days; if (p && !body.valid_days) body.valid_until = p.valid_until;
+    try { const r = p ? await post(`/agency/proposals/${p.id}`, body, "PUT") : await post("/agency/proposals", body);
+      d.innerHTML = ""; show("proposals"); await loadProposals(); toast(p ? "✓ Propuesta actualizada" : "✓ Propuesta creada"); shareProposal(r);
+    } catch (err) { toast("✖ " + err.message); } };
+}
+
 // ----- Navegación -----
 function show(t) {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["home", "clients", "leads", "site", "contract", "sellers"].forEach((s) => $("#t-" + s).classList.toggle("hide", s !== t));
+  ["home", "clients", "leads", "proposals", "site", "contract", "sellers"].forEach((s) => $("#t-" + s).classList.toggle("hide", s !== t));
   if (t === "sellers") loadSellers();
+  if (t === "proposals") loadProposals();
   if (t === "leads") loadLeads(); if (t === "site") renderSite(); if (t === "contract") loadTpl();
 }
 $("#tabs").onclick = (e) => e.target.dataset.t && show(e.target.dataset.t);

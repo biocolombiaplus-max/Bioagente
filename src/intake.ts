@@ -141,7 +141,7 @@ export function buildKnowledge(d: Intake): string {
 const slugify = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "cliente";
 
-function uniqueId(name: string): string {
+export function uniqueId(name: string): string {
   const base = slugify(name);
   if (!tenants.get(base)) return base;
   for (;;) {

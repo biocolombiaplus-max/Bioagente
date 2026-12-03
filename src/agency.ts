@@ -82,6 +82,8 @@ addCol("billing", "seller_id", "INTEGER");                 // vendedora/creadora
 addCol("web_leads", "ref_code", "TEXT NOT NULL DEFAULT ''"); // código de la vendedora en el enlace (?ref=)
 addCol("billing", "platform_cost", "INTEGER");                    // costo mensual de su número (vacío = valor general; 0 = cuenta gratis del cliente)
 addCol("billing", "meta_paid_by", "TEXT NOT NULL DEFAULT 'cliente'"); // quién paga los mensajes a Meta: cliente | agencia
+addCol("billing", "promo_price", "INTEGER");                        // mensualidad con descuento (propuestas)
+addCol("billing", "promo_until", "TEXT");                           // hasta qué fecha aplica el descuento (vacío = sin descuento)
 
 // Formulario de alta que llena el cliente (respuestas completas en JSON)
 db.exec(`CREATE TABLE IF NOT EXISTS intake_forms (
@@ -124,6 +126,8 @@ export interface Billing {
   seller_id: number | null;
   platform_cost: number | null;
   meta_paid_by: string;
+  promo_price: number | null;
+  promo_until: string | null;
   currency: string; // COP (Colombia) | USD (Venezuela, Ecuador, México...)
   monthly_price: number;
   setup_fee: number;
@@ -138,8 +142,12 @@ export interface Billing {
 export const BILLING_FIELDS = [
   "legal_name", "nit", "contact_name", "contact_phone", "contact_email", "city", "sector", "plan", "currency",
   "monthly_price", "setup_fee", "start_date", "next_due_date", "grace_days", "auto_suspend", "notes", "seller_id",
-  "platform_cost", "meta_paid_by",
+  "platform_cost", "meta_paid_by", "promo_price", "promo_until",
 ] as const;
+
+/** Mensualidad vigente: la promocional mientras dure el descuento, si no la normal. */
+export const priceNow = (b: Pick<Billing, "monthly_price" | "promo_price" | "promo_until">): number =>
+  b.promo_price != null && b.promo_until && b.promo_until >= today() ? b.promo_price : b.monthly_price || 0;
 
 export type BillingStatus = "al_dia" | "por_vencer" | "vence_hoy" | "en_gracia" | "suspendido" | "sin_fecha";
 
@@ -361,7 +369,9 @@ export const contracts = {
       cliente_nit: b.nit ? `, identificada con NIT/C.C. ${b.nit}` : "",
       contacto: b.contact_name || "su representante legal",
       plan: b.plan,
-      valor: fmtMoney(b.monthly_price, b.currency),
+      valor: b.promo_price != null && b.promo_until && b.promo_until >= today()
+        ? `${fmtMoney(b.promo_price, b.currency)} (valor con descuento hasta el ${b.promo_until}; a partir de esa fecha, ${fmtMoney(b.monthly_price, b.currency)})`
+        : fmtMoney(b.monthly_price, b.currency),
       fecha_inicio: b.start_date || b.next_due_date || today(),
       instalacion: b.setup_fee ? `Adicionalmente pagará un valor único de configuración de ${fmtMoney(b.setup_fee, b.currency)}. ` : "",
       gracia: String(b.grace_days),
@@ -422,7 +432,7 @@ export function clientsOverview() {
     const meta_cost_cop = b.meta_paid_by === "agencia" ? Math.round(billable * metaRate * config.usdToCop) : 0;
     const platform_cost_cop = ready ? b.platform_cost ?? st.cost_platform ?? 0 : 0;
     const commission_cop = b.seller_id ? st.commission_renewal ?? 0 : 0;
-    const revenue_cop = (b.monthly_price || 0) * (b.currency === "USD" ? config.usdToCop : 1);
+    const revenue_cop = priceNow(b) * (b.currency === "USD" ? config.usdToCop : 1);
     return {
       ...pub,
       usage: {
@@ -442,7 +452,7 @@ export function clientsOverview() {
       whatsapp_ready: !!(t.phone_number_id && t.access_token_enc),
       has_portal_key: !!portal_key_hash,
       has_own_kapso_key: !!kapso_key_enc,
-      billing: b,
+      billing: { ...b, price_now: priceNow(b) },
       billing_status: billingStatus(b, t),
       last_payment: last ?? null,
       contract: contract ?? null,

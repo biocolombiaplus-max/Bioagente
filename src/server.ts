@@ -7,6 +7,7 @@ import { runBillingCheck } from "./agency.js";
 import { UPLOAD_DIR } from "./agency-routes.js";
 import { publicRoutes } from "./public.js";
 import { intakePublic } from "./intake.js";
+import { proposalPublic } from "./proposals.js";
 import { config } from "./config.js";
 import { verifyMetaSignature } from "./crypto.js";
 import { processWebhook } from "./webhook.js";
@@ -57,6 +58,7 @@ app.post("/webhook", express.raw({ type: "*/*", limit: "5mb" }), (req, res) => {
 // 3) Landing, demo, recibos y contratos (públicos)
 app.use(publicRoutes);
 app.use(intakePublic);
+app.use(proposalPublic);
 app.use(kapsoPublic);
 
 // 4) API de administración + paneles

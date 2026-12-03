@@ -135,3 +135,32 @@ test("formulario de alta: crea el cliente con su agente entrenado y lo asigna a 
   assert.equal((await post({ ...good, company_site: "spam" }, "7.7.7.4")).status, 200, "trampa anti-bots responde ok sin crear");
   assert.equal((await (await adm("/agency/clients")).json()).length, 3);
 });
+
+test("propuestas: descuento, página, aceptación con cliente, precio promocional y contrato", async () => {
+  const p = await (await adm("/agency/proposals", "POST", { company: "Clínica Aurora", contact_name: "Marta Ruiz", phone: "3001234567", sector: "Clínica / IPS",
+    plan: "Pro", currency: "COP", discount_pct: 20, discount_months: 3, setup_discount_pct: 50, bonuses: "Capacitación de 1 hora", valid_days: 15 })).json();
+  assert.match(p.number, /^PR-\d{5}$/);
+  assert.equal(p.pricing.monthly, 128000); assert.equal(p.pricing.setup, 125000); assert.equal(p.pricing.first, 253000);
+  assert.equal(p.pricing.saving, 32000 * 3 + 125000);
+
+  const vista = await (await fetch(base + "/p/" + p.token + "?vista=1")).text();
+  assert.match(vista, /Clínica Aurora/); assert.match(vista, /-20%/); assert.match(vista, /Capacitación de 1 hora/);
+  assert.equal((await (await adm("/agency/proposals")).json()).find((x: any) => x.id === p.id).state, "enviada", "la vista previa no cuenta");
+  await fetch(base + "/p/" + p.token);
+  assert.equal((await (await adm("/agency/proposals")).json()).find((x: any) => x.id === p.id).state, "vista");
+
+  const acc = (b: any) => fetch(base + "/p/" + p.token + "/aceptar", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": "5.5.5.5" }, body: JSON.stringify(b) });
+  assert.equal((await acc({ name: "Ma", doc: "1" })).status, 400);
+  const r = await (await acc({ name: "Marta Ruiz", doc: "900123456" })).json();
+  assert.match(r.contract_url, /\/c\/[\w-]+$/);
+  const c = (await (await adm("/agency/clients")).json()).find((x: any) => x.name === "Clínica Aurora");
+  assert.equal(c.business_type, "clinica");
+  assert.equal(c.billing.monthly_price, 160000); assert.equal(c.billing.promo_price, 128000); assert.equal(c.billing.price_now, 128000);
+  assert.equal(c.billing.setup_fee, 125000); assert.equal(c.billing.nit, "900123456");
+  const contrato = await (await fetch(r.contract_url.replace(/^https?:\/\/[^/]+/, base))).text();
+  assert.match(contrato, /128\.000/); assert.match(contrato, /160\.000/);
+  // Segunda aceptación: devuelve el mismo contrato y no duplica el cliente
+  assert.equal((await (await acc({ name: "Marta Ruiz", doc: "900123456" })).json()).contract_url, r.contract_url);
+  assert.equal((await (await adm("/agency/clients")).json()).filter((x: any) => x.name === "Clínica Aurora").length, 1);
+  assert.equal((await adm(`/agency/proposals/${p.id}`, "PUT", { company: "X", plan: "Pro" })).status, 400, "no se edita una aceptada");
+});
