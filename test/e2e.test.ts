@@ -404,3 +404,29 @@ test("salud del asistente: el panel explica por qué la IA no responde", async (
   st = await (await adminFetch("/tenants/salud-ia/stats")).json();
   assert.equal(st.ai.failing, false);
 });
+
+test("ajustes por cliente: clave propia de Gemini, solo conversaciones nuevas y dejar como no leído", async () => {
+  await adminFetch("/agency/clients", { method: "POST", body: JSON.stringify({ id: "ajustes", name: "Ajustes", phone_number_id: "8282", access_token: "EAAG-a", provider: "gemini" }) });
+  const send = (b: string) => fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  // Clave propia: se prueba y luego el asistente la usa
+  const k = await (await adminFetch("/agency/clients/ajustes/gemini-key", { method: "PUT", body: JSON.stringify({ key: "AIza-propia-del-cliente" }) })).json();
+  assert.equal(k.own, true);
+  const list = await (await adminFetch("/agency/clients")).json();
+  const cl = list.find((x: any) => x.id === "ajustes");
+  assert.equal(cl.has_own_gemini_key, true); assert.equal(cl.gemini_key_enc, undefined, "nunca se devuelve la clave");
+  // Un cliente antiguo escribe antes de activar "solo nuevas"
+  await send(inbound("wamid.aj0", "Hola, soy clienta de siempre", "8282", "573150000001"));
+  await wait(1200);
+  // No leído + solo nuevas
+  const b = await (await adminFetch("/tenants/ajustes/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "new", mark_read: false }) })).json();
+  assert.equal(b.reply_scope, "new"); assert.equal(b.mark_read, 0);
+  const before = graphCalls.length, gBefore = geminiCalls.length;
+  await send(inbound("wamid.aj1", "¿Me separas el par?", "8282", "573150000001"));   // antigua → la atiende el equipo
+  await send(inbound("wamid.aj2", "Hola, info por favor", "8282", "573150000002"));  // nueva → responde el asistente
+  await wait(1500);
+  const after = graphCalls.slice(before);
+  assert.equal(after.filter((c) => c.body?.to === "573150000001").length, 0, "no responde a la conversación antigua");
+  assert.ok(after.some((c) => c.body?.to === "573150000002" && c.body.type === "text"), "sí responde a la nueva");
+  assert.ok(!after.some((c) => c.body?.status === "read"), "deja los mensajes como no leídos");
+  assert.ok(geminiCalls.slice(gBefore).every((c) => c.key === "AIza-propia-del-cliente"), "usa la clave propia del cliente");
+});

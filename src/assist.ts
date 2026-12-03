@@ -6,7 +6,7 @@ import { ThinkingLevel } from "@google/genai";
 import { config } from "./config.js";
 import { aiUsage, db, messages, type Contact, type Tenant } from "./db.js";
 import { countryOf } from "./legal.js";
-import { generateWithFallback } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
 import { buildSystemPrompt } from "./prompt.js";
 
 export type AssistMode = "suggest" | "improve";
@@ -20,7 +20,7 @@ function transcript(contactId: number): string {
 }
 
 export async function assist(t: Tenant, c: Contact, mode: AssistMode, draft = ""): Promise<string[]> {
-  if (!process.env.GEMINI_API_KEY) throw new Error("Las sugerencias necesitan GEMINI_API_KEY en el servidor");
+  if (!process.env.GEMINI_API_KEY && !tenantGeminiKey(t)) throw new Error("Las sugerencias necesitan GEMINI_API_KEY en el servidor");
   const b = db.prepare("SELECT contact_phone, currency FROM billing WHERE tenant_id = ?").get(t.id) as { contact_phone?: string; currency?: string } | undefined;
   const base = buildSystemPrompt(t, countryOf(b?.contact_phone, b?.currency));
   const task = mode === "improve"
@@ -39,7 +39,7 @@ ${mode === "improve" ? `\nBORRADOR DEL ASESOR:\n${draft.slice(0, 1500)}` : ""}
 
 Responde SOLO con JSON: {"respuestas": ["...", "..."]}`;
 
-  const res = await generateWithFallback([config.geminiModel, ...config.geminiFallbackModels], (model) => ({
+  const res = await generateWithFallback(modelChain(t.model), (model) => ({
     model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: {
@@ -47,9 +47,9 @@ Responde SOLO con JSON: {"respuestas": ["...", "..."]}`;
       responseMimeType: "application/json",
       temperature: 0.7,
       maxOutputTokens: 900,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      ...(/gemini-([3-9]|\d{2})/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
     },
-  }));
+  }), tenantGeminiKey(t));
   const um = res.usageMetadata;
   if (um) aiUsage.add(t.id, "gemini", um.promptTokenCount ?? 0, (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0));
   let list: unknown = [];

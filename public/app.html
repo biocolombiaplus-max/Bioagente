@@ -584,11 +584,25 @@ $("#notifBtn").onclick = async () => {
 };
 $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
   <div class="card" style="cursor:pointer" id="mQR"><div class="t">⚡ Respuestas rápidas</div><div class="s">Atajos con "/" para responder más rápido</div></div>
+  <div class="card" style="cursor:pointer" id="mBehavior"><div class="t">⚙️ Ajustes del asistente</div><div class="s">A quién responde y si deja los mensajes como leídos</div></div>
   <div class="card" style="cursor:pointer" id="mResume"><div class="t">🤖 Devolver todos los chats al asistente</div><div class="s">El asistente vuelve a responder en todos los chats que estaban en pausa</div></div>
   <div class="card" style="cursor:pointer" id="mInstall"><div class="t">📲 Instalar como app</div><div class="s">Agrega Bioagente a la pantalla de inicio de tu celular</div></div>
   <div class="card" style="cursor:pointer" id="mOut"><div class="t" style="color:var(--danger)">Salir</div></div>
   <p><button class="btn ghost" data-close>Cerrar</button></p>`) || (() => {
   $("#mQR").onclick = () => manageQR();
+  $("#mBehavior").onclick = () => {
+    const t = TENANT;
+    sheet(`<h3>Ajustes del asistente</h3>
+      <div class="card"><div class="t">¿A quién responde?</div><select id="bScope" class="inp" style="margin-top:8px"><option value="all" ${t.reply_scope !== "new" ? "selected" : ""}>A todos: clientes nuevos y antiguos</option><option value="new" ${t.reply_scope === "new" ? "selected" : ""}>Solo conversaciones nuevas</option></select>
+        <div class="s" style="margin-top:6px">Con “solo nuevas”, a los clientes que ya atendías antes los sigues atendiendo tú.</div></div>
+      <div class="card"><div class="t">Mensajes que responde el asistente</div><select id="bRead" class="inp" style="margin-top:8px"><option value="1" ${t.mark_read !== 0 ? "selected" : ""}>Marcarlos como leídos</option><option value="0" ${t.mark_read === 0 ? "selected" : ""}>Dejarlos como no leídos</option></select>
+        <div class="s" style="margin-top:6px">Como no leídos, los sigues viendo pendientes en tu WhatsApp y el cliente no ve el doble check azul.</div></div>
+      <p><button class="btn" id="bSave" style="width:100%;justify-content:center">Guardar</button></p><p><button class="btn ghost" data-close>Cerrar</button></p>`);
+    $("#bSave").onclick = async () => {
+      try { const r = await post(`/tenants/${t.id}/behavior`, { reply_scope: $("#bScope").value, mark_read: $("#bRead").value === "1" }, "PUT"); Object.assign(TENANT, r); toast("✓ Ajustes guardados"); document.querySelector("[data-close]")?.click(); }
+      catch (e) { toast("✖ " + e.message); }
+    };
+  };
   $("#mResume").onclick = async () => {
     if (!confirm("¿Devolver todos los chats al asistente? Volverá a responder en los que estaban en pausa.")) return;
     try { const r = await post(`/tenants/${TENANT.id}/resume-all`); toast(`🤖 ${r.resumed} chat${r.resumed === 1 ? "" : "s"} devuelto${r.resumed === 1 ? "" : "s"} al asistente${r.replying ? ` · ya está respondiendo a ${r.replying} que esperaban` : ""}`); document.querySelector("[data-close]")?.click(); refresh(); if (OPEN) openChat(OPEN, true); }

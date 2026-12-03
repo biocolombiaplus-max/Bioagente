@@ -67,8 +67,11 @@ async function respond(p: Pending): Promise<void> {
     contact = contacts.get(contact.id)!;
     console.log(`[${tenant.id}] el equipo no respondió a ${contact.wa_id} en ${AUTO_RESUME_MINUTES} min: el asistente retoma el chat`);
   }
-  const willReply = !contact.bot_paused;
-  if (willReply) await wa.markReadAndTyping(tenant, p.lastMessageId); // "escribiendo…" mientras procesa
+  const skipOld = isOldConversation(tenant, contact);
+  if (skipOld) console.log(`[${tenant.id}] ${contact.wa_id} es una conversación antigua: la atiende el equipo (opción "solo nuevas")`);
+  const willReply = !contact.bot_paused && !skipOld;
+  // "escribiendo…" mientras procesa, solo si el negocio eligió marcar como leído (si no, el chat queda como no leído)
+  if (willReply && markRead(tenant)) await wa.markReadAndTyping(tenant, p.lastMessageId);
 
   // Fotos, PDF y notas de voz del bloque: se descargan, se transcriben / describen y se guardan en el chat
   // (también si atiende una persona, para que lea la transcripción). Video y stickers no se envían a la IA.
@@ -199,6 +202,28 @@ function handleEcho(tenant: Tenant, m: any): void {
   }
 }
 
+type BehaviorTenant = Tenant & { reply_scope?: string; new_since?: string | null; mark_read?: number };
+const markRead = (t: Tenant) => (t as BehaviorTenant).mark_read !== 0;
+/** Con la opción "solo conversaciones nuevas", el asistente no atiende a clientes que el negocio ya tenía. */
+function isOldConversation(t: Tenant, c: Contact): boolean {
+  const b = t as BehaviorTenant;
+  if (b.reply_scope !== "new") return false;
+  return !!(c as Contact & { known_before?: number }).known_before || (!!b.new_since && c.created_at < b.new_since);
+}
+/** Marca como "ya conocidos" los contactos que llegan en el historial sincronizado de la app WhatsApp Business. */
+function markKnownContacts(tenant: Tenant, value: any): number {
+  const ids = new Set<string>();
+  for (const h of value?.history ?? []) for (const th of h?.threads ?? []) if (th?.id) ids.add(String(th.id));
+  for (const s of value?.state_sync ?? []) { const p = s?.contact?.phone_number ?? s?.contact?.wa_id; if (p) ids.add(String(p)); }
+  for (const id of ids) {
+    const waId = id.replace(/\D/g, "");
+    if (waId.length < 7) continue;
+    const c = contacts.upsert(tenant.id, waId);
+    db.prepare("UPDATE contacts SET known_before = 1 WHERE id = ?").run(c.id);
+  }
+  return ids.size;
+}
+
 /**
  * Retoma un chat al devolverlo al asistente: si el cliente quedó esperando respuesta (su último mensaje no tiene
  * respuesta de una persona ni del asistente) y la ventana de 24 h de WhatsApp sigue abierta, el asistente lee la
@@ -212,17 +237,17 @@ function pendingInbound(contactId: number) {
 /** ¿El cliente quedó esperando respuesta y aún se le puede escribir? */
 export function shouldResume(tenantId: string, contactId: number): boolean {
   const tenant = tenants.get(tenantId), contact = contacts.get(contactId);
-  return !!(tenant?.active && contact && contact.tenant_id === tenantId && pendingInbound(contactId));
+  return !!(tenant?.active && contact && contact.tenant_id === tenantId && !isOldConversation(tenant, contact) && pendingInbound(contactId));
 }
 export function resumeChat(tenantId: string, contactId: number): boolean {
   const tenant = tenants.get(tenantId), contact = contacts.get(contactId);
-  if (!tenant?.active || !contact || contact.bot_paused || contact.tenant_id !== tenantId) return false;
+  if (!tenant?.active || !contact || contact.bot_paused || contact.tenant_id !== tenantId || isOldConversation(tenant, contact)) return false;
   const last = pendingInbound(contactId);
   if (!last) return false;
   void serial(contactId, async () => {
     const c = contacts.get(contactId)!;
     if (c.bot_paused) return; // alguien lo tomó de nuevo mientras tanto
-    if (last.wa_message_id) await wa.markReadAndTyping(tenant, last.wa_message_id);
+    if (last.wa_message_id && markRead(tenant)) await wa.markReadAndTyping(tenant, last.wa_message_id);
     if (await replyWithAgent(tenant, c, [], { resume: true })) console.log(`[${tenant.id}] el asistente retomó el chat con ${c.wa_id}`);
   });
   return true;
@@ -240,6 +265,12 @@ export async function processWebhook(body: any): Promise<void> {
         if (tenant) for (const m of value.message_echoes ?? value.messages ?? []) {
           try { handleEcho(tenant, m); } catch (e) { console.error(`[${tenant.id}] error con eco:`, e); }
         }
+        continue;
+      }
+      // Coexistencia: historial y contactos que la app WhatsApp Business comparte al conectarse
+      if (change.field === "history" || change.field === "smb_app_state_sync") {
+        const tenant = tenants.byPhoneNumberId(value?.metadata?.phone_number_id);
+        if (tenant) { const n = markKnownContacts(tenant, value); if (n) console.log(`[${tenant.id}] ${n} contactos antiguos sincronizados desde la app`); }
         continue;
       }
       if (change.field !== "messages") continue;

@@ -9,6 +9,8 @@ import {
 import { config } from "./config.js";
 import { db, tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
 import { decrypt, encrypt } from "./crypto.js";
+import { explainError } from "./health.js";
+import { generateWithFallback, modelChain } from "./llm/gemini.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { invites, signupEnabled } from "./signup.js";
 
@@ -146,6 +148,30 @@ agency.post("/clients/:id/app-link", (req, res) => {
     db.prepare("UPDATE tenants SET portal_key_enc = ? WHERE id = ?").run(encrypt(key), t.id);
   }
   res.json({ url: `${config.publicUrl}/app?k=${key}`, rotated });
+});
+
+/** Clave de Gemini propia del negocio: se prueba antes de guardarla. Vacía = usar la de la agencia. */
+agency.put("/clients/:id/gemini-key", async (req, res) => {
+  const t = tenants.get(req.params.id);
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  const key = String(req.body?.key ?? "").trim();
+  if (!key) {
+    db.prepare("UPDATE tenants SET gemini_key_enc = NULL WHERE id = ?").run(t.id);
+    return res.json({ ok: true, own: false });
+  }
+  try {
+    const r = await generateWithFallback(modelChain(t.model), (model) => ({ model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }), key);
+    db.prepare("UPDATE tenants SET gemini_key_enc = ? WHERE id = ?").run(encrypt(key), t.id);
+    res.json({ ok: true, own: true, reply: (r.text ?? "").trim().slice(0, 20) });
+  } catch (e) {
+    const msg = explainError(e);
+    // Si la clave es válida pero Google está saturado, se guarda igual (no es culpa de la clave)
+    if (/saturado|sin cupo/.test(msg)) {
+      db.prepare("UPDATE tenants SET gemini_key_enc = ? WHERE id = ?").run(encrypt(key), t.id);
+      return res.json({ ok: true, own: true, warning: msg });
+    }
+    res.status(400).json({ error: msg });
+  }
 });
 
 // ---------- Pagos y recibos ----------

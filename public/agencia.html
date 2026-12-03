@@ -585,6 +585,18 @@ async function renderTab(c, tab) {
       ${field("provider", "Motor de IA", c.provider || "", [["", "Predeterminado del servidor"], ["gemini", "Gemini (Google)"], ["claude", "Claude (Anthropic)"]])}${field("model", "Modelo (opcional)", c.model)}
       ${field("knowledge", "Base de conocimiento: productos, precios, horarios, preguntas frecuentes, políticas…", c.knowledge, "area", 'style="min-height:280px"')}</div>
       <p class="row"><button>Guardar agente</button><a class="btn ghost" href="/panel/" target="_blank">Ver conversaciones</a></p></form>
+      <div class="card" style="margin-top:1rem"><h3 style="margin:0 0 .6rem">⚙️ Cómo trabaja el asistente</h3>
+        <div class="grid2">
+          <div><label>¿A quién responde?</label><select id="bScope"><option value="all" ${c.reply_scope !== "new" ? "selected" : ""}>A todos (nuevos y clientes antiguos)</option><option value="new" ${c.reply_scope === "new" ? "selected" : ""}>Solo conversaciones nuevas</option></select>
+            <p class="muted" style="font-size:.8rem;margin:.3rem 0 0">“Solo nuevas”: los clientes que el negocio ya atendía (historial de su WhatsApp o chats anteriores a hoy) los sigue atendiendo el equipo.</p></div>
+          <div><label>Mensajes que responde el asistente</label><select id="bRead"><option value="1" ${c.mark_read !== 0 ? "selected" : ""}>Marcar como leídos (✔✔ azul y “escribiendo…”)</option><option value="0" ${c.mark_read === 0 ? "selected" : ""}>Dejar como no leídos (el negocio los ve pendientes)</option></select>
+            <p class="muted" style="font-size:.8rem;margin:.3rem 0 0">Como no leídos, el cliente no ve el doble check azul ni “escribiendo…”.</p></div>
+        </div>
+        <h4 style="margin:1rem 0 .3rem">🔑 Clave de Gemini propia ${c.has_own_gemini_key ? '<span class="pill p-ok">✓ configurada</span>' : '<span class="pill p-mute">usa la de la agencia</span>'}</h4>
+        <p class="muted" style="font-size:.85rem;margin:0 0 .5rem">Con su propia clave (aistudio.google.com → Crear clave de API) el negocio tiene su propio cupo y no comparte el límite con los demás clientes.</p>
+        <div class="row"><input id="gKey" type="password" autocomplete="off" placeholder="${c.has_own_gemini_key ? "Clave guardada ✓ (escribe otra para cambiarla)" : "Pega la clave de Gemini del cliente"}" style="max-width:380px">
+          <button type="button" id="gKeySave">Probar y guardar</button>${c.has_own_gemini_key ? '<button type="button" class="ghost" id="gKeyDel">Usar la de la agencia</button>' : ""}<button type="button" class="ghost" id="aiTestBtn">🧪 Probar IA</button></div>
+        <div id="gRes" class="muted" style="margin-top:.5rem;font-size:.85rem"></div></div>
       <div class="card" style="margin-top:1rem"><h3 style="margin:0 0 .3rem">📱 App del cliente (estilo WhatsApp Business)</h3>
         <p class="muted" style="margin:0 0 .8rem">Envíale su acceso de un toque. Abre sus chats en el celular y la instala como app: al abrirla desde el ícono entra sola. Puedes reenviar el enlace las veces que quieras: siempre es el mismo.</p>
         <div class="row"><button class="wa" type="button" id="sendApp">Enviar acceso por WhatsApp</button><button class="ghost" type="button" id="copyApp">Copiar enlace</button><button class="ghost sm" type="button" id="rotateApp" title="El enlace actual y las apps instaladas dejarán de funcionar">🔒 Cerrar acceso y crear uno nuevo</button></div></div>
@@ -608,6 +620,14 @@ async function renderTab(c, tab) {
       message: `Hola ${titleName(c.billing.contact_name || c.name)} 👋\n\nAquí está tu acceso a *Bioagente*, donde ves todos tus chats de WhatsApp y lo que responde tu asistente de IA:\n${url}\n\n📲 Para tenerlo como app:\n*iPhone:* ábrelo en Safari → Compartir → "Agregar a inicio".\n*Android:* ábrelo en Chrome → menú ⋮ → "Instalar app".\n\nDespués solo tocas el ícono y entras directo 🙌` }); };
     $("#sendApp").onclick = () => appSheet(); $("#copyApp").onclick = () => appSheet();
     $("#rotateApp").onclick = async () => { if (await confirmSheet({ icon: "🔒", title: "¿Cerrar el acceso actual?", text: "El enlace actual y las apps instaladas con él dejarán de entrar. Se crea un enlace nuevo para enviar.", ok: "Cerrar y crear nuevo", danger: true })) appSheet(true); };
+    const saveBehavior = async () => { try { await post(`/tenants/${c.id}/behavior`, { reply_scope: $("#bScope").value, mark_read: $("#bRead").value === "1" }, "PUT"); toast("✓ Ajuste guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
+    $("#bScope").onchange = saveBehavior; $("#bRead").onchange = saveBehavior;
+    const gShow = (t, bad) => ($("#gRes").innerHTML = `<span style="color:${bad ? "var(--bad)" : "var(--ok)"}">${t}</span>`);
+    $("#gKeySave").onclick = async () => { const key = $("#gKey").value.trim(); if (!key) return toast("Pega la clave primero"); gShow("Probando la clave con Google…");
+      try { const r = await post(`/agency/clients/${c.id}/gemini-key`, { key }, "PUT"); gShow(r.warning ? "✓ Clave guardada. " + esc(r.warning) : "✓ Clave válida y guardada: este cliente ya usa su propio cupo."); await refresh(); setTimeout(() => openClient(c.id, "agent"), 1500); }
+      catch (err) { gShow("✖ " + esc(err.message), true); } };
+    if ($("#gKeyDel")) $("#gKeyDel").onclick = async () => { await post(`/agency/clients/${c.id}/gemini-key`, { key: "" }, "PUT"); toast("✓ Usará la clave de la agencia"); await refresh(); openClient(c.id, "agent"); };
+    $("#aiTestBtn").onclick = async () => { gShow("Probando…"); try { const r = await post(`/tenants/${c.id}/ai-test`); r.ok ? gShow(`✓ La IA responde (${((r.ms || 0) / 1000).toFixed(1)} s · ${esc(r.model || "")} · ${r.own_key ? "clave propia" : "clave de la agencia"})`) : gShow("✖ " + esc(r.error), true); } catch (err) { gShow("✖ " + esc(err.message), true); } };
     $("#fAg").onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.provider) f.provider = null; if (!f.model) f.model = null;
       try { await post("/agency/clients", { id: c.id, ...f }); toast("✓ Agente guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
   }

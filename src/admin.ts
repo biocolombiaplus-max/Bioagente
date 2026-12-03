@@ -10,7 +10,7 @@ import { sellerAdmin, sellerApi } from "./seller-routes.js";
 import { intakeAdmin } from "./intake.js";
 import { assist } from "./assist.js";
 import { aiStatus, recordAiError, recordAiOk } from "./health.js";
-import { generateWithFallback } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
 import { resumeChat, shouldResume } from "./webhook.js";
 import { kapsoAdmin } from "./kapso-routes.js";
 import { proposalAdmin } from "./proposals.js";
@@ -96,8 +96,10 @@ function loadTenant(req: Request, res: Response, next: NextFunction) {
 }
 
 function publicTenant(t: Tenant) {
-  const { access_token_enc, portal_key_hash, ...rest } = t;
-  return { ...rest, has_portal_key: !!portal_key_hash };
+  // Nunca se devuelven credenciales, ni siquiera cifradas
+  const { access_token_enc, portal_key_hash, wa_pin_enc, kapso_key_enc, gemini_key_enc, portal_key_enc, ...rest } =
+    t as Tenant & { kapso_key_enc?: string | null; gemini_key_enc?: string | null; portal_key_enc?: string | null };
+  return { ...rest, has_portal_key: !!portal_key_hash, has_own_gemini_key: !!gemini_key_enc };
 }
 
 function loadContact(req: Request, res: Response) {
@@ -168,15 +170,30 @@ admin.post("/tenants/:tenantId/portal-key", onlyAdmin, loadTenant, (_req, res) =
 admin.get("/tenants/:tenantId", loadTenant, (_req, res) => res.json(publicTenant(res.locals.tenant)));
 admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...stats(res.locals.tenant.id), ai: aiStatus(res.locals.tenant.id) }));
 
+/** Comportamiento del asistente (lo puede cambiar la agencia o el propio negocio desde su app). */
+admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant & { reply_scope?: string };
+  const scope = req.body?.reply_scope;
+  if (scope !== undefined && !["all", "new"].includes(scope)) return res.status(400).json({ error: "Opción inválida" });
+  if (scope !== undefined) {
+    // Al elegir "solo nuevas", las conversaciones que ya existían quedan como antiguas desde este momento
+    db.prepare("UPDATE tenants SET reply_scope = ?, new_since = CASE WHEN ? = 'new' AND (reply_scope != 'new' OR new_since IS NULL) THEN datetime('now') ELSE new_since END WHERE id = ?").run(scope, scope, t.id);
+  }
+  if (req.body?.mark_read !== undefined) db.prepare("UPDATE tenants SET mark_read = ? WHERE id = ?").run(req.body.mark_read ? 1 : 0, t.id);
+  const r = db.prepare("SELECT reply_scope, new_since, mark_read FROM tenants WHERE id = ?").get(t.id);
+  res.json(r);
+});
+
 /** Prueba rápida: ¿la IA responde ahora mismo para este cliente? */
 admin.post("/tenants/:tenantId/ai-test", loadTenant, async (_req, res) => {
   const t = res.locals.tenant as Tenant;
   const t0 = Date.now();
   try {
     if ((t.provider || config.aiProvider) === "claude") return res.json({ ok: true, note: "Este cliente usa Claude" });
-    const r = await generateWithFallback([t.model || config.geminiModel, ...config.geminiFallbackModels], (model) => ({ model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }));
+    let used = "";
+    const r = await generateWithFallback(modelChain(t.model), (model) => ((used = model), { model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }), tenantGeminiKey(t));
     recordAiOk(t.id);
-    res.json({ ok: true, ms: Date.now() - t0, reply: (r.text ?? "").trim().slice(0, 40) });
+    res.json({ ok: true, ms: Date.now() - t0, model: used, own_key: !!tenantGeminiKey(t), reply: (r.text ?? "").trim().slice(0, 40) });
   } catch (e) {
     res.json({ ok: false, error: recordAiError(t.id, e) });
   }
