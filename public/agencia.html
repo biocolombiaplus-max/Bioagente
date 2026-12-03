@@ -606,11 +606,17 @@ async function renderTab(c, tab) {
       <p class="row"><button>Guardar agente</button><a class="btn ghost" href="/panel/" target="_blank">Ver conversaciones</a></p></form>
       <div class="card" style="margin-top:1rem"><h3 style="margin:0 0 .6rem">⚙️ Cómo trabaja el asistente</h3>
         <div class="grid2">
-          <div><label>¿A quién responde?</label><select id="bScope"><option value="all" ${c.reply_scope !== "new" ? "selected" : ""}>A todos (nuevos y clientes antiguos)</option><option value="new" ${c.reply_scope === "new" ? "selected" : ""}>Solo conversaciones nuevas</option></select>
-            <p class="muted" style="font-size:.8rem;margin:.3rem 0 0">“Solo nuevas”: los clientes que el negocio ya atendía (historial de su WhatsApp o chats anteriores a hoy) los sigue atendiendo el equipo.</p></div>
+          <div><label>¿A quién responde?</label><select id="bScope">${[["all", "A todos (nuevos y clientes antiguos)"], ["new", "Solo conversaciones nuevas"], ["ads", "Solo clientes que llegan de anuncios"]].map(([v, l]) => `<option value="${v}" ${(c.reply_scope || "all") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+            <p class="muted" style="font-size:.8rem;margin:.3rem 0 0"><b>Solo nuevas:</b> no atiende a quien ya conversaba con el negocio (chats anteriores, historial en Kapso o contactos importados). <b>Solo anuncios:</b> atiende únicamente a quien escribe desde un anuncio de Facebook o Instagram.</p></div>
           <div><label>Mensajes que responde el asistente</label><select id="bRead"><option value="1" ${c.mark_read !== 0 ? "selected" : ""}>Marcar como leídos (✔✔ azul y “escribiendo…”)</option><option value="0" ${c.mark_read === 0 ? "selected" : ""}>Dejar como no leídos (el negocio los ve pendientes)</option></select>
             <p class="muted" style="font-size:.8rem;margin:.3rem 0 0">Como no leídos, el cliente no ve el doble check azul ni “escribiendo…”.</p></div>
         </div>
+        <h4 style="margin:1rem 0 .3rem">👥 Clientes antiguos (que atiende el equipo)</h4>
+        <p class="muted" style="font-size:.85rem;margin:0 0 .5rem">Sube los contactos del celular del negocio (archivo .vcf) o pega los números: con “Solo nuevas”, el asistente no les responderá.</p>
+        <div class="row"><input type="file" id="kvcf" accept=".vcf,text/vcard,text/x-vcard,.txt,.csv" style="max-width:300px"><button type="button" class="ghost" id="kPasteBtn">Pegar números</button></div>
+        <textarea id="kPaste" class="hide" placeholder="Un número por línea (ej: 3001234567 o +58 412 1234567)" style="min-height:90px;margin-top:.5rem"></textarea>
+        <p class="row hide" id="kPasteRow" style="margin-top:.4rem"><button type="button" id="kPasteGo">Marcar como antiguos</button></p>
+        <div id="kRes2" class="muted" style="font-size:.85rem"></div>
         <h4 style="margin:1rem 0 .3rem">🔑 Clave de Gemini propia ${c.has_own_gemini_key ? '<span class="pill p-ok">✓ configurada</span>' : '<span class="pill p-mute">usa la de la agencia</span>'}</h4>
         <p class="muted" style="font-size:.85rem;margin:0 0 .5rem">Con su propia clave (aistudio.google.com → Crear clave de API) el negocio tiene su propio cupo y no comparte el límite con los demás clientes.</p>
         <div class="row"><input id="gKey" type="password" autocomplete="off" placeholder="${c.has_own_gemini_key ? "Clave guardada ✓ (escribe otra para cambiarla)" : "Pega la clave de Gemini del cliente"}" style="max-width:380px">
@@ -641,6 +647,10 @@ async function renderTab(c, tab) {
     $("#rotateApp").onclick = async () => { if (await confirmSheet({ icon: "🔒", title: "¿Cerrar el acceso actual?", text: "El enlace actual y las apps instaladas con él dejarán de entrar. Se crea un enlace nuevo para enviar.", ok: "Cerrar y crear nuevo", danger: true })) appSheet(true); };
     const saveBehavior = async () => { try { await post(`/tenants/${c.id}/behavior`, { reply_scope: $("#bScope").value, mark_read: $("#bRead").value === "1" }, "PUT"); toast("✓ Ajuste guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
     $("#bScope").onchange = saveBehavior; $("#bRead").onchange = saveBehavior;
+    const sendKnown = async (text) => { $("#kRes2").textContent = "Procesando…"; try { const r = await post(`/tenants/${c.id}/known-contacts`, { text }); $("#kRes2").innerHTML = `<span style="color:var(--ok)">✓ ${r.found} números leídos · ${r.marked} marcados como clientes antiguos.</span>`; } catch (err) { $("#kRes2").innerHTML = `<span style="color:var(--bad)">✖ ${esc(err.message)}</span>`; } };
+    $("#kvcf").onchange = async (e) => { const f = e.target.files[0]; if (f) sendKnown(await f.text()); };
+    $("#kPasteBtn").onclick = () => { $("#kPaste").classList.remove("hide"); $("#kPasteRow").classList.remove("hide"); $("#kPaste").focus(); };
+    $("#kPasteGo").onclick = () => $("#kPaste").value.trim() ? sendKnown($("#kPaste").value) : toast("Pega los números primero");
     const gShow = (t, bad) => ($("#gRes").innerHTML = `<span style="color:${bad ? "var(--bad)" : "var(--ok)"}">${t}</span>`);
     $("#gKeySave").onclick = async () => { const key = $("#gKey").value.trim(); if (!key) return toast("Pega la clave primero"); gShow("Probando la clave con Google…");
       try { const r = await post(`/agency/clients/${c.id}/gemini-key`, { key }, "PUT"); gShow(r.warning ? "✓ Clave guardada. " + esc(r.warning) : "✓ Clave válida y guardada: este cliente ya usa su propio cupo."); await refresh(); setTimeout(() => openClient(c.id, "agent"), 1500); }

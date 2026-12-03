@@ -9,6 +9,7 @@ import { agency } from "./agency-routes.js";
 import { sellerAdmin, sellerApi } from "./seller-routes.js";
 import { intakeAdmin } from "./intake.js";
 import { assist } from "./assist.js";
+import { clientCountry } from "./legal.js";
 import { aiStatus, recordAiError, recordAiOk } from "./health.js";
 import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
 import { resumeChat, shouldResume } from "./webhook.js";
@@ -174,7 +175,7 @@ admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...s
 admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
   const t = res.locals.tenant as Tenant & { reply_scope?: string };
   const scope = req.body?.reply_scope;
-  if (scope !== undefined && !["all", "new"].includes(scope)) return res.status(400).json({ error: "Opción inválida" });
+  if (scope !== undefined && !["all", "new", "ads"].includes(scope)) return res.status(400).json({ error: "Opción inválida" });
   if (scope !== undefined) {
     // Al elegir "solo nuevas", las conversaciones que ya existían quedan como antiguas desde este momento
     db.prepare("UPDATE tenants SET reply_scope = ?, new_since = CASE WHEN ? = 'new' AND (reply_scope != 'new' OR new_since IS NULL) THEN datetime('now') ELSE new_since END WHERE id = ?").run(scope, scope, t.id);
@@ -182,6 +183,36 @@ admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
   if (req.body?.mark_read !== undefined) db.prepare("UPDATE tenants SET mark_read = ? WHERE id = ?").run(req.body.mark_read ? 1 : 0, t.id);
   const r = db.prepare("SELECT reply_scope, new_since, mark_read FROM tenants WHERE id = ?").get(t.id);
   res.json(r);
+});
+
+/**
+ * Clientes antiguos: números (o un archivo de contactos .vcf exportado del celular) que el asistente NO debe atender
+ * con la opción "solo conversaciones nuevas". Los números sin indicativo toman el del país del negocio.
+ */
+admin.post("/tenants/:tenantId/known-contacts", express.json({ limit: "6mb" }), loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const raw = String(req.body?.text ?? "");
+  if (!raw.trim()) return res.status(400).json({ error: "Pega los números o sube el archivo de contactos" });
+  const b = db.prepare("SELECT contact_phone, currency, country FROM billing WHERE tenant_id = ?").get(t.id) as { contact_phone?: string; currency?: string; country?: string } | undefined;
+  const cc = ({ CO: "57", VE: "58", EC: "593", MX: "52" } as Record<string, string>)[clientCountry(b)];
+  // En un .vcf solo se leen las líneas TEL; en texto libre, cualquier secuencia de dígitos con o sin +
+  const lines = /BEGIN:VCARD/i.test(raw) ? raw.split(/\r?\n/).filter((l) => /^TEL/i.test(l)).map((l) => l.split(":").pop() ?? "") : raw.split(/[\n,;]+/);
+  const nums = new Set<string>();
+  for (const l of lines) {
+    let d = l.replace(/[^\d+]/g, "");
+    if (!d) continue;
+    const plus = d.startsWith("+") || d.startsWith("00");
+    d = d.replace(/^\+|^00/, "").replace(/\D/g, "");
+    if (!plus) d = d.replace(/^0+/, "");
+    if (!plus && cc && d.length <= 10) d = cc + d;
+    if (d.length >= 10 && d.length <= 15) nums.add(d);
+  }
+  let marked = 0;
+  for (const n of nums) {
+    const c = contacts.upsert(t.id, n);
+    marked += db.prepare("UPDATE contacts SET known_before = 1, known_checked = 1 WHERE id = ? AND known_before = 0").run(c.id).changes;
+  }
+  res.json({ found: nums.size, marked });
 });
 
 /** Prueba rápida: ¿la IA responde ahora mismo para este cliente? */

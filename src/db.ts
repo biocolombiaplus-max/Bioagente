@@ -107,6 +107,8 @@ for (const [col, def] of [
 // Clientes que el negocio ya atendía antes de conectar el asistente (historial sincronizado por la coexistencia)
 const contactCols = (db.prepare("PRAGMA table_info(contacts)").all() as { name: string }[]).map((c) => c.name);
 if (!contactCols.includes("known_before")) db.exec("ALTER TABLE contacts ADD COLUMN known_before INTEGER NOT NULL DEFAULT 0");
+if (!contactCols.includes("known_checked")) db.exec("ALTER TABLE contacts ADD COLUMN known_checked INTEGER NOT NULL DEFAULT 0"); // ya se consultó su historial
+if (!contactCols.includes("from_ad")) db.exec("ALTER TABLE contacts ADD COLUMN from_ad INTEGER NOT NULL DEFAULT 0");             // llegó desde un anuncio de Facebook/Instagram
 
 // Archivos de los mensajes (foto, audio, documento): se guarda el id de Meta para verlos desde el panel
 const msgCols = (db.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name);
@@ -253,7 +255,7 @@ export const contacts = {
                 (SELECT COUNT(*) FROM handoffs h WHERE h.contact_id = c.id AND h.resolved_at IS NULL) AS open_handoffs
          FROM contacts c
          LEFT JOIN messages lm ON lm.id = (SELECT id FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1)
-         WHERE c.tenant_id = ? ORDER BY lm.id DESC LIMIT 500`,
+         WHERE c.tenant_id = ? AND lm.id IS NOT NULL ORDER BY lm.id DESC LIMIT 500`,
       )
       .all(tenantId);
   },

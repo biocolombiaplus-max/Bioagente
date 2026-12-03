@@ -74,6 +74,9 @@ function startMock(): Promise<number> {
       return res.end(JSON.stringify({ url: `http://127.0.0.1:${(mock.address() as any).port}/file-${kind.replace("/", "-")}`, mime_type: kind }));
     }
     if (req.method === "GET" && req.url?.startsWith("/file-")) { res.setHeader("Content-Type", "application/octet-stream"); return res.end(Buffer.from("fake-bytes")); }
+    // Historial en Kapso: este número ya conversaba antes de conectar
+    if (req.method === "GET" && req.url?.includes("/conversations?phone_number=573160000009")) return res.end(JSON.stringify({ data: [{ id: "cv-old", created_at: "2020-01-01T00:00:00.000Z" }] }));
+    if (req.method === "GET" && (req.url?.includes("/conversations?") || req.url?.includes("/messages?conversation_id="))) return res.end(JSON.stringify({ data: [] }));
     graphCalls.push({ url: req.url, body, auth: req.headers.authorization, apiKey: req.headers["x-api-key"], method: req.method });
     if (req.url?.includes("/oauth/access_token")) return res.end(JSON.stringify({ access_token: "EAAI-integration-token", token_type: "bearer" }));
     if (req.url?.includes("/message_templates") && req.method === "GET") return res.end(JSON.stringify({ data: [{ name: "recordatorio_cita", status: "APPROVED", category: "UTILITY", language: "es", components: [{ type: "BODY", text: "Hola {{1}}" }] }] }));
@@ -451,4 +454,36 @@ test("país del cliente elegido en su ficha: manda sobre el número (contrato y 
   const p = await (await adminFetch("/agency/proposals", { method: "POST", body: JSON.stringify({ company: "Prop VE", phone: "573001112233", country: "VE", plan: "Pro", currency: "USD" }) })).json();
   assert.equal(p.country, "VE");
   assert.match(await (await fetch(base + "/p/" + p.token + "?vista=1")).text(), /Zinli prueba@correo/);
+});
+
+test("solo conversaciones nuevas: historial de Kapso, contactos importados y opción solo anuncios", async () => {
+  const send = (b: string) => fetch(base + "/webhook/kapso", { method: "POST", body: b, headers: { "x-webhook-signature": crypto.createHmac("sha256", crypto.createHmac("sha256", "a".repeat(64)).update("kapso-webhook").digest("hex")).update(b).digest("hex") } });
+  const repliedTo = (n: string, from: number) => graphCalls.slice(from).some((c) => c.body?.to === n && c.body.type === "text");
+  await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "new", mark_read: true }) });
+  await wait(1100); // los contactos nuevos deben crearse después de activar la opción
+  let from = graphCalls.length;
+  await send(inbound("wamid.n1", "Hola, ¿tienen promo?", "777", "573160000009")); // ya conversaba (según Kapso)
+  await send(inbound("wamid.n2", "Hola, quiero información", "777", "573160000010")); // nuevo de verdad
+  await wait(1500);
+  assert.equal(repliedTo("573160000009", from), false, "cliente antiguo según el historial de Kapso");
+  assert.equal(repliedTo("573160000010", from), true, "cliente nuevo");
+  // Contactos importados del celular (.vcf)
+  const vcf = "BEGIN:VCARD\nVERSION:3.0\nFN:Clienta de siempre\nTEL;TYPE=CELL:+57 316 000 0011\nEND:VCARD";
+  const imp = await (await adminFetch("/tenants/spa-kapso/known-contacts", { method: "POST", body: JSON.stringify({ text: vcf }) })).json();
+  assert.equal(imp.marked, 1);
+  from = graphCalls.length;
+  await send(inbound("wamid.n3", "Hola amiga", "777", "573160000011"));
+  await wait(1200);
+  assert.equal(repliedTo("573160000011", from), false, "contacto importado = antiguo");
+  // Solo anuncios
+  await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "ads" }) });
+  from = graphCalls.length;
+  const ad = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "777" }, contacts: [{ wa_id: "573160000012", profile: { name: "Lead" } }],
+    messages: [{ id: "wamid.n4", from: "573160000012", type: "text", text: { body: "¡Hola! Quiero más información" }, referral: { source_type: "ad", headline: "Sandalias 2x1" } }] } }] }] });
+  await send(ad);
+  await send(inbound("wamid.n5", "Hola", "777", "573160000013"));
+  await wait(1500);
+  assert.equal(repliedTo("573160000012", from), true, "llegó desde un anuncio");
+  assert.equal(repliedTo("573160000013", from), false, "no llegó desde un anuncio");
+  await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "all" }) });
 });

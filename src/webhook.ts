@@ -4,6 +4,7 @@ import { contacts, db, handoffs, messages, tenants, type Contact, type Tenant } 
 import { recordAiError, recordAiOk } from "./health.js";
 import { wa } from "./whatsapp.js";
 import { saveUnderstanding, understandMedia } from "./media-ai.js";
+import { hadConversationBefore } from "./kapso.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(alta|start|suscribir(me)?)\s*[.!]*\s*$/i;
@@ -67,7 +68,7 @@ async function respond(p: Pending): Promise<void> {
     contact = contacts.get(contact.id)!;
     console.log(`[${tenant.id}] el equipo no respondió a ${contact.wa_id} en ${AUTO_RESUME_MINUTES} min: el asistente retoma el chat`);
   }
-  const skipOld = isOldConversation(tenant, contact);
+  const skipOld = await skipByScope(tenant, contact);
   if (skipOld) console.log(`[${tenant.id}] ${contact.wa_id} es una conversación antigua: la atiende el equipo (opción "solo nuevas")`);
   const willReply = !contact.bot_paused && !skipOld;
   // "escribiendo…" mientras procesa, solo si el negocio eligió marcar como leído (si no, el chat queda como no leído)
@@ -121,7 +122,15 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   const contact = contacts.upsert(tenant.id, m.from, profileName);
   if (m.type === "reaction" || m.type === "unsupported") return;
 
-  const { text, media } = describeInbound(m);
+  const described = describeInbound(m);
+  const { media } = described;
+  let text = described.text;
+  // Anuncio de Facebook / Instagram con botón de WhatsApp (Click to WhatsApp): Meta envía "referral"
+  if (m.referral) {
+    db.prepare("UPDATE contacts SET from_ad = 1 WHERE id = ?").run(contact.id);
+    const ad = [m.referral.headline, m.referral.body].filter(Boolean).join(" · ").slice(0, 200);
+    text = `${text}\n[Llegó desde un anuncio${m.referral.source_type ? ` (${m.referral.source_type})` : ""}${ad ? `: ${ad}` : ""}]`;
+  }
   const isNew = messages.insert({
     tenant_id: tenant.id, contact_id: contact.id, direction: "in", sender: "contact",
     type: m.type, body: text, wa_message_id: m.id, media_id: media?.id ?? null, media_mime: media?.mimeType ?? null,
@@ -204,11 +213,23 @@ function handleEcho(tenant: Tenant, m: any): void {
 
 type BehaviorTenant = Tenant & { reply_scope?: string; new_since?: string | null; mark_read?: number };
 const markRead = (t: Tenant) => (t as BehaviorTenant).mark_read !== 0;
-/** Con la opción "solo conversaciones nuevas", el asistente no atiende a clientes que el negocio ya tenía. */
+type ScopeContact = Contact & { known_before?: number; known_checked?: number; from_ad?: number };
+/** Con "solo nuevas" o "solo anuncios", el asistente no atiende a clientes que el negocio ya tenía (sin consultar a Kapso). */
 function isOldConversation(t: Tenant, c: Contact): boolean {
-  const b = t as BehaviorTenant;
+  const b = t as BehaviorTenant, x = c as ScopeContact;
+  if (b.reply_scope === "ads") return !x.from_ad;
   if (b.reply_scope !== "new") return false;
-  return !!(c as Contact & { known_before?: number }).known_before || (!!b.new_since && c.created_at < b.new_since);
+  return !!x.known_before || (!!b.new_since && c.created_at < b.new_since);
+}
+/** Igual, pero si el contacto parece nuevo consulta una vez su historial en Kapso (clientes de antes de conectar). */
+async function skipByScope(t: Tenant, c: Contact): Promise<boolean> {
+  if (isOldConversation(t, c)) return true;
+  const b = t as BehaviorTenant, x = c as ScopeContact;
+  if (b.reply_scope !== "new" || x.known_checked || !b.new_since) return false;
+  const old = await hadConversationBefore(t, c.wa_id, new Date(b.new_since.replace(" ", "T") + "Z").toISOString());
+  db.prepare("UPDATE contacts SET known_checked = 1, known_before = ? WHERE id = ?").run(old ? 1 : 0, c.id);
+  if (old) console.log(`[${t.id}] ${c.wa_id} ya conversaba con el negocio (historial de Kapso): lo atiende el equipo`);
+  return !!old;
 }
 /** Marca como "ya conocidos" los contactos que llegan en el historial sincronizado de la app WhatsApp Business. */
 function markKnownContacts(tenant: Tenant, value: any): number {

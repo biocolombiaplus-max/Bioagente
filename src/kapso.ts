@@ -155,3 +155,29 @@ export async function checkConnection(tenantId: string) {
   const n = (r.data ?? [])[0];
   return n ? linkNumber(t.id, String(n.phone_number_id)) : null;
 }
+
+/**
+ * ¿Este número ya conversaba con el negocio antes de `beforeIso`? Se consulta el historial que guarda Kapso
+ * (incluye el historial que la app WhatsApp Business comparte al conectarse). null = no se pudo saber.
+ */
+export async function hadConversationBefore(t: Tenant, waId: string, beforeIso: string): Promise<boolean | null> {
+  if (!isKapso(t) || !t.phone_number_id) return null;
+  const base = `${KAPSO_BASE()}/meta/whatsapp/v24.0/${t.phone_number_id}`;
+  const get = async (path: string) => {
+    const r = await fetch(base + path, { headers: { "X-API-Key": kapsoKey(t), Accept: "application/json" } });
+    if (!r.ok) throw new KapsoError(r.status, await r.json().catch(() => ({})));
+    return r.json() as Promise<any>;
+  };
+  try {
+    const convs = (await get(`/conversations?phone_number=${encodeURIComponent(waId)}&limit=20`)).data ?? [];
+    if (convs.some((c: any) => c.created_at && c.created_at < beforeIso)) return true;
+    for (const c of convs.slice(0, 3)) {
+      const msgs = (await get(`/messages?conversation_id=${encodeURIComponent(c.id)}&until=${encodeURIComponent(beforeIso)}&limit=1`)).data ?? [];
+      if (msgs.length) return true;
+    }
+    return false;
+  } catch (e) {
+    console.warn(`[${t.id}] no se pudo consultar el historial en Kapso:`, (e as Error).message);
+    return null;
+  }
+}
