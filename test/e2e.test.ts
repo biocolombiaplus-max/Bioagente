@@ -44,6 +44,9 @@ function startMock(): Promise<number> {
         const audio = body.contents[0].parts.some((p: any) => p.inlineData?.mimeType?.startsWith("audio/"));
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: audio ? "Hola, ¿tienen la sandalia en talla 38?" : "Sandalia de tacón bajo color nude con tiras cruzadas" }] }, finishReason: "STOP" }] }));
       }
+      if (JSON.stringify(body.contents ?? "").includes("analista comercial")) {
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ etapa: "negociacion", puntaje: 78, temperatura: "caliente", resumen: "Busca 2 pares de tenis talla 38 al detal, envío a Cali", siguiente_paso: "Enviar datos de pago", valor: 169900 }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 30 } }));
+      }
       if (JSON.stringify(body.contents ?? "").includes("entrena al asistente")) {
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ aprendizajes: "TONO Y ESTILO\n• Saluda con calidez y se presenta por su nombre.\nCÓMO CIERRA VENTAS\n• Ofrece separar el par para hoy.", resumen: "Aprendió el saludo del equipo." }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 40 } }));
       }
@@ -390,6 +393,45 @@ test("mensajes atrasados (reenviados tras un bloqueo) se guardan sin responder",
   };
   assert.deepEqual(await sent("573150000011"), { inbound: 1, bot: 0 }, "el de hace 3 h queda guardado sin respuesta");
   assert.equal((await sent("573150000012")).bot, 1, "el nuevo sí se responde");
+});
+
+test("embudo CRM y seguimiento: califica con IA, mueve etapas y reengancha una sola vez", async () => {
+  const { default: Database } = await import("better-sqlite3");
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "embudo", name: "Tienda E", phone_number_id: "8893", access_token: "EAAG-e", provider: "gemini", knowledge: "Tenis $100.000" }) });
+  const b = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "8893" }, contacts: [{ wa_id: "573150000021", profile: { name: "Vane" } }],
+    messages: [{ id: "wamid.crm1", from: "573150000021", type: "text", text: { body: "Hola, quiero info de los tenis" } }] } }] }] });
+  await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(1500);
+  const cl = await (await adminFetch("/tenants/embudo/contacts")).json();
+  const cid = cl.find((c: any) => c.wa_id === "573150000021")?.id;
+  assert.ok(cid, "contacto creado: " + JSON.stringify(cl).slice(0, 300));
+  // Calificación con IA: avanza de etapa sola
+  const sc = await (await adminFetch(`/tenants/embudo/contacts/${cid}/score`, { method: "POST", body: "{}" })).json();
+  assert.equal(sc.stage, "negociacion"); assert.equal(sc.temperature, "caliente"); assert.equal(sc.score, 78); assert.equal(sc.deal_value, 169900);
+  let p = await (await adminFetch("/tenants/embudo/pipeline")).json();
+  assert.equal(p.stages.length, 7); assert.equal(p.contacts.find((c: any) => c.id === cid).stage, "negociacion");
+  // Una persona lo mueve a "Interesado": la IA ya no lo baja ni lo sube por encima de lo manual hacia atrás
+  const mv = await (await adminFetch(`/tenants/embudo/contacts/${cid}/crm`, { method: "PATCH", body: JSON.stringify({ stage: "interesado" }) })).json();
+  assert.equal(mv.stage, "interesado"); assert.equal(mv.stage_manual, 1);
+  assert.equal((await adminFetch(`/tenants/embudo/contacts/${cid}/crm`, { method: "PATCH", body: JSON.stringify({ stage: "inventada" }) })).status, 400);
+  // Seguimiento: el asistente respondió hace 2 horas y el cliente no contestó
+  const db = new Database(DB);
+  db.prepare("UPDATE messages SET created_at = datetime('now','-2 hours') WHERE contact_id = ?").run(cid);
+  db.close();
+  assert.equal((await (await adminFetch("/tenants/embudo/followups")).json()).pending, 1);
+  const before = geminiCalls.length;
+  const r1 = await (await adminFetch("/tenants/embudo/followups/run", { method: "POST", body: "{}" })).json();
+  await wait(300);
+  assert.equal(r1.sent, 1, "envía el seguimiento");
+  const prompt = JSON.stringify(geminiCalls.slice(before));
+  assert.ok(prompt.includes("NO repitas la misma pregunta"), "pide intentar otro camino");
+  // No se repite por el mismo silencio
+  assert.equal((await (await adminFetch("/tenants/embudo/followups")).json()).pending, 0);
+  // Ajustes
+  assert.equal((await adminFetch("/tenants/embudo/behavior", { method: "PUT", body: JSON.stringify({ followup_minutes: 5 }) })).status, 400);
+  const bh = await (await adminFetch("/tenants/embudo/behavior", { method: "PUT", body: JSON.stringify({ followup_enabled: false, followup_minutes: 120 }) })).json();
+  assert.equal(bh.followup_enabled, 0); assert.equal(bh.followup_minutes, 120);
 });
 
 test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {

@@ -50,8 +50,20 @@ const RESUME_NOTE = `[Indicación interna, no visible para el cliente] Retomas e
 
 const LEAD_NOTE = (source: string) => `[Indicación interna, no visible para el cliente] Es un CLIENTE NUEVO que llega desde ${source}. Dale una bienvenida cálida, cercana y muy profesional en nombre del negocio (si en la conversación ya hubo un saludo automático, no lo repitas). Responde de forma concreta a lo que pregunta o muestra (si envió foto del producto, menciónalo con detalle), y guíalo al siguiente paso con UNA pregunta clara (por ejemplo talla, color, cantidad, si es por mayor o al detal, o ciudad de envío). Mensaje breve, que genere confianza y ganas de comprar.`;
 
-export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = [], opts: { resume?: boolean; newLead?: string } = {}): Promise<AgentResult> {
+/** Seguimiento: el cliente dejó de responder a la última pregunta del asistente. */
+const FOLLOWUP_NOTE = (mins: number) => `[Indicación interna, no visible para el cliente] El cliente dejó de responder hace unos ${mins >= 90 ? Math.round(mins / 60) + " horas" : mins + " minutos"}. Escribe UN solo mensaje corto para reenganchar la conversación, con naturalidad, como lo haría una buena asesora por WhatsApp.
+Reglas:
+- NO repitas la misma pregunta que quedó sin responder ni la parafrasees: intenta OTRO camino.
+- Ideas (elige la que mejor encaje con lo hablado y con la base de conocimiento): destacar un beneficio concreto de lo que le interesó; ofrecer el catálogo, fotos o el modelo/servicio más pedido; mencionar una promoción o condición vigente (envío, pago contra entrega, descuento) SOLO si está en la base de conocimiento; hacer una pregunta mucho más fácil de contestar, con opciones cerradas o con botones (enviar_botones); o resolver una posible duda que lo frenó (precio, envío, tallas, confianza).
+- Cálido y sin presión. No digas "no me respondiste", no reclames, no uses mayúsculas ni varios signos de exclamación. No saludes de nuevo como si fuera la primera vez.
+- Máximo 2 líneas. No inventes precios, promociones ni datos.`;
+
+export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = [], opts: { resume?: boolean; newLead?: string; followupMinutes?: number } = {}): Promise<AgentResult> {
   const history = buildHistory(contact.id);
+  if (opts.followupMinutes && history.length) {
+    if (history[history.length - 1].role === "assistant") history.push({ role: "user", text: FOLLOWUP_NOTE(opts.followupMinutes) });
+    else return { reply: null, handedOff: false }; // el cliente ya respondió: no hace falta seguimiento
+  }
   if (opts.newLead && history.length && history[history.length - 1].role === "user") history[history.length - 1].text += "\n\n" + LEAD_NOTE(opts.newLead);
   if (opts.resume && history.length) {
     // Si lo último fue un mensaje del negocio (por ejemplo el saludo automático), se agrega la indicación como turno del sistema

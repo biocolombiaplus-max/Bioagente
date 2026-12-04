@@ -10,7 +10,8 @@ import { sellerAdmin, sellerApi } from "./seller-routes.js";
 import { intakeAdmin } from "./intake.js";
 import { assist } from "./assist.js";
 import { clientCountry } from "./legal.js";
-import { aiStatus, recordAiError, recordAiOk } from "./health.js";
+import { aiStatus, explainError, recordAiError, recordAiOk } from "./health.js";
+import { followupCandidates, pipeline, runFollowups, scoreContact, setStage, STAGES } from "./crm.js";
 import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
 import { resumeChat, shouldResume } from "./webhook.js";
 import { kapsoAdmin } from "./kapso-routes.js";
@@ -182,7 +183,14 @@ admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
   }
   if (req.body?.mark_read !== undefined) db.prepare("UPDATE tenants SET mark_read = ? WHERE id = ?").run(req.body.mark_read ? 1 : 0, t.id);
   if (req.body?.lead_keywords !== undefined) db.prepare("UPDATE tenants SET lead_keywords = ? WHERE id = ?").run(String(req.body.lead_keywords).slice(0, 2000), t.id);
-  const r = db.prepare("SELECT reply_scope, new_since, mark_read, lead_keywords FROM tenants WHERE id = ?").get(t.id);
+  if (req.body?.followup_enabled !== undefined) db.prepare("UPDATE tenants SET followup_enabled = ? WHERE id = ?").run(req.body.followup_enabled ? 1 : 0, t.id);
+  if (req.body?.followup_minutes !== undefined) {
+    const m = Math.round(Number(req.body.followup_minutes));
+    if (!(m >= 15 && m <= 720)) return res.status(400).json({ error: "El seguimiento debe ser entre 15 minutos y 12 horas" });
+    db.prepare("UPDATE tenants SET followup_minutes = ? WHERE id = ?").run(m, t.id);
+  }
+  if (req.body?.crm_auto !== undefined) db.prepare("UPDATE tenants SET crm_auto = ? WHERE id = ?").run(req.body.crm_auto ? 1 : 0, t.id);
+  const r = db.prepare("SELECT reply_scope, new_since, mark_read, lead_keywords, followup_enabled, followup_minutes, crm_auto FROM tenants WHERE id = ?").get(t.id);
   res.json(r);
 });
 
@@ -231,6 +239,32 @@ admin.post("/tenants/:tenantId/ai-test", loadTenant, async (_req, res) => {
   }
 });
 admin.get("/tenants/:tenantId/contacts", loadTenant, (_req, res) => res.json(contacts.listForTenant(res.locals.tenant.id)));
+
+// ---------- Embudo de ventas (CRM) ----------
+admin.get("/tenants/:tenantId/pipeline", loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant & { followup_enabled?: number; followup_minutes?: number; crm_auto?: number };
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 60));
+  res.json({ stages: STAGES, contacts: pipeline(t.id, days), followup_enabled: t.followup_enabled ?? 1, followup_minutes: t.followup_minutes ?? 60, crm_auto: t.crm_auto ?? 1 });
+});
+admin.patch("/tenants/:tenantId/contacts/:cid/crm", loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant, cid = Number(req.params.cid);
+  const c = contacts.get(cid);
+  if (!c || c.tenant_id !== t.id) return res.status(404).json({ error: "Contacto no encontrado" });
+  try {
+    if (req.body?.stage !== undefined) setStage(cid, String(req.body.stage), true);
+    if (req.body?.deal_value !== undefined) db.prepare("UPDATE contacts SET deal_value = ? WHERE id = ?").run(req.body.deal_value === null || req.body.deal_value === "" ? null : Math.max(0, Math.round(Number(req.body.deal_value) || 0)), cid);
+    if (req.body?.auto === true) db.prepare("UPDATE contacts SET stage_manual = 0 WHERE id = ?").run(cid); // devolver la etapa a la IA
+  } catch (e) { return res.status(400).json({ error: (e as Error).message }); }
+  res.json(db.prepare("SELECT id, COALESCE(stage,'nuevo') stage, stage_manual, deal_value, score, temperature FROM contacts WHERE id = ?").get(cid));
+});
+admin.get("/tenants/:tenantId/followups", loadTenant, (_req, res) => res.json({ pending: followupCandidates(res.locals.tenant.id).length }));
+admin.post("/tenants/:tenantId/followups/run", loadTenant, async (_req, res) => res.json({ sent: await runFollowups({ anyHour: true, tenantId: res.locals.tenant.id }) }));
+admin.post("/tenants/:tenantId/contacts/:cid/score", loadTenant, async (req, res) => {
+  const t = res.locals.tenant as Tenant, cid = Number(req.params.cid);
+  const c = contacts.get(cid);
+  if (!c || c.tenant_id !== t.id) return res.status(404).json({ error: "Contacto no encontrado" });
+  try { res.json(await scoreContact(t.id, cid)); } catch (e) { res.status(502).json({ error: explainError(e) }); }
+});
 admin.get("/tenants/:tenantId/appointments", loadTenant, (_req, res) =>
   res.json(appointments.listForTenant(res.locals.tenant.id)),
 );

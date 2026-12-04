@@ -21,7 +21,7 @@ const pending = new Map<number, Pending>();
 const locks = new Map<number, Promise<void>>();
 
 /** Ejecuta en serie por contacto: nunca dos respuestas cruzadas al mismo paciente. */
-function serial(contactId: number, fn: () => Promise<void>): Promise<void> {
+export function serial(contactId: number, fn: () => Promise<void>): Promise<void> {
   const prev = locks.get(contactId) ?? Promise.resolve();
   const next = prev.then(fn, fn).catch((e) => console.error("[agent] error:", e));
   locks.set(contactId, next);
@@ -101,7 +101,7 @@ async function respond(p: Pending): Promise<void> {
 }
 
 /** Genera y envía la respuesta. Si la IA o WhatsApp fallan, lo registra para el panel y el chat pasa a "Requieren humano". */
-async function replyWithAgent(tenant: Tenant, contact: Contact, attachments: { data: Buffer; mimeType: string }[], opts: { resume?: boolean; newLead?: string } = {}): Promise<boolean> {
+export async function replyWithAgent(tenant: Tenant, contact: Contact, attachments: { data: Buffer; mimeType: string }[], opts: { resume?: boolean; newLead?: string; followupMinutes?: number } = {}): Promise<boolean> {
   try {
     const result = await runAgent(tenant, contact, attachments, opts);
     if (result.reply) {
@@ -255,7 +255,7 @@ function detectLead(t: Tenant, c: Contact, text: string) {
 }
 
 /** Con "solo nuevas" o "solo anuncios", el asistente no atiende a clientes que el negocio ya tenía (sin consultar a Kapso). */
-function isOldConversation(t: Tenant, c: Contact): boolean {
+export function isOldConversation(t: Tenant, c: Contact): boolean {
   const b = t as BehaviorTenant, x = contacts.get(c.id) as ScopeContact ?? (c as ScopeContact);
   if (b.reply_scope === "ads") return !x.from_ad;
   if (b.reply_scope === "leads" && !x.from_ad && !x.lead_source) return true; // no llegó desde redes/anuncios ni pidió información
@@ -263,7 +263,7 @@ function isOldConversation(t: Tenant, c: Contact): boolean {
   return !!x.known_before || (!!b.new_since && c.created_at < b.new_since);
 }
 /** Igual, pero si el contacto parece nuevo consulta una vez su historial en Kapso (clientes de antes de conectar). */
-async function skipByScope(t: Tenant, c: Contact): Promise<boolean> {
+export async function skipByScope(t: Tenant, c: Contact): Promise<boolean> {
   if (isOldConversation(t, c)) return true;
   const b = t as BehaviorTenant, x = (contacts.get(c.id) ?? c) as ScopeContact;
   if ((b.reply_scope !== "new" && b.reply_scope !== "leads") || x.known_checked || !b.new_since) return false;

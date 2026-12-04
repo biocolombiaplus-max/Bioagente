@@ -55,6 +55,23 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
 .aichips{display:flex;gap:.5rem;overflow-x:auto;padding:.45rem 0}.aichips button{flex:none;max-width:60%;text-align:left;white-space:normal;background:var(--brand-soft);color:var(--ink);border:1px solid var(--brand);font-weight:500;font-size:.86rem;line-height:1.3}
 .aichips .sk{min-width:200px;height:40px;opacity:.5;animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.2}}
 .chat-h .resume{margin-left:.4rem}
+/* ---------- Embudo (CRM) ---------- */
+.pbar{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem}.pbar input[type=search]{max-width:260px}.pbar select{width:auto}
+.pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin-bottom:.8rem}.pstats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem}.pstats b{display:block;font-size:1.25rem}.pstats small{color:var(--muted);font-size:.75rem}
+.board{display:flex;gap:.7rem;overflow-x:auto;padding-bottom:.6rem;align-items:flex-start;min-height:60vh}
+.col{flex:0 0 272px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;max-height:72vh}
+.col.drop{outline:2px dashed var(--brand);outline-offset:-4px}
+.colh{padding:.65rem .8rem .55rem;border-bottom:3px solid var(--sc,#999);border-radius:14px 14px 0 0}.colh b{display:flex;justify-content:space-between;font-size:.92rem}.colh small{color:var(--muted);font-size:.74rem}
+.cards{overflow:auto;padding:.5rem;display:flex;flex-direction:column;gap:.45rem;flex:1;min-height:80px}
+.dc{background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:.55rem .65rem;cursor:grab;font-size:.84rem;border-left:4px solid var(--tc,#bbb)}.dc:active{cursor:grabbing}.dc.dragging{opacity:.45}
+.dc .h{display:flex;justify-content:space-between;gap:.4rem;font-weight:700;font-size:.88rem}.dc .h a{color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc .sum{color:var(--ink);margin:.25rem 0 .2rem;line-height:1.3}.dc .nx{color:var(--brand-2);font-size:.78rem}.dc .ft{display:flex;justify-content:space-between;gap:.4rem;color:var(--muted);font-size:.72rem;margin-top:.3rem;align-items:center}
+.sbar{height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:.3rem}.sbar i{display:block;height:100%;background:var(--tc,#999)}
+.chip{font-size:.68rem;padding:.05rem .4rem;border-radius:99px;background:var(--brand-soft);color:var(--brand-2);font-weight:700;white-space:nowrap}
+.dc select{width:auto;padding:.1rem .3rem;font-size:.72rem;border-radius:7px}
+.crmbox{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;font-size:.8rem}.crmbox select{width:auto;padding:.25rem .4rem;font-size:.8rem}
+.crmsum{padding:.45rem 1rem;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--muted);background:var(--bg)}
+.fset{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}.fset select{width:auto;padding:.3rem .5rem}
 </style>
 </head>
 <body>
@@ -82,6 +99,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
   <div class="kpis" id="kpis"></div>
   <div class="tabs" id="tabs">
     <button data-t="inbox" class="on">Conversaciones</button>
+    <button data-t="crm">🎯 Embudo</button>
     <button data-t="appts">Citas</button>
     <button data-t="handoffs">Escalamientos</button>
     <button data-t="settings" class="adm">Configuración</button>
@@ -95,14 +113,33 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
       <div id="clist" style="overflow:auto;flex:1"></div>
     </div>
     <div class="card chat">
-      <div class="chat-h"><b id="chatName">Selecciona una conversación</b><span id="chatTag"></span><div class="spacer"></div>
+      <div class="chat-h"><b id="chatName">Selecciona una conversación</b><span id="chatTag"></span><span class="crmbox hide" id="chatCrm"></span><div class="spacer"></div>
         <button class="ghost hide" id="toggleBot"></button><button class="ghost resume" id="resumeAll" title="Devolver al asistente todos los chats en pausa">🤖 Todos al bot</button></div>
+      <div class="crmsum hide" id="chatSum"></div>
       <div class="msgs" id="msgs"></div>
       <div class="aibar hide" id="aiBar"><div class="aihd"><span>✨ Respuestas sugeridas por la IA</span><button type="button" class="ghost" id="aiMore">↻ Otras</button></div><div class="aichips" id="aiChips"></div></div>
       <form class="send hide" id="sendForm"><input id="sendText" placeholder="Escribe como asesor (pausa el bot)…" autocomplete="off"><button type="button" class="ghost" id="aiImprove" title="Mejorar mi mensaje con IA">✨ Mejorar</button><button>Enviar</button></form>
     </div>
   </section>
 
+  <section id="t-crm" class="hide">
+    <div class="pbar">
+      <input id="pq" type="search" placeholder="🔎 Buscar cliente…" autocomplete="off">
+      <select id="pTemp"><option value="">Todas las temperaturas</option><option value="caliente">🔥 Calientes</option><option value="tibio">🌤️ Tibios</option><option value="frio">❄️ Fríos</option></select>
+      <select id="pSrc"><option value="">Todos los orígenes</option><option value="ad">📣 Desde anuncios</option><option value="org">💬 Orgánicos</option></select>
+      <select id="pDays"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select>
+      <div class="spacer"></div>
+      <button class="ghost" id="pFollow" title="Enviar ahora los seguimientos pendientes">🔁 Seguimientos</button>
+    </div>
+    <div class="fset card" style="padding:.55rem .8rem;margin-bottom:.8rem">
+      <span>🔁 <b>Seguimiento automático</b>: si el cliente no responde la última pregunta del asistente, le escribe una vez intentando otro camino (de 7 a. m. a 9 p. m.).</span>
+      <select id="fOn"><option value="1">Activado</option><option value="0">Apagado</option></select>
+      <select id="fMin"><option value="30">a los 30 min</option><option value="60">a la 1 hora</option><option value="120">a las 2 horas</option><option value="180">a las 3 horas</option><option value="360">a las 6 horas</option></select>
+      <span>· 🤖 <b>La IA califica y mueve de etapa</b></span><select id="fAuto"><option value="1">Sí</option><option value="0">No, solo yo</option></select>
+    </div>
+    <div class="pstats" id="pstats"></div>
+    <div class="board" id="board"></div>
+  </section>
   <section id="t-appts" class="card hide"><table><thead><tr><th>#</th><th>Paciente</th><th>Servicio</th><th>Preferencia</th><th>WhatsApp</th><th>Notas</th><th>Estado</th></tr></thead><tbody id="appts"></tbody></table></section>
   <section id="t-handoffs" class="card hide"><table><thead><tr><th>Contacto</th><th>Motivo</th><th>Desde</th><th></th></tr></thead><tbody id="handoffs"></tbody></table></section>
 
@@ -174,7 +211,7 @@ async function boot() {
 }
 
 async function selectTenant(id) {
-  TENANT = await api("/tenants/" + id); CONTACT = null;
+  TENANT = await api("/tenants/" + id); CONTACT = null; PIPE = null; $("#chatCrm").classList.add("hide"); $("#chatSum").classList.add("hide");
   $("#chatName").textContent = "Selecciona una conversación"; $("#msgs").innerHTML = ""; $("#sendForm").classList.add("hide"); $("#toggleBot").classList.add("hide");
   refresh();
   $("#settingsForm").innerHTML = formHtml(TENANT, false);
@@ -190,7 +227,7 @@ function renderList() {
   let rows = CL.filter((c) => CFIL === "all" || (CFIL === "wait" && waiting(c)) || (CFIL === "ai" && !c.bot_paused) || (CFIL === "me" && c.bot_paused));
   if (q) rows = rows.filter((c) => [c.full_name, c.profile_name, c.last_message].some((x) => String(x || "").toLowerCase().includes(q)) || (qd.length >= 3 && String(c.wa_id).includes(qd)));
   $("#cfil").querySelector('[data-f="wait"]').textContent = `⏳ Sin responder (${CL.filter(waiting).length})`;
-  $("#clist").innerHTML = rows.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${waiting(c) ? '<span class="tag wait">ESPERA</span>' : ""}${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div></div>`).join("")
+  $("#clist").innerHTML = rows.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${c.temperature === "caliente" ? "🔥 " : ""}${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${waiting(c) ? '<span class="tag wait">ESPERA</span>' : ""}${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div></div>`).join("")
     || `<p class="muted" style="padding:1rem">${CL.length ? "Ningún chat coincide con la búsqueda." : "Aún no hay conversaciones."}</p>`;
 }
 async function aiTest() {
@@ -223,6 +260,7 @@ async function openChat(cid, silent) {
   const r = await api(`/tenants/${TENANT.id}/contacts/${cid}/messages`);
   const c = r.contact;
   $("#chatName").textContent = (c.full_name || c.profile_name || "") + "  +" + c.wa_id;
+  if (!silent || !$("#cStage") || document.activeElement !== $("#cStage")) renderChatCrm(c);
   $("#chatTag").innerHTML = (c.consent_at ? '<span class="tag" style="background:var(--brand-soft);color:var(--brand-2)">Datos autorizados</span> ' : "") + (r.window_open ? "" : '<span class="tag">Ventana 24h cerrada</span>');
   const tb = $("#toggleBot"); tb.classList.remove("hide");
   tb.textContent = c.bot_paused ? "▶ Devolver al bot" : "✋ Tomar control"; tb.className = c.bot_paused ? "" : "warn";
@@ -291,9 +329,97 @@ $("#resumeAll").onclick = async () => {
   const r = await api(`/tenants/${TENANT.id}/resume-all`, { method: "POST", body: "{}" }); alert(`🤖 ${r.resumed} chats devueltos al asistente.${r.replying ? `\nYa está respondiendo a ${r.replying} clientes que estaban esperando (uno cada pocos segundos).` : ""}`); refresh();
 };
 
+
+// ---------- Embudo de ventas (estilo Kommo) ----------
+const STAGE_COLORS = { nuevo: "#8a9bb0", conversando: "#3b82f6", interesado: "#8b5cf6", negociacion: "#f59e0b", cierre: "#f97316", ganado: "#16a34a", perdido: "#9ca3af" };
+const TEMP = { caliente: ["🔥", "#ef4444", "Caliente"], tibio: ["🌤️", "#f59e0b", "Tibio"], frio: ["❄️", "#60a5fa", "Frío"] };
+let PIPE = null, DRAG = null;
+const money0 = (n) => "$" + Math.round(n || 0).toLocaleString("es-CO");
+const ago = (s) => { const d = new Date(String(s).replace(" ", "T") + "Z"), m = Math.round((Date.now() - d) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+async function loadPipe() {
+  PIPE = await api(`/tenants/${TENANT.id}/pipeline?days=${$("#pDays").value}`);
+  $("#fOn").value = String(PIPE.followup_enabled); $("#fMin").value = String(PIPE.followup_minutes); $("#fAuto").value = String(PIPE.crm_auto);
+  if (![...$("#fMin").options].some((o) => o.value === String(PIPE.followup_minutes))) $("#fMin").add(new Option(`a los ${PIPE.followup_minutes} min`, PIPE.followup_minutes, true, true));
+  api(`/tenants/${TENANT.id}/followups`).then((f) => ($("#pFollow").textContent = `🔁 Seguimientos${f.pending ? ` (${f.pending})` : ""}`)).catch(() => {});
+  renderPipe();
+}
+function renderPipe() {
+  if (!PIPE) return;
+  const q = ($("#pq").value || "").trim().toLowerCase(), tf = $("#pTemp").value, sf = $("#pSrc").value;
+  const rows = PIPE.contacts.filter((c) => (!tf || c.temperature === tf) && (!sf || (sf === "ad" ? c.from_ad : !c.from_ad))
+    && (!q || [c.full_name, c.profile_name, c.crm_summary, c.wa_id].some((x) => String(x || "").toLowerCase().includes(q))));
+  const by = (id) => rows.filter((c) => c.stage === id);
+  const open = rows.filter((c) => !["ganado", "perdido"].includes(c.stage));
+  const won = by("ganado"), closed = won.length + by("perdido").length;
+  $("#pstats").innerHTML = [
+    ["Clientes en el embudo", open.length], ["🔥 Calientes", open.filter((c) => c.temperature === "caliente").length],
+    ["Listos para comprar", by("cierre").length + by("negociacion").length], ["Valor en negociación", money0(open.reduce((a, c) => a + (c.deal_value || 0), 0))],
+    ["Ventas cerradas", `${won.length} · ${money0(won.reduce((a, c) => a + (c.deal_value || 0), 0))}`], ["Tasa de cierre", closed ? Math.round((won.length / closed) * 100) + "%" : "—"],
+  ].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join("");
+  $("#board").innerHTML = PIPE.stages.map((st) => {
+    const list = by(st.id).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    const val = list.reduce((a, c) => a + (c.deal_value || 0), 0);
+    return `<div class="col" data-stage="${st.id}" style="--sc:${STAGE_COLORS[st.id]}"><div class="colh"><b><span>${esc(st.label)}</span><span>${list.length}</span></b><small>${val ? money0(val) + " · " : ""}${esc(st.hint)}</small></div>
+      <div class="cards">${list.slice(0, 200).map(cardHtml).join("") || '<small class="muted" style="padding:.4rem">Arrastra clientes aquí</small>'}</div></div>`;
+  }).join("");
+}
+function cardHtml(c) {
+  const t = TEMP[c.temperature] || ["🕓", "#bbb", "Aún sin calificar (la IA lo califica cuando termine de conversar)"];
+  const name = c.full_name || c.profile_name || "+" + c.wa_id;
+  return `<div class="dc" draggable="true" data-cid="${c.id}" style="--tc:${t[1]}">
+    <div class="h"><a href="#" data-chat="${c.id}" title="Abrir chat">${esc(name)}</a><span title="${t[2]}">${t[0]} ${c.score ?? "–"}</span></div>
+    ${c.score != null ? `<div class="sbar"><i style="width:${c.score}%"></i></div>` : ""}
+    ${c.crm_summary ? `<div class="sum">${esc(c.crm_summary)}</div>` : `<div class="sum muted">${esc(String(c.last_message || "").slice(0, 80))}</div>`}
+    ${c.crm_next ? `<div class="nx">➜ ${esc(c.crm_next)}</div>` : ""}
+    <div class="ft"><span>${c.from_ad ? '<span class="chip">📣 Anuncio</span> ' : ""}${c.bot_paused ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">Humano</span> ' : ""}${c.deal_value ? `<b>${money0(c.deal_value)}</b>` : ""}</span>
+      <span title="Último mensaje">${c.last_dir === "in" ? "⏳ " : ""}${ago(c.last_at)}</span></div>
+    <div class="ft"><select data-move="${c.id}">${PIPE.stages.map((s) => `<option value="${s.id}" ${s.id === c.stage ? "selected" : ""}>${esc(s.label)}</option>`).join("")}</select>${c.stage_manual ? '<span title="Etapa puesta por una persona">✋ manual</span>' : '<span title="La IA la mueve sola">🤖 auto</span>'}</div>
+  </div>`;
+}
+async function moveStage(cid, stage) {
+  const c = PIPE?.contacts.find((x) => x.id === cid); if (c && c.stage === stage) return;
+  let body = { stage };
+  if (stage === "ganado" && c && !c.deal_value) { const v = prompt("💰 ¿Valor de la venta? (opcional, solo números)", ""); if (v && +v.replace(/\D/g, "")) body.deal_value = +v.replace(/\D/g, ""); }
+  try { await api(`/tenants/${TENANT.id}/contacts/${cid}/crm`, { method: "PATCH", body: JSON.stringify(body) }); if (c) { c.stage = stage; c.stage_manual = 1; if (body.deal_value) c.deal_value = body.deal_value; } renderPipe(); }
+  catch (e) { alert(e.message); }
+}
+$("#board").addEventListener("dragstart", (e) => { const d = e.target.closest(".dc"); if (!d) return; DRAG = +d.dataset.cid; d.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+$("#board").addEventListener("dragend", (e) => { e.target.closest?.(".dc")?.classList.remove("dragging"); document.querySelectorAll(".col.drop").forEach((x) => x.classList.remove("drop")); });
+$("#board").addEventListener("dragover", (e) => { const col = e.target.closest(".col"); if (!col || DRAG == null) return; e.preventDefault(); document.querySelectorAll(".col.drop").forEach((x) => x !== col && x.classList.remove("drop")); col.classList.add("drop"); });
+$("#board").addEventListener("drop", (e) => { const col = e.target.closest(".col"); if (!col || DRAG == null) return; e.preventDefault(); col.classList.remove("drop"); const id = DRAG; DRAG = null; moveStage(id, col.dataset.stage); });
+$("#board").addEventListener("change", (e) => { const s = e.target.closest("[data-move]"); if (s) moveStage(+s.dataset.move, s.value); });
+$("#board").addEventListener("click", (e) => { const a = e.target.closest("[data-chat]"); if (!a) return; e.preventDefault(); showTab("inbox"); openChat(+a.dataset.chat); });
+["#pq", "#pTemp", "#pSrc"].forEach((s) => $(s).addEventListener("input", renderPipe));
+$("#pDays").onchange = loadPipe;
+const saveFollow = async () => { try { await api(`/tenants/${TENANT.id}/behavior`, { method: "PUT", body: JSON.stringify({ followup_enabled: $("#fOn").value === "1", followup_minutes: +$("#fMin").value, crm_auto: $("#fAuto").value === "1" }) }); } catch (e) { alert(e.message); } };
+["#fOn", "#fMin", "#fAuto"].forEach((s) => ($(s).onchange = saveFollow));
+$("#pFollow").onclick = async () => {
+  const f = await api(`/tenants/${TENANT.id}/followups`);
+  if (!f.pending) return alert("No hay clientes pendientes de seguimiento en este momento.");
+  if (!confirm(`¿Enviar ahora el mensaje de seguimiento a ${f.pending} cliente(s) que no respondieron?`)) return;
+  const b = $("#pFollow"); b.disabled = true; b.textContent = "Enviando…";
+  try { const r = await api(`/tenants/${TENANT.id}/followups/run`, { method: "POST", body: "{}" }); alert(`✅ ${r.sent} seguimiento(s) enviados.`); } catch (e) { alert(e.message); }
+  b.disabled = false; loadPipe();
+};
+
+/** Etapa y calificación en el encabezado del chat. */
+function renderChatCrm(c) {
+  const box = $("#chatCrm"), sum = $("#chatSum");
+  const stages = (PIPE?.stages) || [["nuevo", "Nuevo"], ["conversando", "En conversación"], ["interesado", "Interesado"], ["negociacion", "Cotización / negociación"], ["cierre", "Listo para comprar"], ["ganado", "Venta cerrada"], ["perdido", "Perdido"]].map(([id, label]) => ({ id, label }));
+  const t = TEMP[c.temperature];
+  box.classList.remove("hide");
+  box.innerHTML = `<select id="cStage" title="Etapa del embudo">${stages.map((s) => `<option value="${s.id}" ${s.id === (c.stage || "nuevo") ? "selected" : ""}>🎯 ${esc(s.label)}</option>`).join("")}</select>
+    ${t ? `<span class="chip" style="background:${t[1]}22;color:${t[1]}">${t[0]} ${t[2]} · ${c.score}</span>` : ""}<button type="button" class="ghost" id="cScore" style="padding:.2rem .55rem;font-size:.78rem">🤖 Calificar</button>`;
+  sum.classList.toggle("hide", !c.crm_summary);
+  sum.innerHTML = c.crm_summary ? `🧠 ${esc(c.crm_summary)}${c.crm_next ? ` <b style="color:var(--brand-2)">➜ ${esc(c.crm_next)}</b>` : ""}${c.deal_value ? ` · 💰 ${money0(c.deal_value)}` : ""}` : "";
+  $("#cStage").onchange = async (e) => { await api(`/tenants/${TENANT.id}/contacts/${c.id}/crm`, { method: "PATCH", body: JSON.stringify({ stage: e.target.value }) }).catch((er) => alert(er.message)); PIPE = null; };
+  $("#cScore").onclick = async (e) => { e.target.disabled = true; e.target.textContent = "Analizando…"; try { renderChatCrm(await api(`/tenants/${TENANT.id}/contacts/${c.id}/score`, { method: "POST", body: "{}" })); } catch (er) { alert(er.message); e.target.disabled = false; e.target.textContent = "🤖 Calificar"; } };
+}
+
 function showTab(t) {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  for (const s of ["inbox", "appts", "handoffs", "settings", "new"]) $("#t-" + s).classList.toggle("hide", s !== t);
+  for (const s of ["inbox", "crm", "appts", "handoffs", "settings", "new"]) $("#t-" + s).classList.toggle("hide", s !== t);
+  if (t === "crm") loadPipe().catch((e) => alert(e.message));
 }
 
 $("#enter").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.setItem("bioKey", KEY); } catch {} boot(); };
