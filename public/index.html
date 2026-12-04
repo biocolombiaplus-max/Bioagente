@@ -78,6 +78,74 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
 .item .lbs{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.25rem}.dc .lbs{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.3rem}
 .chatlabels{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;padding:.45rem 1rem;border-bottom:1px solid var(--line)}.chatlabels select{width:auto;padding:.2rem .4rem;font-size:.78rem}
 .lnote{font-size:.78rem;color:var(--ink);background:var(--bg);border-radius:8px;padding:.15rem .5rem}
+
+/* ---------- Lista estilo app (todas las pantallas) ---------- */
+.tabs button{display:inline-flex;align-items:center;gap:.35rem;position:relative}.tabs button i{font-style:normal}
+.nb{font-style:normal;font-size:.68rem;font-weight:800;background:#25d366;color:#fff;border-radius:99px;padding:0 .4rem;min-width:1.2rem;text-align:center;line-height:1.2rem}
+.item{display:flex;gap:.7rem;align-items:flex-start}.item .ib{flex:1;min-width:0}
+.av,.cav{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:.95rem;letter-spacing:.02em}
+.cav{width:36px;height:36px;font-size:.82rem}.cav:empty{display:none}
+.item .n{align-items:baseline}.item .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item .tm{flex:none;font-size:.72rem;color:var(--muted);font-weight:500}
+.item.unr .tm{color:#16a34a;font-weight:700}.item.unr .p{color:var(--ink);font-weight:600}
+.p2{display:flex;align-items:center;gap:.4rem}.p2 .p{flex:1;min-width:0}.dotw{flex:none;width:10px;height:10px;border-radius:50%;background:#25d366}
+.backbtn{display:none}
+@media (max-width:800px){
+  body{font-size:15.5px}
+  header{padding:.55rem .75rem;gap:.5rem}header .logo{font-size:1rem}header .logo img{width:28px!important;height:28px!important}
+  header select{max-width:none;flex:1;min-width:0;padding:.45rem .55rem}header .spacer{display:none}
+  .hdbtn{padding:.45rem .6rem!important}.hdbtn span{display:none}
+  main{padding:.6rem .6rem calc(78px + env(safe-area-inset-bottom))}
+  .aiok{margin:0 0 .4rem;font-size:.74rem;justify-content:space-between}.aiok button{padding:.2rem .55rem!important}
+  .kpis{display:flex;overflow-x:auto;gap:.5rem;margin:0 -.6rem .7rem;padding:0 .6rem .1rem;scrollbar-width:none}.kpis::-webkit-scrollbar{display:none}
+  .kpi{flex:0 0 auto;min-width:118px;padding:.5rem .75rem;border-radius:12px}.kpi b{font-size:1.25rem}.kpi small{font-size:.72rem}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;background:var(--card);border-top:1px solid var(--line);
+    padding:.3rem .2rem calc(.3rem + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(0,0,0,.06)}
+  .tabs button{flex-direction:column;gap:.1rem;border:0!important;background:none!important;padding:.3rem .1rem;border-radius:12px;font-size:.66rem;color:var(--muted);font-weight:600}
+  .tabs button i{font-size:1.3rem;line-height:1;filter:grayscale(1);opacity:.65}.tabs button.on{color:var(--brand-2)}.tabs button.on i{filter:none;opacity:1}
+  .tabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.tabs .newcli{display:none!important}
+  .tabs .nb{position:absolute;top:.05rem;left:calc(50% + .3rem);font-size:.6rem;line-height:1rem;min-width:1rem;padding:0 .3rem}
+  .inbox{display:block;height:auto}.list{max-height:none;border-radius:14px;overflow:visible}
+  .lsearch{position:sticky;top:0;border-radius:14px 14px 0 0}.lsearch input{border-radius:99px;background:var(--bg);border:0;padding:.6rem .9rem}
+  .lfil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:.5rem -.6rem 0;padding:0 .6rem}.lfil::-webkit-scrollbar{display:none}.lfil button{flex:none;padding:.35rem .75rem;font-size:.8rem}
+  #clist{overflow:visible!important}.item{padding:.7rem .8rem;border-bottom:0;position:relative}.item:active{background:var(--brand-soft)}
+  .item::after{content:"";position:absolute;left:68px;right:0;bottom:0;border-bottom:1px solid var(--line)}
+  .item .n{font-size:1rem}.item .p{font-size:.86rem}
+  /* Chat a pantalla completa */
+  body.chat-open{overflow:hidden}
+  body.chat-open .chat{position:fixed;inset:0;z-index:40;border-radius:0;border:0;display:flex;height:100dvh}
+  body:not(.chat-open) #t-inbox .chat{display:none}
+  .backbtn{display:inline-grid;place-items:center;width:38px;height:38px;padding:0!important;border:0!important;font-size:1.4rem;border-radius:50%}
+  .chat-h{padding:.5rem .6rem;gap:.45rem;position:sticky;top:0;background:var(--card);z-index:2;padding-top:calc(.5rem + env(safe-area-inset-top))}
+  .chat-h b#chatName{font-size:.98rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chat-h .spacer{display:none}.chat-h .resume{display:none}
+  #toggleBot{padding:.4rem .7rem;font-size:.82rem;border-radius:99px}
+  .crmbox{order:10;width:100%}.crmbox select{flex:1}
+  .chatlabels{padding:.4rem .7rem}.crmsum{padding:.4rem .7rem}
+  .msgs{padding:.8rem .7rem;background:var(--bg)}.b{max-width:85%;font-size:.95rem}
+  .send{padding:.5rem .55rem calc(.5rem + env(safe-area-inset-bottom));gap:.4rem;background:var(--card)}.send input{border-radius:99px;padding:.6rem .9rem}
+  .send button{border-radius:99px;padding:.55rem .85rem}#aiImprove{padding:.55rem .65rem}
+  /* Embudo deslizable */
+  .pbar input[type=search]{max-width:none;flex:1 1 100%}.pbar select{flex:1}.pbar .spacer{display:none}
+  .board{scroll-snap-type:x mandatory;margin:0 -.6rem;padding:0 .6rem .6rem}.col{flex:0 0 86vw;scroll-snap-align:center;max-height:none}
+  .pstats{display:flex;overflow-x:auto;scrollbar-width:none}.pstats div{flex:0 0 auto;min-width:140px}
+  table{font-size:.85rem}#t-appts,#t-handoffs{overflow-x:auto}
+}
+
+.tabs .st{display:none}
+.psets>summary{cursor:pointer;font-weight:700;font-size:.88rem;color:var(--brand-2);padding:.45rem .2rem .6rem;list-style:none}.psets>summary::-webkit-details-marker{display:none}.psets>summary::after{content:" ▾"}.psets[open]>summary::after{content:" ▴"}
+.pfil{display:contents}
+@media (max-width:800px){
+  .tabs .lg{display:none}.tabs .st{display:block}
+  .kpi{min-width:104px;padding:.45rem .65rem}.kpi b{font-size:1.15rem}
+  .chat-h{flex-wrap:wrap;row-gap:.35rem}
+  .chat-h #chatTag{order:20;width:100%;display:flex;gap:.3rem;flex-wrap:wrap}.chat-h #chatTag:empty{display:none}
+  .chat-h b#chatName{order:2;flex:1 1 0}.chat-h .cav{order:1}.chat-h .backbtn{order:0}#toggleBot{order:3}
+  .chat-h .crmbox{order:30;display:flex;flex-wrap:nowrap}.crmbox select{min-width:0}.crmbox .chip{flex:none}#cScore{flex:none}
+  .chatlabels{flex-direction:column;align-items:stretch;gap:.3rem}.chatlabels .lb{align-self:flex-start;font-size:.78rem;padding:.15rem .55rem}
+  .chatlabels .lnote{margin:-.1rem 0 .25rem .3rem;font-size:.82rem}.chatlabels select{align-self:flex-start}
+  .pfil{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;flex:1 1 100%}.pfil::-webkit-scrollbar{display:none}.pfil select{flex:none;width:auto}
+  #pFollow{width:100%}
+}
 </style>
 </head>
 <body>
@@ -96,20 +164,20 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
   <div class="logo" style="display:flex;align-items:center;gap:.5rem"><img src="/assets/logo-icon-256.webp" alt="" style="width:32px;height:32px">Bio<span>agente</span></div>
   <select id="tenantSel"></select>
   <div class="spacer"></div>
-  <a class="adm ghost" href="/panel/agencia.html" style="text-decoration:none;padding:.55rem .9rem;border-radius:10px;font-weight:600">🏢 Agencia</a>
-  <button class="ghost" id="logout">Salir</button>
+  <a class="adm ghost hdbtn" href="/panel/agencia.html" style="text-decoration:none;padding:.55rem .9rem;border-radius:10px;font-weight:600">🏢 <span>Agencia</span></a>
+  <button class="ghost hdbtn" id="logout" title="Salir">⏻ <span>Salir</span></button>
 </header>
 <main>
   <div id="aiAlert"></div>
   <div class="aiok"><span id="aiOk"></span><button class="ghost" id="aiTest" style="padding:.3rem .7rem;font-size:.8rem">🧪 Probar IA</button></div>
   <div class="kpis" id="kpis"></div>
   <div class="tabs" id="tabs">
-    <button data-t="inbox" class="on">Conversaciones</button>
-    <button data-t="crm">🎯 Embudo</button>
-    <button data-t="appts">Citas</button>
-    <button data-t="handoffs">Escalamientos</button>
-    <button data-t="settings" class="adm">Configuración</button>
-    <button data-t="new" class="adm">+ Nuevo cliente</button>
+    <button data-t="inbox" class="on"><i>💬</i><span class="lg">Conversaciones</span><span class="st">Chats</span><em class="nb hide" id="nbChats"></em></button>
+    <button data-t="crm"><i>🎯</i><span class="lg">Embudo</span><span class="st">Embudo</span></button>
+    <button data-t="appts"><i>📅</i><span class="lg">Citas</span><span class="st">Citas</span></button>
+    <button data-t="handoffs"><i>🆘</i><span class="lg">Escalamientos</span><span class="st">Alertas</span><em class="nb hide" id="nbHand"></em></button>
+    <button data-t="settings" class="adm"><i>⚙️</i><span class="lg">Configuración</span><span class="st">Ajustes</span></button>
+    <button data-t="new" class="adm newcli"><i>➕</i><span>Nuevo cliente</span></button>
   </div>
 
   <section id="t-inbox" class="inbox">
@@ -119,7 +187,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
       <div id="clist" style="overflow:auto;flex:1"></div>
     </div>
     <div class="card chat">
-      <div class="chat-h"><b id="chatName">Selecciona una conversación</b><span id="chatTag"></span><span class="crmbox hide" id="chatCrm"></span><div class="spacer"></div>
+      <div class="chat-h"><button type="button" class="ghost backbtn" id="chatBack" aria-label="Volver a los chats">←</button><span class="cav" id="chatAv"></span><b id="chatName">Selecciona una conversación</b><span id="chatTag"></span><span class="crmbox hide" id="chatCrm"></span><div class="spacer"></div>
         <button class="ghost hide" id="toggleBot"></button><button class="ghost resume" id="resumeAll" title="Devolver al asistente todos los chats en pausa">🤖 Todos al bot</button></div>
       <div class="chatlabels hide" id="chatLabels"></div>
       <div class="crmsum hide" id="chatSum"></div>
@@ -132,12 +200,13 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
   <section id="t-crm" class="hide">
     <div class="pbar">
       <input id="pq" type="search" placeholder="🔎 Buscar cliente…" autocomplete="off">
-      <select id="pTemp"><option value="">Todas las temperaturas</option><option value="caliente">🔥 Calientes</option><option value="tibio">🌤️ Tibios</option><option value="frio">❄️ Fríos</option></select>
+      <div class="pfil"><select id="pTemp"><option value="">Todas las temperaturas</option><option value="caliente">🔥 Calientes</option><option value="tibio">🌤️ Tibios</option><option value="frio">❄️ Fríos</option></select>
       <select id="pSrc"><option value="">Todos los orígenes</option><option value="ad">📣 Desde anuncios</option><option value="org">💬 Orgánicos</option></select>
-      <select id="pDays"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select>
+      <select id="pDays"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select></div>
       <div class="spacer"></div>
       <button class="ghost" id="pFollow" title="Enviar ahora los seguimientos pendientes">🔁 Seguimientos</button>
     </div>
+    <details class="psets" id="pSets"><summary>⚙️ Seguimiento automático, calificación y alertas</summary>
     <div class="fset card" style="padding:.55rem .8rem;margin-bottom:.8rem">
       <span>🔁 <b>Seguimiento automático</b>: si el cliente no responde la última pregunta del asistente, le escribe una vez intentando otro camino (de 7 a. m. a 9 p. m.).</span>
       <select id="fOn"><option value="1">Activado</option><option value="0">Apagado</option></select>
@@ -151,6 +220,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
       <button type="button" class="ghost" id="aTpl" style="padding:.3rem .7rem" title="Para que la alerta llegue aunque la asesora no le haya escrito al negocio en 24 h">📄 Plantilla de alertas</button>
       <span id="aInfo"></span>
     </div>
+    </details>
     <div class="pstats" id="pstats"></div>
     <div class="board" id="board"></div>
   </section>
@@ -225,7 +295,7 @@ async function boot() {
 }
 
 async function selectTenant(id) {
-  TENANT = await api("/tenants/" + id); CONTACT = null; PIPE = null; $("#chatCrm").classList.add("hide"); $("#chatSum").classList.add("hide"); $("#chatLabels").classList.add("hide");
+  closeChat(); TENANT = await api("/tenants/" + id); CONTACT = null; PIPE = null; $("#chatCrm").classList.add("hide"); $("#chatSum").classList.add("hide"); $("#chatLabels").classList.add("hide");
   $("#chatName").textContent = "Selecciona una conversación"; $("#msgs").innerHTML = ""; $("#sendForm").classList.add("hide"); $("#toggleBot").classList.add("hide");
   refresh();
   $("#settingsForm").innerHTML = formHtml(TENANT, false);
@@ -233,6 +303,14 @@ async function selectTenant(id) {
 }
 
 let CL = [], CFIL = "all";
+const AVC = ["#0f8f6f", "#2563eb", "#7c3aed", "#db2777", "#ea580c", "#0891b2", "#65a30d", "#b45309"];
+const avColor = (w) => AVC[[...String(w)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AVC.length];
+const initials = (n) => String(n).replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).slice(0, 2).map((x) => x[0] || "").join("").toUpperCase() || "#";
+const shortTime = (s) => { if (!s) return ""; const d = new Date(String(s).replace(" ", "T") + "Z"), now = new Date(), o = { timeZone: "America/Bogota" };
+  const day = (x) => x.toLocaleDateString("en-CA", o); if (day(d) === day(now)) return d.toLocaleTimeString("es-CO", { ...o, hour: "numeric", minute: "2-digit" });
+  const y = new Date(now - 864e5); return day(d) === day(y) ? "Ayer" : d.toLocaleDateString("es-CO", { ...o, day: "2-digit", month: "2-digit" }); };
+function closeChat() { if (!document.body.classList.contains("chat-open")) return; document.body.classList.remove("chat-open"); CONTACT = null; document.querySelectorAll(".item.on").forEach((i) => i.classList.remove("on")); }
+const isPhone = () => matchMedia("(max-width:800px)").matches;
 /** Chat sin responder: el último mensaje (sin contar los automáticos) es del cliente. */
 const waiting = (c) => (c.last_real_dir ?? c.last_dir) === "in";
 function renderList() {
@@ -241,8 +319,12 @@ function renderList() {
   let rows = CL.filter((c) => CFIL === "all" || (CFIL === "wait" && waiting(c)) || (CFIL === "ai" && !c.bot_paused) || (CFIL === "me" && c.bot_paused) || (CFIL === "lab" && labelIds(c).length));
   if (q) rows = rows.filter((c) => [c.full_name, c.profile_name, c.last_message].some((x) => String(x || "").toLowerCase().includes(q)) || (qd.length >= 3 && String(c.wa_id).includes(qd)));
   $("#cfil").querySelector('[data-f="wait"]').textContent = `⏳ Sin responder (${CL.filter(waiting).length})`;
+  const nw = CL.filter(waiting).length; $("#nbChats").textContent = nw > 99 ? "99+" : nw; $("#nbChats").classList.toggle("hide", !nw);
   const nl = CL.filter((c) => labelIds(c).length).length; $("#cfil").querySelector('[data-f="lab"]').textContent = `🏷️ Atender${nl ? ` (${nl})` : ""}`;
-  $("#clist").innerHTML = rows.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${c.temperature === "caliente" ? "🔥 " : ""}${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${waiting(c) ? '<span class="tag wait">ESPERA</span>' : ""}${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div>${labelIds(c).length ? `<div class="lbs">${labelIds(c).map((id) => lbHtml(id)).join("")}</div>` : ""}</div>`).join("")
+  $("#clist").innerHTML = rows.map((c) => { const nm = c.full_name || c.profile_name || "+" + c.wa_id; return `<div class="item ${CONTACT === c.id ? "on" : ""} ${waiting(c) ? "unr" : ""}" data-c="${c.id}"><span class="av" style="background:${avColor(c.wa_id)}">${esc(initials(nm))}</span><div class="ib">
+    <div class="n"><span class="nm">${c.temperature === "caliente" ? "🔥 " : ""}${esc(nm)}</span><span class="tm">${shortTime(c.last_at)}</span></div>
+    <div class="p2"><span class="p">${c.last_dir === "out" ? (c.last_sender === "bot" ? "🤖 " : "✓ ") : ""}${esc(String(c.last_message || "").replace(/[*_~]/g, ""))}</span>${c.bot_paused ? '<span class="tag">👤 Humano</span>' : ""}${waiting(c) ? '<span class="dotw" title="Sin responder"></span>' : ""}</div>
+    ${labelIds(c).length ? `<div class="lbs">${labelIds(c).map((id) => lbHtml(id)).join("")}</div>` : ""}</div></div>`; }).join("")
     || `<p class="muted" style="padding:1rem">${CL.length ? "Ningún chat coincide con la búsqueda." : "Aún no hay conversaciones."}</p>`;
 }
 async function aiTest() {
@@ -266,14 +348,18 @@ async function refresh() {
   if ($("#aiTest2")) $("#aiTest2").onclick = aiTest;
   CL = cl; renderList();
   $("#appts").innerHTML = ap.map((a) => `<tr><td>${a.id}</td><td>${esc(a.patient_name)}<br><small class="muted">${esc(a.document_id)}</small></td><td>${esc(a.service)}</td><td>${esc(a.preferred_date)}</td><td>+${esc(a.wa_id)}</td><td>${esc(a.notes)}</td><td><select data-a="${a.id}">${["pendiente", "confirmada", "atendida", "cancelada"].map((o) => `<option ${o === a.status ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("") || '<tr><td colspan="7" class="muted">Sin solicitudes.</td></tr>';
+  $("#nbHand").textContent = ho.length; $("#nbHand").classList.toggle("hide", !ho.length);
   $("#handoffs").innerHTML = ho.map((h) => `<tr><td>${h.urgent ? '<span class="tag" style="background:var(--danger);color:#fff">URGENTE</span> ' : ""}${esc(h.name || "+" + h.wa_id)}</td><td>${esc(h.reason)}</td><td>${esc(hb(h.created_at))}</td><td><button class="ghost" data-open="${h.contact_id}">Abrir chat</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nada pendiente 🎉</td></tr>';
   if (CONTACT) openChat(CONTACT, true);
 }
 
 async function openChat(cid, silent) {
   CONTACT = cid;
+  if (!silent && !document.body.classList.contains("chat-open")) { document.body.classList.add("chat-open"); if (isPhone()) history.pushState({ chat: cid }, ""); }
   const r = await api(`/tenants/${TENANT.id}/contacts/${cid}/messages`);
+  if (CONTACT !== cid) return; // se cerró mientras cargaba
   const c = r.contact;
+  const nmx = c.full_name || c.profile_name || "+" + c.wa_id; $("#chatAv").style.background = avColor(c.wa_id); $("#chatAv").textContent = initials(nmx);
   $("#chatName").textContent = (c.full_name || c.profile_name || "") + "  +" + c.wa_id;
   if (!silent || !$("#cStage") || document.activeElement !== $("#cStage")) renderChatCrm(c);
   if (!silent || document.activeElement !== $("#addLabel")) renderChatLabels(c, r.labels || []);
@@ -360,6 +446,7 @@ function renderChatLabels(c, list) {
 }
 async function loadAlerts() {
   const r = await api(`/tenants/${TENANT.id}/labels`);
+  if (!isPhone() || r.alert_error) $("#pSets").open = true;
   if (document.activeElement !== $("#aPhones")) $("#aPhones").value = r.alert_phones || "";
   $("#aInfo").innerHTML = r.alert_error ? `<b style="color:var(--danger)">⚠ ${esc(r.alert_error)}</b>` : r.alert_template ? "✅ Plantilla de alertas configurada" : "";
 }
@@ -462,11 +549,13 @@ function showTab(t) {
 $("#enter").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.setItem("bioKey", KEY); } catch {} boot(); };
 $("#logout").onclick = () => { try { localStorage.removeItem("bioKey"); } catch {} location.reload(); };
 $("#tenantSel").onchange = (e) => selectTenant(e.target.value);
-$("#tabs").onclick = (e) => e.target.dataset.t && showTab(e.target.dataset.t);
+$("#tabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { if (isPhone()) closeChat(); showTab(b.dataset.t); } };
 $("#cq").oninput = renderList;
 $("#cfil").onclick = (e) => { const b = e.target.closest("[data-f]"); if (!b) return; CFIL = b.dataset.f; $("#cfil").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderList(); };
 $("#aiTest").onclick = aiTest;
 $("#clist").onclick = (e) => { const i = e.target.closest(".item"); if (i) openChat(Number(i.dataset.c)); };
+$("#chatBack").onclick = () => (history.state?.chat ? history.back() : closeChat());
+addEventListener("popstate", () => closeChat());
 $("#handoffs").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) { showTab("inbox"); openChat(Number(b.dataset.open)); } };
 $("#appts").onchange = async (e) => { const a = e.target.dataset.a; if (a) await api(`/tenants/${TENANT.id}/appointments/${a}`, { method: "PATCH", body: JSON.stringify({ status: e.target.value }) }); refresh(); };
 $("#sendForm").onsubmit = async (e) => {
