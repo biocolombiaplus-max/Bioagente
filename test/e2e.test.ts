@@ -506,6 +506,25 @@ test("modo inteligente de leído: en el celular quedan sin leer solo los chats q
   assert.equal(r2.body.typing_indicator, undefined, "después de responder, sin 'escribiendo…'");
 });
 
+test("fotos de una compra: etiqueta Pedido y el chat queda sin leer; fotos sin intención de compra se marcan leídas", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "fotoped", name: "Tienda F", phone_number_id: "8896", access_token: "EAAG-f", provider: "gemini", knowledge: "Sandalias $80.000" }) });
+  const wrap = (from: string, messages: any[]) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "8896" }, contacts: [{ wa_id: from, profile: { name: "Lu" } }], messages } }] }] });
+  const g0 = graphCalls.length;
+  for (const b of [
+    wrap("573150000051", [{ id: "wamid.fp1", from: "573150000051", type: "text", text: { body: "Quiero pedir estas dos" } }]),
+    wrap("573150000051", [{ id: "wamid.fp2", from: "573150000051", type: "image", image: { id: "media-imgfp", mime_type: "image/jpeg" } }]),
+    wrap("573150000052", [{ id: "wamid.fp3", from: "573150000052", type: "image", image: { id: "media-imgfq", mime_type: "image/jpeg" } }]),
+  ]) await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(2500);
+  const list = await (await adminFetch("/tenants/fotoped/contacts")).json();
+  assert.equal(list.find((c: any) => c.wa_id === "573150000051").labels, "pedido", "decidió comprar y mandó fotos: Pedido");
+  assert.equal(list.find((c: any) => c.wa_id === "573150000052").labels ?? null, null, "solo una foto, sin intención: sin etiqueta");
+  const reads = graphCalls.slice(g0).filter((c: any) => c.body?.status === "read").map((c: any) => c.body.message_id);
+  assert.ok(!reads.includes("wamid.fp2"), "el chat del pedido queda sin leer en el celular");
+  assert.ok(reads.includes("wamid.fp3"), "el otro se marca leído después de responder");
+});
+
 test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {
   await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "zapatos", name: "Zapatos Z", phone_number_id: "7781", access_token: "EAAG-z", provider: "gemini" }) });
   const media = (id: string, type: "image" | "audio", n: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {

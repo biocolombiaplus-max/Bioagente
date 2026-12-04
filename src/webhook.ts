@@ -6,7 +6,7 @@ import { recordAiError, recordAiOk } from "./health.js";
 import { wa } from "./whatsapp.js";
 import { saveUnderstanding, understandMedia } from "./media-ai.js";
 import { hadConversationBefore } from "./kapso.js";
-import { activeLabels, humanReplied, labelsFromReply, parsePhones } from "./labels.js";
+import { activeLabels, addLabel, humanReplied, labelsFromReply, parsePhones } from "./labels.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(alta|start|suscribir(me)?)\s*[.!]*\s*$/i;
@@ -76,12 +76,15 @@ async function respond(p: Pending): Promise<void> {
   // "escribiendo…" mientras procesa, solo si el negocio eligió marcar como leído (si no, el chat queda como no leído)
   // Modo 1: leído + "escribiendo…". Modo 2 (inteligente): se marca leído DESPUÉS de responder, y solo si el chat
   // no quedó con una etiqueta de atención: así en el celular quedan sin leer (punto verde) los que necesitan al equipo.
-  if (willReply && markRead(tenant)) await wa.markReadAndTyping(tenant, p.lastMessageId);
+  // Si llegan fotos, se espera a ver si son de una compra (modelos elegidos o comprobante) antes de marcar leído.
+  const hasPhoto = p.media.some((x) => /^image\/(?!webp)/.test(x.mimeType));
+  if (willReply && markRead(tenant) && !hasPhoto) await wa.markReadAndTyping(tenant, p.lastMessageId);
 
   // Fotos, PDF y notas de voz del bloque: se descargan, se transcriben / describen y se guardan en el chat
   // (también si atiende una persona, para que lea la transcripción). Video y stickers no se envían a la IA.
   const items = p.media.filter((x) => /^(image\/(?!webp)|application\/pdf|audio\/)/.test(x.mimeType)).slice(-4);
   const files: ({ data: Buffer; mimeType: string } | null)[] = items.map(() => null);
+  const seen: string[] = []; // lo que la IA vio en las fotos / documentos
   await Promise.all(items.map(async (md, i) => {
     try {
       const f = await wa.downloadMedia(tenant, md.id);
@@ -90,6 +93,7 @@ async function respond(p: Pending): Promise<void> {
       files[i] = file;
       const text = await Promise.race([understandMedia(tenant, file), new Promise<null>((r) => setTimeout(() => r(null), 12_000))]);
       if (text && md.waId) saveUnderstanding(md.waId, file.mimeType, text);
+      if (text) seen.push(text);
     } catch (e) {
       console.warn(`[${tenant.id}] no se pudo descargar media:`, (e as Error).message);
     }
@@ -101,7 +105,25 @@ async function respond(p: Pending): Promise<void> {
   const lead = contacts.get(contact.id) as ScopeContact;
   const firstTouch = lead?.lead_source && !db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND direction = 'out' AND sender IN ('bot','human') LIMIT 1").get(contact.id);
   await replyWithAgent(tenant, contact, attachments, firstTouch ? { newLead: lead.lead_source! } : {});
-  if (smartRead(tenant) && !activeLabels(contact.id).length && !contacts.get(contact.id)?.bot_paused) await wa.markRead(tenant, p.lastMessageId);
+  if (hasPhoto) { try { photoPurchaseLabel(tenant, contact, seen); } catch (e) { console.warn(`[${tenant.id}] etiqueta por fotos:`, (e as Error).message); } }
+  // Queda SIN LEER en el celular si el chat necesita al equipo (modo inteligente, o siempre que lleguen fotos de una compra)
+  if ((smartRead(tenant) || (hasPhoto && markRead(tenant))) && !activeLabels(contact.id).length && !contacts.get(contact.id)?.bot_paused) await wa.markRead(tenant, p.lastMessageId);
+}
+
+/**
+ * La clienta mandó fotos y ya decidió comprar (comprobante de pago, o fotos de los modelos que eligió cuando ya está
+ * cotizando / dijo que quiere pedir): etiqueta "Pedido" para que el equipo lo concrete (y el chat queda sin leer).
+ */
+const RECEIPT = /comprobante|transferencia|consignaci[oó]n|pago (exitoso|realizado|aprobado)|nequi|daviplata|bancolombia|bre-?b|llave|recibo de pago|referencia de pago|valor (pagado|transferido)/i;
+const BUY_INTENT = /\b((lo|la|los|las) quiero|me (lo|la|los|las) llevo|quiero (comprar|pedir|encargar|hacer (el|un) pedido|est[oa]s?)|hago (el|un) pedido|para (pedir|comprar|encargar)|confirmo|s[eé]par[ae](me|los|las)?|ap[aá]rt[ae](me|los|las)?|est[oa]s? (quiero|me llevo|son los que)|mi pedido|ya (pagu[eé]|transfer[ií]|consign[eé])|cu[aá]nto (ser[ií]a|es) (todo|el total)|c[oó]mo (pago|te pago|les pago))\b/i;
+export function photoPurchaseLabel(tenant: Tenant, contact: Contact, seen: string[]): boolean {
+  const c = contacts.get(contact.id) as ScopeContact & { stage?: string | null };
+  if (seen.some((t) => RECEIPT.test(t))) return addLabel(tenant, c, "pedido", "📸 Envió comprobante de pago: verificar el pago y concretar el pedido", "regla") || true;
+  const recent = (db.prepare("SELECT body FROM messages WHERE contact_id = ? AND direction = 'in' AND created_at >= datetime('now','-3 hours') ORDER BY id DESC LIMIT 8").all(c.id) as { body: string }[]).map((r) => r.body).join(" \n ");
+  const deciding = ["negociacion", "cierre"].includes(String(c.stage ?? "")) || BUY_INTENT.test(recent);
+  if (!deciding) return false;
+  addLabel(tenant, c, "pedido", "📸 Envió fotos de los modelos que quiere comprar: concretar el pedido (tallas, envío y pago)", "regla");
+  return true;
 }
 
 /** Genera y envía la respuesta. Si la IA o WhatsApp fallan, lo registra para el panel y el chat pasa a "Requieren humano". */

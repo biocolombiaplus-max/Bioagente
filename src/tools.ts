@@ -107,7 +107,7 @@ export const tools: ToolDef[] = [
   {
     name: "etiquetar_conversacion",
     description:
-      "Marca el chat para que una persona del equipo lo atienda (NO pausa el bot). Úsala SIEMPRE que: (disponibilidad) digas que vas a consultar o verificar talla, modelo, color, referencia o existencias; (asesora) digas que una asesora o alguien del equipo le confirma, le escribe o lo contacta; (duda_pedido) el cliente quiere comprar pero tiene una duda que no puedes resolver con la información que tienes; (pedido) el cliente confirma su pedido o compra (dice que lo quiere, envía datos de envío o pide cómo pagar).",
+      "Marca el chat para que una persona del equipo lo atienda (NO pausa el bot). Úsala SIEMPRE que: (disponibilidad) digas que vas a consultar o verificar talla, modelo, color, referencia o existencias; (asesora) digas que una asesora o alguien del equipo le confirma, le escribe o lo contacta; (duda_pedido) el cliente quiere comprar pero tiene una duda que no puedes resolver con la información que tienes; (pedido) el cliente confirma su pedido o compra (dice que lo quiere, envía datos de envío, pide cómo pagar, envía el comprobante de pago o manda fotos de los modelos que eligió para comprar).",
     input_schema: {
       type: "object",
       additionalProperties: false,
