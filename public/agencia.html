@@ -156,6 +156,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
         <div><label>Meta: mensajes gratis por número al mes</label><input id="cFree" type="number" min="0" step="100"></div>
         <div><label>Meta: valor por mensaje en Colombia · USD</label><input id="cCo" type="number" min="0" step="0.0001"></div>
         <div><label>Meta: valor por mensaje en otros países · USD</label><input id="cIntl" type="number" min="0" step="0.0001"></div>
+        <div><label>Meta: plantilla de marketing (campañas) · USD</label><input id="cMkt" type="number" min="0" step="0.0001"></div>
         <div><label>&nbsp;</label><button id="cSave">Guardar costos</button></div></div>
       <p class="muted" style="margin:.6rem 0 0;font-size:.8rem">Solo se cuentan las respuestas del asistente y las que envías desde el panel. Los mensajes que el cliente manda desde la app del celular no los cobra Meta. Revisa las tarifas vigentes en la página de precios de Meta.</p></div>
   </section>
@@ -466,7 +467,8 @@ async function renderTab(c, tab) {
 
   if (tab === "wa") {
     const kOn = c.connected_via === "kapso" && c.whatsapp_ready;
-    body.innerHTML = `<div class="card kap" style="border:2px solid var(--ok);margin-bottom:1rem">
+    setTimeout(() => loadUsage(c), 0);
+    body.innerHTML = `<div class="card" id="usageCard" style="margin-bottom:1rem"><p class="muted" style="margin:0">Cargando consumo de WhatsApp…</p></div><div class="card kap" style="border:2px solid var(--ok);margin-bottom:1rem">
       <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3 style="margin:0 0 .2rem">🔌 Conectar WhatsApp con Kapso</h3>
         <p class="muted" style="margin:0">El cliente toca un enlace, entra con su Facebook y conecta su número en 3 minutos. <b>Sigue usando WhatsApp Business en su celular</b> (coexistencia).</p></div>
         ${kOn ? `<span class="pill p-ok">✓ Conectado</span>` : `<span class="pill p-warn">Sin conectar</span>`}</div>
@@ -684,6 +686,34 @@ async function renderTab(c, tab) {
       try { await post("/agency/clients", { id: c.id, ...f }); toast("✓ Agente guardado"); await refresh(); } catch (err) { toast("✖ " + err.message); } };
   }
 }
+// ----- Consumo de WhatsApp del mes y costo real de Meta -----
+async function loadUsage(c) {
+  const box = $("#usageCard"); if (!box) return;
+  let u; try { u = await api(`/agency/clients/${c.id}/usage`); } catch { box.remove(); return; }
+  const n = (x) => Number(x || 0).toLocaleString("es-CO"), usd = (x) => "US$" + Number(x || 0).toFixed(2);
+  const free = u.app + u.free_ad + Math.min(u.service, u.service_free_tier);
+  const total = u.cop.meta + u.cop.ai + u.cop.platform;
+  const tile = (v, l, color) => `<div style="background:var(--soft,#f3f7f5);border-radius:12px;padding:.6rem .7rem"><div style="font-size:1.25rem;font-weight:700;${color ? "color:" + color : ""}">${v}</div><div class="muted" style="font-size:.78rem">${l}</div></div>`;
+  const pct = u.service_free_tier ? Math.min(100, Math.round((u.service / u.service_free_tier) * 100)) : 0;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">📊 Consumo de WhatsApp · ${esc(u.month)}</h3>
+      <span class="pill ${u.exact ? "p-ok" : "p-mute"}" title="${u.exact ? "Con el dato de cobro que envía Meta en cada mensaje" : "Algunos mensajes aún no tienen el dato de cobro de Meta: se estiman con sus reglas"}">${u.exact ? "✓ dato de Meta" : "estimado"}</span></div>
+    <p class="muted" style="margin:.2rem 0 .8rem;font-size:.85rem">Meta cobra <b>solo lo que envía el negocio por la API</b>. Lo que llega, lo que el equipo responde desde el celular y las respuestas a quien llega por un anuncio son gratis.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.5rem">
+      ${tile(n(u.inbound), `mensajes recibidos · ${n(u.conversations)} personas (gratis)`)}
+      ${tile(n(u.bot), "respuestas del asistente")}
+      ${tile(n(u.app), "del equipo desde el celular (gratis)", "var(--ok)")}
+      ${tile(n(u.panel), "del equipo desde el panel / app Bioagente")}
+      ${tile(n(u.free_ad), "gratis por anuncio (72 h)", "var(--ok)")}
+      ${tile(n(u.templates), "plantillas enviadas")}
+    </div>
+    <div style="margin:.9rem 0 .3rem;font-size:.85rem"><b>Cupo gratis de Meta:</b> ${n(Math.min(u.service, u.service_free_tier))} de ${n(u.service_free_tier)} mensajes de servicio${u.billable_service ? ` · <b style="color:var(--bad)">${n(u.billable_service)} cobrados</b> a US$${Number(u.rate_usd).toFixed(4)} c/u` : " · sin cobro aún"}</div>
+    <div style="height:8px;border-radius:8px;background:#e2e9e6;overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct >= 100 ? "var(--bad)" : "var(--ok)"}"></div></div>
+    <div class="grid2" style="margin-top:.9rem">
+      <div><label>Costo este mes</label><div style="font-size:.9rem;line-height:1.6">Meta: <b>${usd(u.meta_cost_usd)}</b> (${cop(u.cop.meta)})${u.meta_paid_by === "cliente" ? ' <span class="pill p-mute">lo paga el cliente</span>' : ""}<br>IA: <b>${cop(u.cop.ai)}</b><br>Plataforma${u.via === "kapso" ? " (Kapso)" : ""}: <b>${cop(u.cop.platform)}</b><br>Total: <b>${cop(total)}</b></div></div>
+      <div><label>Mensajes gratis este mes</label><div style="font-size:1.6rem;font-weight:700;color:var(--ok)">${n(free)}</div><div class="muted" style="font-size:.8rem">celular + anuncios + cupo de 1.000</div></div>
+    </div>
+    ${u.tips.length ? `<div style="margin-top:.9rem;background:#fff8e6;border-radius:12px;padding:.7rem .9rem;font-size:.86rem"><b>💡 Para pagar menos</b><ul style="margin:.3rem 0 0;padding-left:1.1rem">${u.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}`;
+}
 $("#newClient").onclick = () => openClient(null);
 $("#intakeLink").onclick = async () => {
   const { url } = await api("/agency/intake/link");
@@ -708,8 +738,8 @@ async function loadSellers() {
     <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-swa="${s.id}">WhatsApp</button><button class="ghost sm" data-sopen="${s.id}">Ver</button></div></td></tr>`).join("") ||
     `<tr><td colspan="9" class="muted">Aún no hay vendedoras. Crea un enlace de registro y compártelo con las interesadas.</td></tr>`;
 }
-function fillCosts() { $("#cPlat").value = SITE.cost_platform ?? 40000; $("#cFree").value = SITE.cost_meta_free ?? 1000; $("#cCo").value = SITE.cost_meta_rate_co ?? 0.0009; $("#cIntl").value = SITE.cost_meta_rate_intl ?? 0.01; }
-$("#cSave").onclick = async () => { SITE = await post("/agency/site", { cost_platform: Number($("#cPlat").value || 0), cost_meta_free: Number($("#cFree").value || 0), cost_meta_rate_co: Number($("#cCo").value || 0), cost_meta_rate_intl: Number($("#cIntl").value || 0) }, "PUT"); toast("✓ Costos guardados"); await refresh(); };
+function fillCosts() { $("#cPlat").value = SITE.cost_platform ?? 40000; $("#cFree").value = SITE.cost_meta_free ?? 1000; $("#cCo").value = SITE.cost_meta_rate_co ?? 0.0008; $("#cIntl").value = SITE.cost_meta_rate_intl ?? 0.01; $("#cMkt").value = SITE.cost_meta_rate_marketing ?? 0.0125; }
+$("#cSave").onclick = async () => { SITE = await post("/agency/site", { cost_platform: Number($("#cPlat").value || 0), cost_meta_free: Number($("#cFree").value || 0), cost_meta_rate_co: Number($("#cCo").value || 0), cost_meta_rate_intl: Number($("#cIntl").value || 0), cost_meta_rate_marketing: Number($("#cMkt").value || 0) }, "PUT"); toast("✓ Costos guardados"); await refresh(); };
 $("#comSave").onclick = async () => { SITE = await post("/agency/site", { commission_sale: Number($("#comSale").value || 0), commission_renewal: Number($("#comRen").value || 0) }, "PUT"); toast("✓ Montos de comisión guardados"); };
 $("#sellerInvite").onclick = () => {
   const box = document.createElement("div");

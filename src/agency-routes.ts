@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  billing, BILLING_FIELDS, clientsOverview, contracts, contractTemplate, DEFAULT_CONTRACT, payments,
+  billing, BILLING_FIELDS, clientsOverview, metaRates, contracts, contractTemplate, DEFAULT_CONTRACT, payments,
   registerPayment, runBillingCheck, setContractTemplate, site, today, webLeads, type SiteSettings,
 } from "./agency.js";
 import { config } from "./config.js";
@@ -11,6 +11,8 @@ import { db, tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
 import { decrypt, encrypt } from "./crypto.js";
 import { explainError } from "./health.js";
 import { LEARN_EVERY_HOURS, runLearning } from "./learning.js";
+import { whatsappUsage } from "./usage.js";
+import { aiUsage } from "./db.js";
 import { generateWithFallback, modelChain } from "./llm/gemini.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { invites, signupEnabled } from "./signup.js";
@@ -204,6 +206,31 @@ agency.post("/clients/:id/learning/run", async (req, res) => {
   }
 });
 
+// ---------- Consumo de WhatsApp y costo real de Meta ----------
+agency.get("/clients/:id/usage", (req, res) => {
+  const t = tenants.get(req.params.id) as (ReturnType<typeof tenants.get> & { reply_scope?: string | null }) | undefined;
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  const st = site.get(), b = billing.get(t.id);
+  const wu = whatsappUsage(t.id, metaRates(st, b));
+  const ai = aiUsage.thisMonth(t.id);
+  const ai_cop = Math.round(((ai.input_tokens / 1e6) * config.aiPriceInUsdPerM + (ai.output_tokens / 1e6) * config.aiPriceOutUsdPerM) * config.usdToCop);
+  const kapso = t.connected_via === "kapso";
+  const platform_cop = t.phone_number_id ? b.platform_cost ?? (kapso ? st.cost_platform ?? 0 : 0) : 0;
+  // Kapso cuenta todo lo que pasa por el número: lo que entra y lo que sale (incluido lo que se responde desde el celular)
+  const kapso_count = wu.inbound + wu.bot + wu.panel + wu.app + wu.automatic + wu.templates;
+  const tips: string[] = [];
+  if (wu.panel > wu.app && wu.panel > 200) tips.push("El equipo responde mucho desde el panel: esas respuestas van por la API y cuentan para el cobro. Desde la app WhatsApp Business del celular son gratis.");
+  if (wu.bot > 0 && wu.free_ad === 0 && t.reply_scope !== "ads") tips.push("Si el negocio pauta, usa anuncios Click-to-WhatsApp (objetivo Mensajes): las respuestas a quien llega por el anuncio son gratis 72 horas.");
+  if ((t.reply_scope ?? "all") === "all" && wu.bot > (wu.service_free_tier || 1000)) tips.push("El asistente responde a todos. Con “Solo clientes nuevos” los clientes de siempre los atiende el equipo desde el celular (gratis) y el bot se enfoca en vender.");
+  if (kapso) tips.push(`Por Kapso este mes van ~${kapso_count.toLocaleString("es-CO")} mensajes contados (entrada + salida). Con la conexión directa a Meta no hay costo de plataforma ni tope de mensajes.`);
+  if (b.meta_paid_by !== "cliente") tips.push("Lo ideal: que Meta le cobre directo al negocio con su tarjeta (en su cuenta de WhatsApp) y tú cobres solo tu servicio.");
+  res.json({
+    ...wu, via: t.connected_via, kapso_count, reply_scope: t.reply_scope ?? "all", meta_paid_by: b.meta_paid_by,
+    cop: { meta: Math.round(wu.meta_cost_usd * config.usdToCop), ai: ai_cop, platform: platform_cop, usd_to_cop: config.usdToCop },
+    tips,
+  });
+});
+
 // ---------- Pagos y recibos ----------
 agency.get("/clients/:id/payments", (req, res) => res.json(payments.forTenant(req.params.id)));
 agency.post("/clients/:id/payments", (req, res) => {
@@ -244,7 +271,7 @@ agency.put("/site", (req, res) => {
   const body = req.body ?? {};
   const allowed: (keyof SiteSettings)[] = [
     "agency_name", "agency_legal_name", "agency_nit", "agency_city", "agency_whatsapp", "agency_email",
-    "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live", "sector_images", "section_images", "commission_sale", "commission_renewal", "cost_platform", "cost_meta_rate_co", "cost_meta_rate_intl", "cost_meta_free",
+    "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live", "sector_images", "section_images", "commission_sale", "commission_renewal", "cost_platform", "cost_meta_rate_co", "cost_meta_rate_intl", "cost_meta_free", "cost_meta_rate_marketing",
   ];
   const patch: Partial<SiteSettings> = {};
   for (const k of allowed) if (body[k] !== undefined) (patch as any)[k] = body[k];

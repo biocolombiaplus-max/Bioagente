@@ -74,5 +74,6 @@ export async function runAgent(tenant: Tenant, contact: Contact, attachments: At
     attachments,
     state,
   });
-  return { reply, handedOff: state.handedOff };
+  // Si ya se enviaron botones (con su texto), no se manda otro mensaje aparte: cada mensaje enviado cuenta para el cobro de Meta
+  return { reply: state.sentInteractive ? null : reply, handedOff: state.handedOff };
 }

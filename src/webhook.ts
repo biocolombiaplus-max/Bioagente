@@ -1,3 +1,4 @@
+import { markAdContact, recordPricing } from "./usage.js";
 import { runAgent } from "./agent.js";
 import { config } from "./config.js";
 import { contacts, db, handoffs, messages, tenants, type Contact, type Tenant } from "./db.js";
@@ -131,6 +132,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   // Anuncio de Facebook / Instagram con botón de WhatsApp (Click to WhatsApp): Meta envía "referral"
   if (m.referral) {
     db.prepare("UPDATE contacts SET from_ad = 1, lead_source = COALESCE(lead_source, ?) WHERE id = ?").run(m.referral.source_type === "post" ? "una publicación de Facebook o Instagram" : "un anuncio de Facebook o Instagram", contact.id);
+    markAdContact(contact.id);
     const ad = [m.referral.headline, m.referral.body].filter(Boolean).join(" · ").slice(0, 200);
     text = `${text}\n[Llegó desde un anuncio${m.referral.source_type ? ` (${m.referral.source_type})` : ""}${ad ? `: ${ad}` : ""}]`;
   }
@@ -330,6 +332,7 @@ export async function processWebhook(body: any): Promise<void> {
       }
       for (const st of value.statuses ?? []) {
         messages.updateStatus(st.id, st.status);
+        if (st.pricing) recordPricing(st.id, st.pricing);
         if (st.status === "failed") console.warn(`[${tenant.id}] envío fallido a ${st.recipient_id}:`, JSON.stringify(st.errors));
       }
       for (const m of value.messages ?? []) {

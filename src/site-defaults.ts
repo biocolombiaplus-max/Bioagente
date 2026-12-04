@@ -42,6 +42,7 @@ export interface SiteSettings {
   cost_meta_rate_co: number;   // USD por mensaje de servicio en Colombia (desde el mensaje 1.001)
   cost_meta_rate_intl: number; // USD por mensaje de servicio en otros países
   cost_meta_free: number;      // mensajes de servicio gratis por número al mes
+  cost_meta_rate_marketing: number; // USD por plantilla de marketing (campañas)
 }
 
 export const DEFAULT_SITE: SiteSettings = {
@@ -83,8 +84,9 @@ export const DEFAULT_SITE: SiteSettings = {
   commission_sale: 50000,
   commission_renewal: 12000,
   cost_platform: 40000,
-  cost_meta_rate_co: 0.0009,
+  cost_meta_rate_co: 0.0008,
   cost_meta_rate_intl: 0.01,
   cost_meta_free: 1000,
+  cost_meta_rate_marketing: 0.0125,
 };
 

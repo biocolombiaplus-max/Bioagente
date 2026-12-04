@@ -341,6 +341,38 @@ test("aprendizaje: aprende de las respuestas del equipo y el asistente lo usa", 
   assert.equal(put.knowledge, "• Responde corto.");
 });
 
+test("consumo de WhatsApp: separa lo gratis (anuncio, celular) de lo que cobra Meta", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "consumo", name: "Tienda C", phone_number_id: "8891", access_token: "EAAG-k", provider: "gemini", knowledge: "Tenis $100.000" }) });
+  const post = (b: string) => fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  const wrap = (value: any, field = "messages") => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field, value: { metadata: { phone_number_id: "8891" }, ...value } }] }] });
+  // 1) Llega desde un anuncio Click-to-WhatsApp y responde el asistente
+  await post(wrap({ contacts: [{ wa_id: "573150000001", profile: { name: "Lu" } }],
+    messages: [{ id: "wamid.ad1", from: "573150000001", type: "text", text: { body: "Hola, vi el anuncio" }, referral: { source_type: "ad", headline: "Tenis" } }] }));
+  // 2) Cliente normal: responde el asistente
+  await post(wrap({ contacts: [{ wa_id: "573150000002", profile: { name: "Mo" } }], messages: [{ id: "wamid.n1", from: "573150000002", type: "text", text: { body: "Precio?" } }] }));
+  await wait(1500);
+  // 3) Alguien del equipo responde desde el celular (gratis)
+  await post(wrap({ message_echoes: [{ id: "wamid.app1", from: "8891", to: "573150000003", type: "text", text: { body: "Hola, soy Diany" } }] }, "smb_message_echoes"));
+  await wait(300);
+  const u = await (await adminFetch("/agency/clients/consumo/usage")).json();
+  assert.equal(u.inbound, 2);
+  assert.equal(u.bot, 2, "el asistente respondió los dos");
+  assert.equal(u.app, 1, "lo del celular se cuenta aparte");
+  assert.equal(u.free_ad, 1, "la respuesta al del anuncio es gratis");
+  assert.equal(u.service, 1, "solo una cuenta para el cupo de Meta");
+  assert.equal(u.meta_cost_usd, 0, "dentro del cupo de 1.000 no hay cobro");
+  // 4) Meta informa el cobro real en el estado del mensaje
+  const list = await (await adminFetch("/tenants/consumo/contacts")).json();
+  const normal = list.find((c: any) => c.wa_id === "573150000002");
+  const msgs = (await (await adminFetch(`/tenants/consumo/contacts/${normal.id}/messages`)).json()).messages;
+  const botMsg = msgs.find((m: any) => m.sender === "bot");
+  await post(wrap({ statuses: [{ id: botMsg.wa_message_id, status: "sent", recipient_id: "573150000002", pricing: { billable: true, pricing_model: "PMP", category: "service", type: "regular" } }] }));
+  await wait(200);
+  const u2 = await (await adminFetch("/agency/clients/consumo/usage")).json();
+  assert.equal(u2.service, 1);
+  assert.ok(Array.isArray(u2.tips));
+});
+
 test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {
   await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "zapatos", name: "Zapatos Z", phone_number_id: "7781", access_token: "EAAG-z", provider: "gemini" }) });
   const media = (id: string, type: "image" | "audio", n: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {

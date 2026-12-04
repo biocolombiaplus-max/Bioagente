@@ -2,6 +2,7 @@
  * Módulo de la agencia: facturación mensual de cada cliente, recibos, contratos,
  * suspensión automática por no pago, prospectos de la landing y ajustes del sitio.
  */
+import { whatsappUsage } from "./usage.js";
 import crypto from "node:crypto";
 import { aiUsage, db, tenants, type Tenant } from "./db.js";
 import { onClientPayment } from "./sellers.js";
@@ -424,6 +425,12 @@ export const webLeads = {
   setStatus: (id: number, status: string) => db.prepare("UPDATE web_leads SET status = ? WHERE id = ?").run(status, id),
 };
 
+/** Tarifas de Meta para un cliente según su país/moneda (configurables en el panel). */
+export function metaRates(st: ReturnType<typeof site.get>, b: { currency?: string | null }) {
+  const rateUsd = b.currency === "USD" ? st.cost_meta_rate_intl ?? 0.01 : st.cost_meta_rate_co ?? 0.0008;
+  return { freeTier: st.cost_meta_free ?? 1000, rateUsd, templateRateUsd: st.cost_meta_rate_marketing ?? 0.0125 };
+}
+
 /** Resumen de todos los clientes para el tablero de la agencia. */
 export function clientsOverview() {
   return tenants.list().map((t) => {
@@ -440,15 +447,13 @@ export function clientsOverview() {
     const st = site.get();
     const plan = st.plans.find((p) => p.name === b.plan);
     const ready = !!(t.phone_number_id && t.access_token_enc);
-    // Mensajes de servicio del mes (respuestas del asistente o del equipo desde el panel; sin plantillas ni los enviados desde el celular)
-    const monthStart = today().slice(0, 7) + "-01 05:00:00"; // medianoche de Bogotá en UTC
-    const service = (db.prepare(
-      "SELECT COUNT(*) n FROM messages WHERE tenant_id = ? AND direction = 'out' AND type != 'template' AND COALESCE(status,'') NOT IN ('app','failed') AND created_at >= ?",
-    ).get(t.id, monthStart) as { n: number }).n;
-    const billable = Math.max(0, service - (st.cost_meta_free ?? 1000));
-    const metaRate = b.currency === "USD" ? st.cost_meta_rate_intl ?? 0.01 : st.cost_meta_rate_co ?? 0.0009;
-    const meta_cost_cop = b.meta_paid_by === "agencia" ? Math.round(billable * metaRate * config.usdToCop) : 0;
-    const platform_cost_cop = ready ? b.platform_cost ?? st.cost_platform ?? 0 : 0;
+    // WhatsApp del mes: Meta cobra solo lo enviado por la API (no lo que el equipo envía desde el celular ni lo de anuncios)
+    const wu = whatsappUsage(t.id, metaRates(st, b));
+    const service = wu.service;
+    const billable = wu.billable_service + wu.billable_templates;
+    const meta_cost_cop = b.meta_paid_by === "agencia" ? Math.round(wu.meta_cost_usd * config.usdToCop) : 0;
+    // Plataforma: solo los números conectados por Kapso pagan plataforma (conexión directa con Meta = $0), salvo valor propio del cliente
+    const platform_cost_cop = ready ? b.platform_cost ?? (t.connected_via === "kapso" ? st.cost_platform ?? 0 : 0) : 0;
     const commission_cop = b.seller_id ? st.commission_renewal ?? 0 : 0;
     const revenue_cop = priceNow(b) * (b.currency === "USD" ? config.usdToCop : 1);
     return {
@@ -461,6 +466,8 @@ export function clientsOverview() {
         meta_billable: billable,
         meta_cost_cop,
         meta_paid_by: b.meta_paid_by,
+        meta_cost_usd: wu.meta_cost_usd,
+        whatsapp: wu,
         platform_cost_cop,
         commission_cop,
         revenue_cop,
