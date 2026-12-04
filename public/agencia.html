@@ -206,6 +206,8 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 <script>
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Fechas de la base (UTC) mostradas en hora de Bogotá
+const hb = (s) => { if (!s) return ""; const d = new Date(String(s).replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(String(s)) ? "" : "Z")); return isNaN(d) ? String(s) : d.toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); };
 const cop = (n) => "$" + Math.round(n || 0).toLocaleString("es-CO");
 const money = (n, cur) => (cur === "USD" ? "US$" + Math.round(n || 0).toLocaleString("en-US") : cop(n));
 let KEY = ""; try { KEY = localStorage.getItem("bioKey") || ""; } catch {}
@@ -591,7 +593,7 @@ async function renderTab(c, tab) {
     body.innerHTML = `<div class="help">El contrato se genera con los datos y el plan del cliente. Envíale el enlace por WhatsApp: lo lee, lo acepta electrónicamente (nombre, documento, fecha, hora e IP quedan registrados) y puede descargarlo en PDF.</div>
       <p><button id="genC">Generar contrato nuevo</button></p>
       <div class="card scroll"><table><thead><tr><th>Emitido</th><th>Estado</th><th></th></tr></thead><tbody>
-      ${list.map((k) => `<tr><td>${esc(k.created_at)}</td><td>${k.accepted_at ? `<span class="pill p-ok">✓ Aceptado por ${esc(k.accepted_name)} · ${esc(k.accepted_at)}</span>` : '<span class="pill p-info">Pendiente de aceptación</span>'}</td>
+      ${list.map((k) => `<tr><td>${esc(hb(k.created_at))}</td><td>${k.accepted_at ? `<span class="pill p-ok">✓ Aceptado por ${esc(k.accepted_name)} · ${esc(hb(k.accepted_at))}</span>` : '<span class="pill p-info">Pendiente de aceptación</span>'}</td>
         <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-c="${esc(k.token)}">Enviar por WhatsApp</button><a class="btn ghost sm" href="/c/${esc(k.token)}" target="_blank">Ver</a></div></td></tr>`).join("") || `<tr><td colspan="3" class="muted">Sin contratos.</td></tr>`}</tbody></table></div>`;
     body.querySelectorAll("[data-c]").forEach((btn) => btn.onclick = () => wa(b.contact_phone, contractText(c, { token: btn.dataset.c })));
     $("#genC").onclick = async () => { const k = await post(`/agency/clients/${c.id}/contracts`); await refresh(); openClient(c.id, "contract");
@@ -667,7 +669,7 @@ async function renderTab(c, tab) {
       $("#learnBody").classList.remove("muted");
       $("#learnBody").innerHTML = `<div class="row" style="align-items:center"><label style="display:flex;gap:.4rem;align-items:center;margin:0"><input type="checkbox" id="lOn" ${L.enabled ? "checked" : ""} style="width:auto"> Aprender automáticamente cada ${L.every_hours} horas</label>
           <button type="button" id="lRun">🧠 Aprender ahora</button></div>
-        <p class="muted" style="font-size:.85rem;margin:.5rem 0">${L.learned_at ? `Última revisión: <b>${esc(L.learned_at.slice(0, 16))}</b> (UTC)${L.summary ? " · " + esc(L.summary) : ""}` : "Aún no ha revisado conversaciones."} · ${L.human_messages} respuestas del equipo registradas.</p>
+        <p class="muted" style="font-size:.85rem;margin:.5rem 0">${L.learned_at ? `Última revisión: <b>${esc(hb(L.learned_at))}</b>${L.summary ? " · " + esc(L.summary) : ""}` : "Aún no ha revisado conversaciones."} · ${L.human_messages} respuestas del equipo registradas.</p>
         <label>Lo que aprendió (puedes corregirlo o borrar lo que no quieras que use)</label>
         <textarea id="lText" style="min-height:220px" placeholder="Aquí aparecerá lo que aprenda: tono y estilo, respuestas frecuentes, precios y condiciones según el equipo, cómo cierra ventas…">${esc(L.knowledge)}</textarea>
         <p class="row" style="margin-top:.5rem"><button type="button" id="lSave">Guardar cambios</button><button type="button" class="ghost" id="lClear">🗑 Borrar lo aprendido</button></p>
@@ -799,7 +801,7 @@ async function openSeller(id) {
 // ----- Prospectos -----
 async function loadLeads() {
   const leads = await api("/agency/leads");
-  $("#leadRows").innerHTML = leads.map((l) => `<tr><td>${esc(l.created_at)}</td><td><b>${esc(l.name)}</b></td>
+  $("#leadRows").innerHTML = leads.map((l) => `<tr><td>${esc(hb(l.created_at))}</td><td><b>${esc(l.name)}</b></td>
     <td><button class="wa sm" data-lead="${l.id}">${esc(l.phone)}</button></td><td>${esc(l.company)}<br><small class="muted">${esc(l.sector)}${l.country ? " · " + esc(l.country) : ""}</small>${l.ref_code ? `<br><span class="pill p-info">🏷️ ${esc(l.ref_code)}${SELLERS.find((s) => s.code === l.ref_code) ? " · " + esc(SELLERS.find((s) => s.code === l.ref_code).name.split(" ")[0]) : ""}</span>` : ""}</td><td style="max-width:320px">${esc(l.message)}</td>
     <td><button class="ghost sm" data-prop-lead="${l.id}" style="margin-bottom:.3rem">📄 Propuesta</button><br><select data-ls="${l.id}">${["nuevo", "contactado", "demo agendada", "cliente", "descartado"].map((s) => `<option ${s === l.status ? "selected" : ""}>${s}</option>`).join("")}</select></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Aún no llegan prospectos desde la landing.</td></tr>`;
   $("#leadRows").querySelectorAll("[data-lead]").forEach((b) => b.onclick = () => { const l = leads.find((x) => String(x.id) === b.dataset.lead); wa(l.phone, `Hola ${l.name} 👋, te escribo de ${SITE.agency_name}. Vimos tu interés en el agente de WhatsApp con IA${l.company ? " para " + l.company : ""}. ¿Te muestro cómo funcionaría en tu negocio?`); });

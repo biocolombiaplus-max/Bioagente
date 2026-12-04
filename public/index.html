@@ -114,6 +114,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Fechas de la base (UTC) mostradas en hora de Bogotá
+const hb = (s) => { if (!s) return ""; const d = new Date(String(s).replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(String(s)) ? "" : "Z")); return isNaN(d) ? String(s) : d.toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); };
 let KEY = ""; try { KEY = localStorage.getItem("bioKey") || ""; } catch {}
 let ROLE = null, TENANT = null, CONTACT = null, pollTimer = null;
 
@@ -207,12 +209,12 @@ async function refresh() {
   // Estado del asistente: aviso claro si la IA o WhatsApp están fallando
   const ai = s.ai || {};
   $("#aiAlert").innerHTML = !ai.active ? `<div class="aialert"><span>⏸️ <b>El asistente de ${esc(TENANT.name)} está suspendido</b> (pago vencido o pausado desde el panel de agencia). Mientras tanto no responde.</span></div>`
-    : ai.failing ? `<div class="aialert"><span>⚠️ <b>El asistente no está pudiendo responder.</b> ${esc(ai.error)}<br><small>Último fallo: ${esc(ai.error_at)} · Los chats afectados aparecen en “Requieren humano”.</small></span><button id="aiTest2">🧪 Probar de nuevo</button></div>` : "";
+    : ai.failing ? `<div class="aialert"><span>⚠️ <b>El asistente no está pudiendo responder.</b> ${esc(ai.error)}<br><small>Último fallo: ${esc(hb(ai.error_at))} · Los chats afectados aparecen en “Requieren humano”.</small></span><button id="aiTest2">🧪 Probar de nuevo</button></div>` : "";
   $("#aiOk").textContent = ai.ok_at && !ai.failing ? `✅ IA funcionando · última respuesta ${ai.ok_at}` : "";
   if ($("#aiTest2")) $("#aiTest2").onclick = aiTest;
   CL = cl; renderList();
   $("#appts").innerHTML = ap.map((a) => `<tr><td>${a.id}</td><td>${esc(a.patient_name)}<br><small class="muted">${esc(a.document_id)}</small></td><td>${esc(a.service)}</td><td>${esc(a.preferred_date)}</td><td>+${esc(a.wa_id)}</td><td>${esc(a.notes)}</td><td><select data-a="${a.id}">${["pendiente", "confirmada", "atendida", "cancelada"].map((o) => `<option ${o === a.status ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("") || '<tr><td colspan="7" class="muted">Sin solicitudes.</td></tr>';
-  $("#handoffs").innerHTML = ho.map((h) => `<tr><td>${h.urgent ? '<span class="tag" style="background:var(--danger);color:#fff">URGENTE</span> ' : ""}${esc(h.name || "+" + h.wa_id)}</td><td>${esc(h.reason)}</td><td>${esc(h.created_at)}</td><td><button class="ghost" data-open="${h.contact_id}">Abrir chat</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nada pendiente 🎉</td></tr>';
+  $("#handoffs").innerHTML = ho.map((h) => `<tr><td>${h.urgent ? '<span class="tag" style="background:var(--danger);color:#fff">URGENTE</span> ' : ""}${esc(h.name || "+" + h.wa_id)}</td><td>${esc(h.reason)}</td><td>${esc(hb(h.created_at))}</td><td><button class="ghost" data-open="${h.contact_id}">Abrir chat</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nada pendiente 🎉</td></tr>';
   if (CONTACT) openChat(CONTACT, true);
 }
 
@@ -227,7 +229,7 @@ async function openChat(cid, silent) {
   tb.onclick = async () => { const r = await api(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { method: "POST", body: JSON.stringify({ paused: !c.bot_paused }) }); refresh(); if (r.replying) setTimeout(refresh, 6000); };
   $("#sendForm").classList.toggle("hide", !r.window_open);
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  const html = r.messages.map((m) => `<div class="b ${m.direction} ${m.sender === "human" ? "human" : ""}">${mediaHtml(m)}${m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : esc(m.body.replace(/^\[(Imagen enviada|Video enviado|Nota de voz)\]\s*/, ""))}<small>${m.sender === "bot" ? "IA" : m.sender === "human" ? "Asesor" : m.sender === "system" ? "Sistema" : ""} · ${esc(m.created_at)} ${m.status ? "· " + esc(m.status) : ""}</small></div>`).join("");
+  const html = r.messages.map((m) => `<div class="b ${m.direction} ${m.sender === "human" ? "human" : ""}">${mediaHtml(m)}${m.media_id && /^\[(Imagen enviada|Nota de voz|Video enviado|Sticker)\]\s*$/.test(m.body) ? "" : esc(m.body.replace(/^\[(Imagen enviada|Video enviado|Nota de voz)\]\s*/, ""))}<small>${m.sender === "bot" ? "IA" : m.sender === "human" ? "Asesor" : m.sender === "system" ? "Sistema" : ""} · ${esc(hb(m.created_at))} ${m.status ? "· " + esc(m.status) : ""}</small></div>`).join("");
   if (box.__html !== html || box.__cid !== cid) { box.__html = html; box.__cid = cid; box.innerHTML = html; hydrateMedia(box); }
   if (!silent || atBottom) box.scrollTop = box.scrollHeight;
   aiSuggest(c, r);
