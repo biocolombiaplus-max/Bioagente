@@ -322,11 +322,15 @@ const flagImg = (cc) => ["CO", "VE", "EC", "MX"].includes(cc) ? `<img src="/asse
 /** Cómo pagar según el país del cliente. */
 const paymentFor = (b) => (SITE?.["payment_" + countryOf(b).toLowerCase()] || "").trim() || SITE?.payment_instructions || "";
 function reminderText(c) {
-  const b = c.billing, late = ["en_gracia", "suspendido"].includes(c.billing_status.status);
-  return `Hola ${b.contact_name || c.name} 👋\n\n` + (late
-    ? `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* venció el ${fdate(b.next_due_date)}. ${c.billing_status.status === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para evitar la suspensión del servicio, por favor realiza el pago lo antes posible."}`
-    : `Te recordamos que la mensualidad de tu agente de WhatsApp con IA (Plan ${b.plan}) por *${money(b.price_now ?? b.monthly_price, b.currency)}* vence el *${fdate(b.next_due_date)}*.`) +
-    `\n\n💳 *Cómo pagar:*\n${paymentFor(b)}\n\nEnvíanos el comprobante por aquí 🙌\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
+  const b = c.billing, st = c.billing_status.status, late = ["en_gracia", "suspendido"].includes(st);
+  const name = String(b.contact_name || c.name).trim().split(/\s+/)[0];
+  const pay = paymentFor(b).replace(/\s*Env[ií]a(nos)? el comprobante[^\n]*$/i, "").trim(); // el cierre ya lo pide
+  return `Hola ${name} 👋\n\n` + (late
+    ? `Te recordamos que la mensualidad de tu *Agente de WhatsApp con IA* (Plan ${b.plan}) venció el *${fdate(b.next_due_date)}*. ${st === "suspendido" ? "El servicio está suspendido y se reactiva apenas registremos tu pago." : "Para que tu asistente siga atendiendo sin interrupciones, por favor realiza el pago lo antes posible."}`
+    : `Te recordamos que la mensualidad de tu *Agente de WhatsApp con IA* (Plan ${b.plan}) vence el *${fdate(b.next_due_date)}*.`) +
+    `\n\n💰 *Valor:* ${money(b.price_now ?? b.monthly_price, b.currency)}` +
+    (pay ? `\n\n💳 *Cómo pagar*\n${pay}` : "") +
+    `\n\n📸 Envíanos el comprobante por aquí y te enviamos tu recibo.\n\n¡Gracias por confiar en ${SITE?.agency_name || "nosotros"}! 💚`;
 }
 const receiptText = (c, p) => `Hola ${c.billing.contact_name || c.name} 👋\n\nRecibimos tu pago de *${money(p.amount, p.currency)}*. ¡Muchas gracias! 🙌\n\n🧾 Tu recibo ${p.number}: ${location.origin}/r/${p.token}\n📅 Próximo cobro: ${fdate(p.period_to || c.billing.next_due_date)}\n\n${SITE?.agency_name || ""}`;
 const contractText = (c, k) => `Hola ${c.billing.contact_name || c.name} 👋\n\nTe comparto el contrato del servicio de agente de WhatsApp con IA para tu revisión y *aceptación electrónica*:\n${location.origin}/c/${k.token}\n\nCualquier duda me escribes. ¡Gracias!`;
@@ -835,7 +839,7 @@ function renderSite() {
     <h3 style="margin:1.2rem 0 .2rem">💳 Cómo pagar según el país del cliente</h3>
     <p class="muted" style="margin:0 0 .4rem;font-size:.85rem">Salen en los recordatorios de cobro, en las propuestas y en los mensajes de las vendedoras. El país se toma del código del WhatsApp del cliente (+57, +58, +593, +52).</p>
     <div class="grid2">
-    ${field("payment_co", "🇨🇴 Colombia", s.payment_co, "area", 'style="min-height:90px" placeholder="Ej: Llave Bre-B @… a nombre de … C.C. …"')}
+    ${field("payment_co", "🇨🇴 Colombia", s.payment_co, "area", 'style="min-height:90px" placeholder="🔑 *Llave Bre-B:* @…&#10;👤 *A nombre de:* …&#10;🏦 Puedes pagar desde cualquier banco o billetera de Colombia."')}
     ${field("payment_ve", "🇻🇪 Venezuela", s.payment_ve, "area", 'style="min-height:90px" placeholder="Ej: Zinli … · Binance ID …"')}
     ${field("payment_ec", "🇪🇨 Ecuador", s.payment_ec, "area", 'style="min-height:90px" placeholder="Ej: tarjeta de débito o crédito…"')}
     ${field("payment_mx", "🇲🇽 México", s.payment_mx, "area", 'style="min-height:90px" placeholder="Vacío = instrucciones generales"')}</div></div>

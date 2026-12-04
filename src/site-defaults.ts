@@ -52,7 +52,7 @@ export const DEFAULT_SITE: SiteSettings = {
   agency_city: "Colombia",
   agency_whatsapp: "573505457420", // WhatsApp de ventas de Bioagente (Colombia)
   agency_email: "",
-  payment_instructions: "Transferencia o Nequi a nombre de la agencia. Envía el comprobante por WhatsApp.",
+  payment_instructions: "Transferencia o Nequi a nombre de la agencia.",
   payment_co: "",
   payment_ve: "",
   payment_ec: "",
