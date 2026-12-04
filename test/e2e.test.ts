@@ -54,6 +54,15 @@ function startMock(): Promise<number> {
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ respuestas: ["¡Hola! Sí tenemos ese modelo 👟", "Claro, ¿qué talla buscas?", "¿Te lo separo para hoy?"] }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 20 } }));
       }
       const hadTool = body.contents.some((c: any) => c.parts?.some((p: any) => p.functionResponse));
+      const convo = JSON.stringify(body.contents ?? "");
+      if (convo.includes("negros en talla 40")) {
+        const parts = hadTool ? [{ text: "Déjame confirmarlo con el equipo y en breve te escribimos 💕" }]
+          : [{ functionCall: { id: "fc_l", name: "etiquetar_conversacion", args: { etiqueta: "disponibilidad", detalle: "Confirmar tenis negros talla 40" } }, thoughtSignature: "c2ln" }];
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
+      }
+      if (convo.includes("sandalia dorada")) {
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "¡Qué linda elección! En un momento una de nuestras asesoras te confirma si queda en tu talla ✨" }] }, finishReason: "STOP" }] }));
+      }
       const parts = hadTool
         ? [{ text: "¡Perfecto Luis! Tu solicitud de glicemia quedó registrada ✅" }]
         : [{ functionCall: { id: "fc_1", name: "solicitar_cita", args: { nombre_paciente: "Luis Gómez", servicio: "Glicemia", fecha_preferida: "viernes" } }, thoughtSignature: "c2ln" }];
@@ -166,7 +175,7 @@ test("cliente con Gemini (motor predeterminado): herramienta + respuesta + thoug
   assert.equal(geminiCalls[0].key, "gem-test");
   assert.match(geminiCalls[0].url, /gemini-3\.5-flash:generateContent/);
   assert.ok(JSON.stringify(geminiCalls[0].body.systemInstruction).includes("IPS Gemini"));
-  assert.equal(geminiCalls[0].body.tools[0].functionDeclarations.length, 5);
+  assert.equal(geminiCalls[0].body.tools[0].functionDeclarations.length, 6);
   const modelTurn = geminiCalls[1].body.contents.find((c: any) => c.role === "model");
   assert.equal(modelTurn.parts[0].thoughtSignature, "c2ln", "se devuelve la firma de pensamiento intacta");
 
@@ -432,6 +441,44 @@ test("embudo CRM y seguimiento: califica con IA, mueve etapas y reengancha una s
   assert.equal((await adminFetch("/tenants/embudo/behavior", { method: "PUT", body: JSON.stringify({ followup_minutes: 5 }) })).status, 400);
   const bh = await (await adminFetch("/tenants/embudo/behavior", { method: "PUT", body: JSON.stringify({ followup_enabled: false, followup_minutes: 120 }) })).json();
   assert.equal(bh.followup_enabled, 0); assert.equal(bh.followup_minutes, 120);
+});
+
+test("etiquetas de atención: la IA y la red de seguridad etiquetan, se alerta al equipo y se quitan al responder", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "etiq", name: "Tienda L", phone_number_id: "8894", access_token: "EAAG-l", provider: "gemini", knowledge: "Tenis $100.000" }) });
+  const al = await (await adminFetch("/tenants/etiq/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "300 111 2233, +57 315 444 5566" }) })).json();
+  assert.equal(al.alert_phones, "573001112233, 573154445566");
+  const msg = (id: string, from: string, body: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "8894" }, contacts: [{ wa_id: from, profile: { name: "Lu" } }], messages: [{ id, from, type: "text", text: { body } }] } }] }] });
+  const g0 = graphCalls.length;
+  for (const b of [msg("wamid.lab1", "573150000031", "Tienen los negros en talla 40?"), msg("wamid.lab2", "573150000032", "Me gusta la sandalia dorada")]) {
+    await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  }
+  await wait(1800);
+  const list = await (await adminFetch("/tenants/etiq/contacts")).json();
+  const a = list.find((c: any) => c.wa_id === "573150000031"), b = list.find((c: any) => c.wa_id === "573150000032");
+  assert.equal(a.labels, "disponibilidad", "la IA etiquetó con la herramienta");
+  assert.equal(b.labels, "asesora", "la red de seguridad detectó la promesa de una asesora");
+  assert.equal(a.bot_paused, 0, "etiquetar no pausa el asistente");
+  // Alerta por WhatsApp a los dos números del equipo con enlace al chat
+  const alerts = graphCalls.slice(g0).filter((c: any) => ["573001112233", "573154445566"].includes(c.body?.to));
+  assert.equal(alerts.length, 4, "2 etiquetas × 2 números");
+  assert.ok(alerts.some((c: any) => c.body.text.body.includes("Confirmar tenis negros talla 40") && c.body.text.body.includes("wa.me/573150000031")));
+  const lab = await (await adminFetch("/tenants/etiq/labels")).json();
+  assert.equal(lab.chats.length, 2);
+  // Manual: agregar pedido y quitar
+  const m = await (await adminFetch(`/tenants/etiq/contacts/${a.id}/labels`, { method: "POST", body: JSON.stringify({ label: "pedido", note: "2 pares" }) })).json();
+  assert.deepEqual(m.labels.map((l: any) => l.label).sort(), ["disponibilidad", "pedido"]);
+  // La asesora responde desde el celular: se quitan las de atención, el pedido queda
+  const echo = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "smb_message_echoes", value: { metadata: { phone_number_id: "8894" },
+    message_echoes: [{ id: "wamid.labecho", from: "8894", to: "573150000031", type: "text", text: { body: "Sí hay en talla 40 😊" } }] } }] }] });
+  { const { default: Database } = await import("better-sqlite3"); const db = new Database(DB); db.prepare("UPDATE messages SET created_at = datetime('now','-5 minutes') WHERE contact_id = ?").run(a.id); db.close(); } // no es el saludo automático
+  await fetch(base + "/webhook", { method: "POST", body: echo, headers: { "x-hub-signature-256": sign(echo) } });
+  await wait(300);
+  const after = (await (await adminFetch(`/tenants/etiq/contacts/${a.id}/messages`)).json()).labels.map((l: any) => l.label);
+  assert.deepEqual(after, ["pedido"]);
+  // Venta cerrada: se quita el pedido
+  await adminFetch(`/tenants/etiq/contacts/${a.id}/crm`, { method: "PATCH", body: JSON.stringify({ stage: "ganado" }) });
+  assert.equal((await (await adminFetch(`/tenants/etiq/contacts/${a.id}/messages`)).json()).labels.length, 0);
 });
 
 test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {

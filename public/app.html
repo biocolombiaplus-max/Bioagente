@@ -119,6 +119,10 @@ button{cursor:pointer;border:0;background:none}
 .card .t{font-weight:600}.card .s{color:var(--muted);font-size:.85rem;margin-top:3px}
 .card .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .pill{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--chip);color:var(--muted)}
+.lb{display:inline-flex;align-items:center;gap:3px;font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:10px;color:var(--lc);background:color-mix(in srgb,var(--lc) 15%,transparent);white-space:nowrap}
+.lb button{all:unset;cursor:pointer;padding:0 2px;font-size:.85rem}.lbs{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.labelbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line,rgba(0,0,0,.08));font-size:.8rem}.labelbar select{font-size:.78rem;padding:2px 6px;border-radius:8px;width:auto}
+.labelbar .nt{opacity:.85}
 .pill.ok{background:var(--chipon);color:var(--chiponk)}.pill.wait{background:var(--warn);color:var(--warnk)}.pill.bad{background:#ffe2e8;color:var(--danger)}
 .btn{display:inline-flex;align-items:center;gap:6px;border-radius:18px;padding:8px 14px;font-weight:600;font-size:.86rem;background:var(--send);color:#fff}
 .btn.ghost{background:var(--chip);color:var(--ink)}
@@ -171,7 +175,7 @@ textarea.inp{min-height:90px;resize:vertical}
     <div id="v-chats" style="display:flex;flex-direction:column;flex:1;min-height:0">
       <div class="search"><input id="q" placeholder="Buscar un chat o número"></div>
       <div class="chips" id="filters">
-        <button data-f="all" class="on">Todos</button><button data-f="unread">No leídos</button><button data-f="att">Requieren atención</button><button data-f="ai">🤖 IA atendiendo</button><button data-f="me">👤 Tú atiendes</button>
+        <button data-f="all" class="on">Todos</button><button data-f="lab">🏷️ Atender <span id="cntLab"></span></button><button data-f="unread">No leídos</button><button data-f="att">Requieren atención</button><button data-f="ai">🤖 IA atendiendo</button><button data-f="me">👤 Tú atiendes</button>
       </div>
       <div class="install hide" id="installTip"><span>📲 <b>Instala la app</b> en tu celular para recibir y responder tus chats como en WhatsApp.</span><button type="button" id="installGo">Instalar</button><button type="button" class="x" id="installX" aria-label="Cerrar">✕</button></div>
       <div class="list" id="list"></div>
@@ -191,6 +195,7 @@ textarea.inp{min-height:90px;resize:vertical}
         <div class="who"><b id="cName"></b><small id="cSub"></small></div>
       </div>
       <div class="banner" id="banner"></div>
+      <div class="labelbar hide" id="labelBar"></div>
       <div class="msgs" id="msgs"></div>
       <div id="qrPop" class="qrpop hide"></div>
       <div class="ai-bar hide" id="aiBar"><div class="hd"><span>✨ Respuestas sugeridas por la IA</span><button type="button" id="aiMore">↻ Otras</button></div><div class="ai-chips" id="aiChips"></div></div>
@@ -285,6 +290,19 @@ function selectTenant(t) {
   showWelcome(); refresh(); loadAppts();
 }
 
+// ---------- Etiquetas de atención ----------
+const LABELS = { disponibilidad: ["🔎", "Confirmar disponibilidad", "#ea580c"], asesora: ["🙋", "Asesora debe contactar", "#7c3aed"], duda_pedido: ["❓", "Duda para cerrar pedido", "#dc2626"], pedido: ["🛒", "Pedido confirmado", "#16a34a"] };
+const labelIds = (c) => String(c.labels || "").split(",").filter((x) => LABELS[x]);
+const lbHtml = (id, x) => { const [e, t, col] = LABELS[id]; return `<span class="lb" style="--lc:${col}">${e} ${esc(t)}${x ? `<button type="button" data-unlabel="${id}" aria-label="Marcar como atendida">✕</button>` : ""}</span>`; };
+function renderLabelBar(c, list) {
+  const bar = $("#labelBar"); bar.classList.remove("hide");
+  const free = Object.keys(LABELS).filter((id) => !list.some((l) => l.label === id));
+  bar.innerHTML = list.map((l) => lbHtml(l.label, true) + (l.note ? `<span class="nt">${esc(l.note)}</span>` : "")).join("")
+    + (free.length ? `<select id="addLabel"><option value="">🏷️ Etiquetar…</option>${free.map((id) => `<option value="${id}">${LABELS[id][0]} ${LABELS[id][1]}</option>`).join("")}</select>` : "");
+  bar.onclick = async (e) => { const b = e.target.closest("[data-unlabel]"); if (!b) return; const r = await api(`/tenants/${TENANT.id}/contacts/${c.id}/labels/${b.dataset.unlabel}`, { method: "DELETE" }); toast("✓ Marcada como atendida"); renderLabelBar(c, r.labels); refresh(); };
+  const sel = $("#addLabel"); if (sel) sel.onchange = async () => { if (!sel.value) return; const r = await post(`/tenants/${TENANT.id}/contacts/${c.id}/labels`, { label: sel.value }); renderLabelBar(c, r.labels); refresh(); };
+}
+
 // ---------- Lista de chats ----------
 const isUnread = (c) => c.last_dir === "in" && c.last_id > (seen[c.id] || 0);
 function rowState(c) { return c.open_handoffs ? "att" : c.bot_paused ? "me" : "ai"; }
@@ -295,6 +313,8 @@ function renderList() {
   if (FILTER === "att") rows = rows.filter((c) => c.open_handoffs);
   if (FILTER === "ai") rows = rows.filter((c) => !c.bot_paused);
   if (FILTER === "me") rows = rows.filter((c) => c.bot_paused);
+  if (FILTER === "lab") rows = rows.filter((c) => labelIds(c).length);
+  const nl = CONTACTS.filter((c) => labelIds(c).length).length; $("#cntLab").textContent = nl ? `(${nl})` : "";
   const unread = CONTACTS.filter(isUnread).length, att = CONTACTS.filter((c) => c.open_handoffs).length;
   $("#cntChats").textContent = unread; $("#cntChats").classList.toggle("hide", !unread);
   $("#cntAtt").textContent = att; $("#cntAtt").classList.toggle("hide", !att);
@@ -307,7 +327,7 @@ function renderList() {
       <div class="av" style="background:${avColor(c.wa_id)}">${esc(initials(name))}</div>
       <div class="mid"><div class="l1"><span class="nm">${esc(name)}</span><span class="tm">${c.last_at ? timeLabel(c.last_at) : ""}</span></div>
       <div class="l2"><span class="pv">${prefix}${esc(String(c.last_message || "").replace(/[*_~]/g, ""))}</span>
-        ${st === "att" ? '<span class="tag h">Atención</span>' : st === "me" ? '<span class="tag t">Tú</span>' : ""}${un ? '<span class="dot">1</span>' : ""}</div></div></div>`;
+        ${st === "att" ? '<span class="tag h">Atención</span>' : st === "me" ? '<span class="tag t">Tú</span>' : ""}${un ? '<span class="dot">1</span>' : ""}</div>${labelIds(c).length ? `<div class="lbs">${labelIds(c).map((id) => lbHtml(id)).join("")}</div>` : ""}</div></div>`;
   }).join("") || `<div class="empty"><b>${CONTACTS.length ? "Sin resultados" : "Aún no hay conversaciones"}</b>${CONTACTS.length ? "Prueba otro filtro." : "Cuando tus clientes escriban a tu WhatsApp, aparecerán aquí y el asistente les responderá."}</div>`;
 }
 $("#list").onclick = (e) => { const r = e.target.closest(".row"); if (r) openChat(Number(r.dataset.c)); };
@@ -331,6 +351,7 @@ async function openChat(cid, silent) {
     ? `<span>${att ? "⚠️ <b>Este cliente pidió hablar con una persona.</b> " : ""}👤 Tú estás atendiendo este chat. El asistente está en pausa.</span><button id="toggleBot">Devolver al asistente</button>`
     : `<span>🤖 El asistente de IA está respondiendo este chat.</span><button id="toggleBot">Tomar chat</button>`;
   $("#toggleBot").onclick = async () => { const r = await post(`/tenants/${TENANT.id}/contacts/${cid}/pause`, { paused: !c.bot_paused }); toast(c.bot_paused ? (r.replying ? "🤖 El asistente retoma y ya le está respondiendo" : "🤖 El asistente vuelve a responder") : "👤 Ahora atiendes tú"); refresh(); openChat(cid, true); if (r.replying) setTimeout(() => OPEN === cid && openChat(cid, true), 6000); };
+  if (!silent || document.activeElement !== $("#addLabel")) renderLabelBar(c, r.labels || []);
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   let html = "", lastDay = "", lastSide = "";
   for (const m of r.messages) {

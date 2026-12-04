@@ -28,6 +28,8 @@ function buildHistory(contactId: number): ChatTurn[] {
 export interface AgentResult {
   reply: string | null; // texto a enviar (null si ya se envió algo interactivo o no hay nada)
   handedOff: boolean;
+  labeled?: boolean;
+  sentText?: string;
 }
 
 /**
@@ -87,5 +89,5 @@ export async function runAgent(tenant: Tenant, contact: Contact, attachments: At
     state,
   });
   // Si ya se enviaron botones (con su texto), no se manda otro mensaje aparte: cada mensaje enviado cuenta para el cobro de Meta
-  return { reply: state.sentInteractive ? null : reply, handedOff: state.handedOff };
+  return { reply: state.sentInteractive ? null : reply, handedOff: state.handedOff, labeled: state.labeled, sentText: state.sentText };
 }

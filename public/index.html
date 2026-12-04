@@ -72,6 +72,12 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
 .crmbox{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;font-size:.8rem}.crmbox select{width:auto;padding:.25rem .4rem;font-size:.8rem}
 .crmsum{padding:.45rem 1rem;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--muted);background:var(--bg)}
 .fset{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}.fset select{width:auto;padding:.3rem .5rem}
+/* ---------- Etiquetas ---------- */
+.lb{display:inline-flex;align-items:center;gap:.25rem;font-size:.7rem;font-weight:700;padding:.08rem .45rem;border-radius:99px;color:var(--lc);background:color-mix(in srgb,var(--lc) 14%,transparent);border:1px solid color-mix(in srgb,var(--lc) 40%,transparent);white-space:nowrap}
+.lb button{all:unset;cursor:pointer;font-size:.8rem;line-height:1;padding:0 .1rem;opacity:.7}.lb button:hover{opacity:1}
+.item .lbs{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.25rem}.dc .lbs{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.3rem}
+.chatlabels{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;padding:.45rem 1rem;border-bottom:1px solid var(--line)}.chatlabels select{width:auto;padding:.2rem .4rem;font-size:.78rem}
+.lnote{font-size:.78rem;color:var(--ink);background:var(--bg);border-radius:8px;padding:.15rem .5rem}
 </style>
 </head>
 <body>
@@ -109,12 +115,13 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
   <section id="t-inbox" class="inbox">
     <div class="card list" style="display:flex;flex-direction:column">
       <div class="lsearch"><input id="cq" type="search" placeholder="🔎 Buscar nombre, número o mensaje…" autocomplete="off">
-        <div class="lfil" id="cfil"><button data-f="all" class="on">Todos</button><button data-f="wait">⏳ Sin responder</button><button data-f="ai">🤖 IA</button><button data-f="me">👤 Humano</button></div></div>
+        <div class="lfil" id="cfil"><button data-f="all" class="on">Todos</button><button data-f="wait">⏳ Sin responder</button><button data-f="ai">🤖 IA</button><button data-f="me">👤 Humano</button><button data-f="lab">🏷️ Atender</button></div></div>
       <div id="clist" style="overflow:auto;flex:1"></div>
     </div>
     <div class="card chat">
       <div class="chat-h"><b id="chatName">Selecciona una conversación</b><span id="chatTag"></span><span class="crmbox hide" id="chatCrm"></span><div class="spacer"></div>
         <button class="ghost hide" id="toggleBot"></button><button class="ghost resume" id="resumeAll" title="Devolver al asistente todos los chats en pausa">🤖 Todos al bot</button></div>
+      <div class="chatlabels hide" id="chatLabels"></div>
       <div class="crmsum hide" id="chatSum"></div>
       <div class="msgs" id="msgs"></div>
       <div class="aibar hide" id="aiBar"><div class="aihd"><span>✨ Respuestas sugeridas por la IA</span><button type="button" class="ghost" id="aiMore">↻ Otras</button></div><div class="aichips" id="aiChips"></div></div>
@@ -136,6 +143,13 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
       <select id="fOn"><option value="1">Activado</option><option value="0">Apagado</option></select>
       <select id="fMin"><option value="30">a los 30 min</option><option value="60">a la 1 hora</option><option value="120">a las 2 horas</option><option value="180">a las 3 horas</option><option value="360">a las 6 horas</option></select>
       <span>· 🤖 <b>La IA califica y mueve de etapa</b></span><select id="fAuto"><option value="1">Sí</option><option value="0">No, solo yo</option></select>
+    </div>
+    <div class="fset card" style="padding:.55rem .8rem;margin-bottom:.8rem">
+      <span>📲 <b>Alertas de etiquetas por WhatsApp</b> a los números del equipo (distintos al del negocio):</span>
+      <input id="aPhones" placeholder="Ej: 3001234567, 3157654321" style="max-width:280px;padding:.3rem .5rem">
+      <button type="button" class="ghost" id="aSave" style="padding:.3rem .7rem">Guardar</button>
+      <button type="button" class="ghost" id="aTpl" style="padding:.3rem .7rem" title="Para que la alerta llegue aunque la asesora no le haya escrito al negocio en 24 h">📄 Plantilla de alertas</button>
+      <span id="aInfo"></span>
     </div>
     <div class="pstats" id="pstats"></div>
     <div class="board" id="board"></div>
@@ -211,7 +225,7 @@ async function boot() {
 }
 
 async function selectTenant(id) {
-  TENANT = await api("/tenants/" + id); CONTACT = null; PIPE = null; $("#chatCrm").classList.add("hide"); $("#chatSum").classList.add("hide");
+  TENANT = await api("/tenants/" + id); CONTACT = null; PIPE = null; $("#chatCrm").classList.add("hide"); $("#chatSum").classList.add("hide"); $("#chatLabels").classList.add("hide");
   $("#chatName").textContent = "Selecciona una conversación"; $("#msgs").innerHTML = ""; $("#sendForm").classList.add("hide"); $("#toggleBot").classList.add("hide");
   refresh();
   $("#settingsForm").innerHTML = formHtml(TENANT, false);
@@ -224,10 +238,11 @@ const waiting = (c) => (c.last_real_dir ?? c.last_dir) === "in";
 function renderList() {
   const q = ($("#cq").value || "").trim().toLowerCase().replace(/\s+/g, " ");
   const qd = q.replace(/\D/g, "");
-  let rows = CL.filter((c) => CFIL === "all" || (CFIL === "wait" && waiting(c)) || (CFIL === "ai" && !c.bot_paused) || (CFIL === "me" && c.bot_paused));
+  let rows = CL.filter((c) => CFIL === "all" || (CFIL === "wait" && waiting(c)) || (CFIL === "ai" && !c.bot_paused) || (CFIL === "me" && c.bot_paused) || (CFIL === "lab" && labelIds(c).length));
   if (q) rows = rows.filter((c) => [c.full_name, c.profile_name, c.last_message].some((x) => String(x || "").toLowerCase().includes(q)) || (qd.length >= 3 && String(c.wa_id).includes(qd)));
   $("#cfil").querySelector('[data-f="wait"]').textContent = `⏳ Sin responder (${CL.filter(waiting).length})`;
-  $("#clist").innerHTML = rows.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${c.temperature === "caliente" ? "🔥 " : ""}${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${waiting(c) ? '<span class="tag wait">ESPERA</span>' : ""}${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div></div>`).join("")
+  const nl = CL.filter((c) => labelIds(c).length).length; $("#cfil").querySelector('[data-f="lab"]').textContent = `🏷️ Atender${nl ? ` (${nl})` : ""}`;
+  $("#clist").innerHTML = rows.map((c) => `<div class="item ${CONTACT === c.id ? "on" : ""}" data-c="${c.id}"><div class="n"><span>${c.temperature === "caliente" ? "🔥 " : ""}${esc(c.full_name || c.profile_name || "+" + c.wa_id)}</span>${waiting(c) ? '<span class="tag wait">ESPERA</span>' : ""}${c.bot_paused ? '<span class="tag">HUMANO</span>' : ""}</div><div class="p">${esc(c.last_message)}</div>${labelIds(c).length ? `<div class="lbs">${labelIds(c).map((id) => lbHtml(id)).join("")}</div>` : ""}</div>`).join("")
     || `<p class="muted" style="padding:1rem">${CL.length ? "Ningún chat coincide con la búsqueda." : "Aún no hay conversaciones."}</p>`;
 }
 async function aiTest() {
@@ -261,6 +276,7 @@ async function openChat(cid, silent) {
   const c = r.contact;
   $("#chatName").textContent = (c.full_name || c.profile_name || "") + "  +" + c.wa_id;
   if (!silent || !$("#cStage") || document.activeElement !== $("#cStage")) renderChatCrm(c);
+  if (!silent || document.activeElement !== $("#addLabel")) renderChatLabels(c, r.labels || []);
   $("#chatTag").innerHTML = (c.consent_at ? '<span class="tag" style="background:var(--brand-soft);color:var(--brand-2)">Datos autorizados</span> ' : "") + (r.window_open ? "" : '<span class="tag">Ventana 24h cerrada</span>');
   const tb = $("#toggleBot"); tb.classList.remove("hide");
   tb.textContent = c.bot_paused ? "▶ Devolver al bot" : "✋ Tomar control"; tb.className = c.bot_paused ? "" : "warn";
@@ -330,6 +346,26 @@ $("#resumeAll").onclick = async () => {
 };
 
 
+// ---------- Etiquetas de atención ----------
+const LABELS = { disponibilidad: ["🔎", "Confirmar disponibilidad", "#ea580c"], asesora: ["🙋", "Asesora debe contactar", "#7c3aed"], duda_pedido: ["❓", "Duda para cerrar pedido", "#dc2626"], pedido: ["🛒", "Pedido confirmado", "#16a34a"] };
+const labelIds = (c) => String(c.labels || "").split(",").filter((x) => LABELS[x]);
+const lbHtml = (id, opts = {}) => { const [e, t, col] = LABELS[id] || ["🏷️", id, "#64748b"]; return `<span class="lb" style="--lc:${col}" title="${esc(opts.note || t)}">${e} ${esc(opts.short ? t.split(" ")[0] : t)}${opts.x ? `<button type="button" data-unlabel="${id}" title="Marcar como atendida">✕</button>` : ""}</span>`; };
+function renderChatLabels(c, list) {
+  const box = $("#chatLabels"); box.classList.remove("hide");
+  const free = Object.keys(LABELS).filter((id) => !list.some((l) => l.label === id));
+  box.innerHTML = list.map((l) => `${lbHtml(l.label, { x: true, note: l.note })}${l.note ? `<span class="lnote">${esc(l.note)}</span>` : ""}`).join("")
+    + (free.length ? `<select id="addLabel"><option value="">🏷️ Etiquetar…</option>${free.map((id) => `<option value="${id}">${LABELS[id][0]} ${LABELS[id][1]}</option>`).join("")}</select>` : "");
+  box.onclick = async (e) => { const b = e.target.closest("[data-unlabel]"); if (!b) return; const r = await api(`/tenants/${TENANT.id}/contacts/${c.id}/labels/${b.dataset.unlabel}`, { method: "DELETE" }); renderChatLabels(c, r.labels); refresh(); };
+  const sel = $("#addLabel"); if (sel) sel.onchange = async () => { if (!sel.value) return; const note = prompt("Detalle para el equipo (opcional):", "") || ""; const r = await api(`/tenants/${TENANT.id}/contacts/${c.id}/labels`, { method: "POST", body: JSON.stringify({ label: sel.value, note }) }); renderChatLabels(c, r.labels); refresh(); };
+}
+async function loadAlerts() {
+  const r = await api(`/tenants/${TENANT.id}/labels`);
+  if (document.activeElement !== $("#aPhones")) $("#aPhones").value = r.alert_phones || "";
+  $("#aInfo").innerHTML = r.alert_error ? `<b style="color:var(--danger)">⚠ ${esc(r.alert_error)}</b>` : r.alert_template ? "✅ Plantilla de alertas configurada" : "";
+}
+$("#aSave").onclick = async () => { try { const r = await api(`/tenants/${TENANT.id}/alerts`, { method: "PUT", body: JSON.stringify({ alert_phones: $("#aPhones").value }) }); $("#aPhones").value = r.alert_phones; alert(r.alert_phones ? "✅ Las alertas llegarán por WhatsApp a: " + r.alert_phones : "Alertas por WhatsApp desactivadas."); loadAlerts(); } catch (e) { alert(e.message); } };
+$("#aTpl").onclick = async () => { if (!confirm("Se enviará a Meta una plantilla de utilidad para las alertas del equipo (se aprueba en minutos u horas). ¿Continuar?")) return; try { const r = await api(`/tenants/${TENANT.id}/alert-template`, { method: "POST", body: "{}" }); alert(`📄 Plantilla "${r.name}" · estado: ${r.status}. Cuando Meta la apruebe, las alertas llegarán siempre.`); loadAlerts(); } catch (e) { alert(e.message); } };
+
 // ---------- Embudo de ventas (estilo Kommo) ----------
 const STAGE_COLORS = { nuevo: "#8a9bb0", conversando: "#3b82f6", interesado: "#8b5cf6", negociacion: "#f59e0b", cierre: "#f97316", ganado: "#16a34a", perdido: "#9ca3af" };
 const TEMP = { caliente: ["🔥", "#ef4444", "Caliente"], tibio: ["🌤️", "#f59e0b", "Tibio"], frio: ["❄️", "#60a5fa", "Frío"] };
@@ -371,6 +407,7 @@ function cardHtml(c) {
     ${c.score != null ? `<div class="sbar"><i style="width:${c.score}%"></i></div>` : ""}
     ${c.crm_summary ? `<div class="sum">${esc(c.crm_summary)}</div>` : `<div class="sum muted">${esc(String(c.last_message || "").slice(0, 80))}</div>`}
     ${c.crm_next ? `<div class="nx">➜ ${esc(c.crm_next)}</div>` : ""}
+    ${labelIds(c).length ? `<div class="lbs">${labelIds(c).map((id) => lbHtml(id)).join("")}</div>` : ""}
     <div class="ft"><span>${c.from_ad ? '<span class="chip">📣 Anuncio</span> ' : ""}${c.bot_paused ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">Humano</span> ' : ""}${c.deal_value ? `<b>${money0(c.deal_value)}</b>` : ""}</span>
       <span title="Último mensaje">${c.last_dir === "in" ? "⏳ " : ""}${ago(c.last_at)}</span></div>
     <div class="ft"><select data-move="${c.id}">${PIPE.stages.map((s) => `<option value="${s.id}" ${s.id === c.stage ? "selected" : ""}>${esc(s.label)}</option>`).join("")}</select>${c.stage_manual ? '<span title="Etapa puesta por una persona">✋ manual</span>' : '<span title="La IA la mueve sola">🤖 auto</span>'}</div>
@@ -419,7 +456,7 @@ function renderChatCrm(c) {
 function showTab(t) {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   for (const s of ["inbox", "crm", "appts", "handoffs", "settings", "new"]) $("#t-" + s).classList.toggle("hide", s !== t);
-  if (t === "crm") loadPipe().catch((e) => alert(e.message));
+  if (t === "crm") { loadPipe().catch((e) => alert(e.message)); loadAlerts().catch(() => {}); }
 }
 
 $("#enter").onclick = () => { KEY = $("#key").value.trim(); try { localStorage.setItem("bioKey", KEY); } catch {} boot(); };

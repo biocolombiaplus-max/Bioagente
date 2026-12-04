@@ -254,7 +254,8 @@ export const contacts = {
         `SELECT c.*, lm.body AS last_message, lm.created_at AS last_at, lm.id AS last_id, lm.direction AS last_dir,
                 lm.sender AS last_sender, lm.status AS last_status,
                 (SELECT direction FROM messages m2 WHERE m2.contact_id = c.id AND m2.sender != 'system' ORDER BY m2.id DESC LIMIT 1) AS last_real_dir,
-                (SELECT COUNT(*) FROM handoffs h WHERE h.contact_id = c.id AND h.resolved_at IS NULL) AS open_handoffs
+                (SELECT COUNT(*) FROM handoffs h WHERE h.contact_id = c.id AND h.resolved_at IS NULL) AS open_handoffs,
+                (SELECT GROUP_CONCAT(label) FROM contact_labels l WHERE l.contact_id = c.id AND l.resolved_at IS NULL) AS labels
          FROM contacts c
          LEFT JOIN messages lm ON lm.id = (SELECT id FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1)
          WHERE c.tenant_id = ? AND lm.id IS NOT NULL ORDER BY lm.id DESC LIMIT 500`,

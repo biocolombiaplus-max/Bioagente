@@ -2,6 +2,7 @@ import { z } from "zod";
 import { appointments, contacts, handoffs, messages, type Contact, type Tenant } from "./db.js";
 import { notifyTeam } from "./notify.js";
 import { wa } from "./whatsapp.js";
+import { addLabel } from "./labels.js";
 
 // ---------- Herramientas ----------
 const schemas = {
@@ -21,6 +22,7 @@ const schemas = {
   registrar_consentimiento: z.object({ acepta: z.boolean() }),
   transferir_a_humano: z.object({ motivo: z.string().min(2), urgente: z.boolean() }),
   enviar_botones: z.object({ texto: z.string().min(1), opciones: z.array(z.string().min(1)).min(2).max(3) }),
+  etiquetar_conversacion: z.object({ etiqueta: z.enum(["disponibilidad", "asesora", "duda_pedido", "pedido"]), detalle: z.string().min(2) }),
 };
 type ToolName = keyof typeof schemas;
 
@@ -102,6 +104,20 @@ export const tools: ToolDef[] = [
       required: ["texto", "opciones"],
     },
   },
+  {
+    name: "etiquetar_conversacion",
+    description:
+      "Marca el chat para que una persona del equipo lo atienda (NO pausa el bot). Úsala SIEMPRE que: (disponibilidad) digas que vas a consultar o verificar talla, modelo, color, referencia o existencias; (asesora) digas que una asesora o alguien del equipo le confirma, le escribe o lo contacta; (duda_pedido) el cliente quiere comprar pero tiene una duda que no puedes resolver con la información que tienes; (pedido) el cliente confirma su pedido o compra (dice que lo quiere, envía datos de envío o pide cómo pagar).",
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        etiqueta: { type: "string", enum: ["disponibilidad", "asesora", "duda_pedido", "pedido"] },
+        detalle: { type: "string", description: "Qué hay que hacer, concreto, para la asesora. Ej: 'Confirmar tenis negros talla 38 · envío a Cali' o 'Pedido: 2 pares ref. 102 talla 37, contra entrega, Montería'" },
+      },
+      required: ["etiqueta", "detalle"],
+    },
+  },
 ];
 
 export interface TurnState {
@@ -109,6 +125,8 @@ export interface TurnState {
   contact: Contact;
   sentInteractive: boolean;
   handedOff: boolean;
+  labeled?: boolean;
+  sentText?: string;
 }
 
 export async function runTool(name: string, input: unknown, s: TurnState): Promise<string> {
@@ -166,7 +184,13 @@ export async function runTool(name: string, input: unknown, s: TurnState): Promi
         type: "interactive", body: `${data.texto}\n[Botones: ${data.opciones.join(" | ")}]`, wa_message_id: waId,
       });
       s.sentInteractive = true;
+      s.sentText = data.texto;
       return "Botones enviados. No repitas el texto.";
+    }
+    case "etiquetar_conversacion": {
+      addLabel(tenant, contact, data.etiqueta, data.detalle, "ai");
+      s.labeled = true;
+      return "Chat marcado para el equipo. Sigue atendiendo con normalidad; si prometiste que alguien confirmará, dile que en breve le escriben.";
     }
   }
 }

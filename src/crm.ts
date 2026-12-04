@@ -7,6 +7,7 @@
 import { ThinkingLevel } from "@google/genai";
 import { aiUsage, contacts, db, tenants, type Contact, type Tenant } from "./db.js";
 import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
+import { addLabel, resolveLabels } from "./labels.js";
 import { isOldConversation, replyWithAgent, serial, skipByScope } from "./webhook.js";
 
 export const STAGES = [
@@ -55,6 +56,7 @@ export type CrmContact = Contact & {
 /** Cambia la etapa (por una persona o por la IA). */
 export function setStage(contactId: number, stage: string, manual: boolean) {
   if (!STAGE_IDS.includes(stage)) throw new Error("Etapa inválida");
+  if (stage === "ganado" || stage === "perdido") resolveLabels(contactId, stage === "ganado" ? ["pedido"] : "all", stage === "ganado" ? "venta cerrada" : "perdido");
   db.prepare(`UPDATE contacts SET stage_at = CASE WHEN COALESCE(stage,'nuevo') != ? THEN datetime('now') ELSE COALESCE(stage_at, datetime('now')) END,
     stage = ?, stage_manual = CASE WHEN ? THEN 1 ELSE stage_manual END WHERE id = ?`).run(stage, stage, manual ? 1 : 0, contactId);
 }
@@ -64,6 +66,7 @@ export function pipeline(tenantId: string, days = 60) {
   return db.prepare(
     `SELECT c.id, c.wa_id, c.profile_name, c.full_name, c.bot_paused, c.from_ad, c.lead_source,
             COALESCE(c.stage,'nuevo') stage, c.stage_at, c.stage_manual, c.score, c.temperature, c.crm_summary, c.crm_next, c.deal_value, c.scored_at, c.followup_at,
+            (SELECT GROUP_CONCAT(label) FROM contact_labels l WHERE l.contact_id = c.id AND l.resolved_at IS NULL) labels,
             lm.body last_message, lm.created_at last_at, lm.direction last_dir, lm.sender last_sender
      FROM contacts c JOIN messages lm ON lm.id = (SELECT id FROM messages m WHERE m.contact_id = c.id ORDER BY m.id DESC LIMIT 1)
      WHERE c.tenant_id = ? AND lm.created_at >= datetime('now', ?) ORDER BY lm.id DESC LIMIT 1500`,
@@ -126,7 +129,10 @@ No incluyas teléfonos, documentos ni datos clínicos. Si el cliente lleva más 
     const forward = rank(ai) > rank(cur) && ai !== "perdido";
     const revive = cur === "perdido" && ai !== "perdido" && !c.stage_manual;
     const lost = ai === "perdido" && cur !== "ganado";
-    if (!lockedByHuman && (forward || revive || lost)) setStage(c.id, ai, false);
+    if (!lockedByHuman && (forward || revive || lost)) {
+      setStage(c.id, ai, false);
+      if (ai === "cierre") addLabel(t, c, "pedido", String(out.resumen ?? "").slice(0, 200) || null, "embudo");
+    }
   }
   return contacts.get(c.id) as CrmContact;
 }

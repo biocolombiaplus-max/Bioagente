@@ -11,6 +11,7 @@ import { intakeAdmin } from "./intake.js";
 import { assist } from "./assist.js";
 import { clientCountry } from "./legal.js";
 import { aiStatus, explainError, recordAiError, recordAiOk } from "./health.js";
+import { activeLabels, addLabel, ensureAlertTemplate, humanReplied, LABELS, labeledChats, parsePhones, resolveLabels } from "./labels.js";
 import { followupCandidates, pipeline, runFollowups, scoreContact, setStage, STAGES } from "./crm.js";
 import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
 import { resumeChat, shouldResume } from "./webhook.js";
@@ -257,6 +258,31 @@ admin.patch("/tenants/:tenantId/contacts/:cid/crm", loadTenant, (req, res) => {
   } catch (e) { return res.status(400).json({ error: (e as Error).message }); }
   res.json(db.prepare("SELECT id, COALESCE(stage,'nuevo') stage, stage_manual, deal_value, score, temperature FROM contacts WHERE id = ?").get(cid));
 });
+// ---------- Etiquetas de atención ----------
+admin.get("/tenants/:tenantId/labels", loadTenant, (_req, res) => {
+  const t = res.locals.tenant as Tenant & { alert_phones?: string; alert_template?: string | null; alert_error?: string | null };
+  res.json({ labels: LABELS, chats: labeledChats(t.id), alert_phones: t.alert_phones ?? "", alert_template: t.alert_template ?? null, alert_error: t.alert_error ?? null });
+});
+admin.post("/tenants/:tenantId/contacts/:contactId/labels", loadTenant, (req, res) => {
+  const c = loadContact(req, res); if (!c) return;
+  try { addLabel(res.locals.tenant, c, String(req.body?.label ?? ""), req.body?.note ? String(req.body.note) : null, "equipo"); res.json({ labels: activeLabels(c.id) }); }
+  catch (e) { res.status(400).json({ error: (e as Error).message }); }
+});
+admin.delete("/tenants/:tenantId/contacts/:contactId/labels/:label", loadTenant, (req, res) => {
+  const c = loadContact(req, res); if (!c) return;
+  resolveLabels(c.id, req.params.label === "all" ? "all" : [String(req.params.label)], "equipo");
+  res.json({ labels: activeLabels(c.id) });
+});
+admin.put("/tenants/:tenantId/alerts", loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const phones = parsePhones(String(req.body?.alert_phones ?? ""));
+  if (phones.includes(String(t.phone_number_id))) return res.status(400).json({ error: "Usa números distintos al del negocio" });
+  db.prepare("UPDATE tenants SET alert_phones = ?, alert_error = NULL WHERE id = ?").run(phones.join(", "), t.id);
+  res.json({ alert_phones: phones.join(", ") });
+});
+admin.post("/tenants/:tenantId/alert-template", loadTenant, async (_req, res) => {
+  try { res.json(await ensureAlertTemplate(res.locals.tenant)); } catch (e) { sendError(res, e); }
+});
 admin.get("/tenants/:tenantId/followups", loadTenant, (_req, res) => res.json({ pending: followupCandidates(res.locals.tenant.id).length }));
 admin.post("/tenants/:tenantId/followups/run", loadTenant, async (_req, res) => res.json({ sent: await runFollowups({ anyHour: true, tenantId: res.locals.tenant.id }) }));
 admin.post("/tenants/:tenantId/contacts/:cid/score", loadTenant, async (req, res) => {
@@ -278,7 +304,7 @@ admin.get("/tenants/:tenantId/handoffs", loadTenant, (_req, res) => res.json(han
 
 admin.get("/tenants/:tenantId/contacts/:contactId/messages", loadTenant, (req, res) => {
   const c = loadContact(req, res);
-  if (c) res.json({ contact: c, messages: messages.recent(c.id, 200), window_open: within24h(c.last_inbound_at) });
+  if (c) res.json({ contact: c, messages: messages.recent(c.id, 200), window_open: within24h(c.last_inbound_at), labels: activeLabels(c.id) });
 });
 
 /** Pausar / reanudar el bot para un contacto (tomar el control humano). */
@@ -356,6 +382,7 @@ admin.post("/tenants/:tenantId/contacts/:contactId/send", loadTenant, async (req
     messages.insert({ tenant_id: t.id, contact_id: c.id, direction: "out", sender: "human", type: "text", body: text, wa_message_id: ids[0] ?? null });
     // Si un humano responde, el bot se pausa para no pisarlo
     contacts.update(c.id, { bot_paused: 1 });
+    humanReplied(c.id);
     res.json({ ok: true });
   } catch (e) {
     sendError(res, e);

@@ -6,6 +6,7 @@ import { recordAiError, recordAiOk } from "./health.js";
 import { wa } from "./whatsapp.js";
 import { saveUnderstanding, understandMedia } from "./media-ai.js";
 import { hadConversationBefore } from "./kapso.js";
+import { humanReplied, labelsFromReply } from "./labels.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(alta|start|suscribir(me)?)\s*[.!]*\s*$/i;
@@ -109,6 +110,7 @@ export async function replyWithAgent(tenant: Tenant, contact: Contact, attachmen
       messages.insert({ tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "bot", type: "text", body: result.reply, wa_message_id: ids[0] ?? null });
     }
     recordAiOk(tenant.id);
+    try { labelsFromReply(tenant, contact, result.reply || result.sentText || "", !!result.labeled); } catch (e) { console.warn(`[${tenant.id}] no se pudo etiquetar:`, (e as Error).message); }
     return !!result.reply;
   } catch (e) {
     const why = recordAiError(tenant.id, e);
@@ -222,6 +224,7 @@ function handleEcho(tenant: Tenant, m: any): void {
     if (isNew) console.log(`[${tenant.id}] mensaje automático de la app a ${to}: el asistente sigue activo`);
     return;
   }
+  if (isNew) humanReplied(contact.id);
   if (isNew && !contact.bot_paused) {
     contacts.update(contact.id, { bot_paused: 1 });
     console.log(`[${tenant.id}] el equipo respondió desde el celular a ${to}: asistente en pausa para ese chat`);
