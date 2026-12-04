@@ -210,7 +210,7 @@ async function refresh() {
   const ai = s.ai || {};
   $("#aiAlert").innerHTML = !ai.active ? `<div class="aialert"><span>⏸️ <b>El asistente de ${esc(TENANT.name)} está suspendido</b> (pago vencido o pausado desde el panel de agencia). Mientras tanto no responde.</span></div>`
     : ai.failing ? `<div class="aialert"><span>⚠️ <b>El asistente no está pudiendo responder.</b> ${esc(ai.error)}<br><small>Último fallo: ${esc(hb(ai.error_at))} · Los chats afectados aparecen en “Requieren humano”.</small></span><button id="aiTest2">🧪 Probar de nuevo</button></div>` : "";
-  $("#aiOk").textContent = ai.ok_at && !ai.failing ? `✅ IA funcionando · última respuesta ${ai.ok_at}` : "";
+  $("#aiOk").textContent = ai.ok_at && !ai.failing ? `✅ IA funcionando · última respuesta ${hb(ai.ok_at)}` : "";
   if ($("#aiTest2")) $("#aiTest2").onclick = aiTest;
   CL = cl; renderList();
   $("#appts").innerHTML = ap.map((a) => `<tr><td>${a.id}</td><td>${esc(a.patient_name)}<br><small class="muted">${esc(a.document_id)}</small></td><td>${esc(a.service)}</td><td>${esc(a.preferred_date)}</td><td>+${esc(a.wa_id)}</td><td>${esc(a.notes)}</td><td><select data-a="${a.id}">${["pendiente", "confirmada", "atendida", "cancelada"].map((o) => `<option ${o === a.status ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("") || '<tr><td colspan="7" class="muted">Sin solicitudes.</td></tr>';

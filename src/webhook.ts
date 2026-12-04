@@ -356,3 +356,45 @@ export async function processWebhook(body: any): Promise<void> {
     }
   }
 }
+
+/**
+ * Al apagarse (Railway reinicia en cada publicación): responde de inmediato lo que estaba esperando el agrupado de
+ * mensajes y espera a que terminen las respuestas en curso, para que ningún cliente quede sin contestar.
+ */
+export async function flushPending(maxMs = 20_000): Promise<void> {
+  for (const [contactId, p] of pending) {
+    clearTimeout(p.timer);
+    pending.delete(contactId);
+    void serial(contactId, () => respond(p));
+  }
+  await Promise.race([Promise.allSettled([...locks.values()]), new Promise((r) => setTimeout(r, maxMs))]);
+}
+
+/**
+ * Al arrancar: si un cliente escribió en los últimos minutos y nadie le respondió (el servidor se reinició en medio),
+ * el asistente le responde ahora. Respeta chats en manos del equipo y la opción de solo conversaciones nuevas.
+ */
+export const RECOVER_MINUTES = Number(process.env.RECOVER_MINUTES ?? 20);
+export function recoverPending(): number {
+  const rows = db.prepare(
+    `SELECT c.id, c.tenant_id FROM contacts c JOIN tenants t ON t.id = c.tenant_id
+     WHERE t.active = 1 AND c.bot_paused = 0 AND EXISTS (SELECT 1 FROM messages m WHERE m.contact_id = c.id AND m.direction = 'in' AND m.created_at >= datetime('now', ?))`,
+  ).all(`-${RECOVER_MINUTES} minutes`) as { id: number; tenant_id: string }[];
+  let n = 0;
+  for (const { id, tenant_id } of rows) {
+    if (pending.has(id) || locks.has(id)) continue;
+    const tenant = tenants.get(tenant_id), contact = contacts.get(id);
+    if (!tenant || !contact || isOldConversation(tenant, contact)) continue;
+    const last = pendingInbound(id);
+    if (!last || last.hours * 60 > RECOVER_MINUTES) continue;
+    n++;
+    void serial(id, async () => {
+      const c = contacts.get(id)!;
+      if (c.bot_paused || !pendingInbound(id)) return; // lo tomó una persona o ya se respondió
+      if (await skipByScope(tenant, c)) return;
+      if (await replyWithAgent(tenant, c, [])) console.log(`[${tenant.id}] respondido tras reinicio: ${c.wa_id}`);
+    });
+  }
+  if (n) console.log(`[arranque] ${n} cliente(s) esperaban respuesta tras el reinicio: el asistente les responde`);
+  return n;
+}

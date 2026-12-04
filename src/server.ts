@@ -11,7 +11,7 @@ import { intakePublic } from "./intake.js";
 import { proposalPublic } from "./proposals.js";
 import { config } from "./config.js";
 import { verifyMetaSignature } from "./crypto.js";
-import { processWebhook } from "./webhook.js";
+import { flushPending, processWebhook, recoverPending } from "./webhook.js";
 import { kapsoPublic, verifyKapsoSignature } from "./kapso-routes.js";
 
 const app = express();
@@ -117,8 +117,20 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 if (!config.metaAppSecret || !config.webhookVerifyToken) {
   console.warn("⚠ Falta META_APP_SECRET o WEBHOOK_VERIFY_TOKEN: el webhook de WhatsApp está desactivado hasta configurarlos.");
 }
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`BioAgente escuchando en :${config.port}`);
   console.log(`Webhook para Meta: ${config.publicUrl}/webhook`);
   console.log(`Panel: ${config.publicUrl}/panel/`);
 });
+
+// Mensajes que llegaron justo antes de un reinicio: se responden al arrancar
+if (process.env.NODE_ENV !== "test") setTimeout(() => { try { recoverPending(); } catch (e) { console.error("[arranque] error al recuperar pendientes:", e); } }, 5_000).unref();
+
+// Railway envía SIGTERM antes de reemplazar el servidor: se termina de responder lo pendiente antes de salir
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.once(sig, () => {
+    console.log(`[${sig}] terminando respuestas pendientes antes de apagar…`);
+    server.close();
+    flushPending().finally(() => process.exit(0));
+  });
+}
