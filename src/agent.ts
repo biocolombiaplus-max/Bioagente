@@ -83,7 +83,7 @@ export async function runAgent(tenant: Tenant, contact: Contact, attachments: At
     tenant,
     contact,
     system: buildSystemPrompt(tenant, tenantCountry(tenant.id)),
-    turnContext: buildTurnContext(contact),
+    turnContext: buildTurnContext(contact, tenant),
     history,
     attachments,
     state,

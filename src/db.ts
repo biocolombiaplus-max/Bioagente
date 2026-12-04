@@ -99,6 +99,7 @@ for (const [col, def] of [
   ["gemini_key_enc", "TEXT"],                  // clave de Gemini propia del negocio (cifrada): su propio cupo
   ["reply_scope", "TEXT NOT NULL DEFAULT 'all'"], // all = responde a todos · new = solo conversaciones nuevas
   ["new_since", "TEXT"],                       // desde cuándo cuenta una conversación como "nueva"
+  ["consent_mode", "TEXT NOT NULL DEFAULT 'auto'"], // auto · expreso · aviso · no (autorización de datos personales)
   ["mark_read", "INTEGER NOT NULL DEFAULT 1"], // 1 = marca como leído al responder · 0 = deja como no leído
   ["lead_keywords", "TEXT NOT NULL DEFAULT ''"], // frases extra que identifican a un cliente nuevo (una por línea)
 ] as const) {

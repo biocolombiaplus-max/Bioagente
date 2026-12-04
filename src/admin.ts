@@ -190,8 +190,12 @@ admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
     if (!(m >= 15 && m <= 720)) return res.status(400).json({ error: "El seguimiento debe ser entre 15 minutos y 12 horas" });
     db.prepare("UPDATE tenants SET followup_minutes = ? WHERE id = ?").run(m, t.id);
   }
+  if (req.body?.consent_mode !== undefined) {
+    if (!["auto", "expreso", "aviso", "no"].includes(req.body.consent_mode)) return res.status(400).json({ error: "Opción de autorización de datos inválida" });
+    db.prepare("UPDATE tenants SET consent_mode = ? WHERE id = ?").run(req.body.consent_mode, t.id);
+  }
   if (req.body?.crm_auto !== undefined) db.prepare("UPDATE tenants SET crm_auto = ? WHERE id = ?").run(req.body.crm_auto ? 1 : 0, t.id);
-  const r = db.prepare("SELECT reply_scope, new_since, mark_read, lead_keywords, followup_enabled, followup_minutes, crm_auto FROM tenants WHERE id = ?").get(t.id);
+  const r = db.prepare("SELECT reply_scope, new_since, mark_read, lead_keywords, followup_enabled, followup_minutes, crm_auto, consent_mode FROM tenants WHERE id = ?").get(t.id);
   res.json(r);
 });
 
