@@ -373,6 +373,25 @@ test("consumo de WhatsApp: separa lo gratis (anuncio, celular) de lo que cobra M
   assert.ok(Array.isArray(u2.tips));
 });
 
+test("mensajes atrasados (reenviados tras un bloqueo) se guardan sin responder", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "atraso", name: "Tienda A", phone_number_id: "8892", access_token: "EAAG-a", provider: "gemini", knowledge: "Tenis $100.000" }) });
+  const msg = (id: string, from: string, ts: number) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "8892" }, contacts: [{ wa_id: from, profile: { name: "X" } }],
+    messages: [{ id, from, timestamp: String(Math.floor(ts / 1000)), type: "text", text: { body: "Hola, precio?" } }] } }] }] });
+  for (const b of [msg("wamid.old1", "573150000011", Date.now() - 3 * 3600_000), msg("wamid.new1", "573150000012", Date.now())]) {
+    await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  }
+  await wait(1500);
+  const list = await (await adminFetch("/tenants/atraso/contacts")).json();
+  const sent = async (wa: string) => {
+    const c = list.find((x: any) => x.wa_id === wa);
+    const msgs = (await (await adminFetch(`/tenants/atraso/contacts/${c.id}/messages`)).json()).messages;
+    return { inbound: msgs.filter((m: any) => m.direction === "in").length, bot: msgs.filter((m: any) => m.sender === "bot").length };
+  };
+  assert.deepEqual(await sent("573150000011"), { inbound: 1, bot: 0 }, "el de hace 3 h queda guardado sin respuesta");
+  assert.equal((await sent("573150000012")).bot, 1, "el nuevo sí se responde");
+});
+
 test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {
   await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "zapatos", name: "Zapatos Z", phone_number_id: "7781", access_token: "EAAG-z", provider: "gemini" }) });
   const media = (id: string, type: "image" | "audio", n: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {

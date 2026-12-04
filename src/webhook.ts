@@ -121,6 +121,9 @@ async function replyWithAgent(tenant: Tenant, contact: Contact, attachments: { d
   }
 }
 
+/** Minutos tras los cuales un mensaje que llega tarde ya no se responde automáticamente. */
+const STALE_MINUTES = Number(process.env.STALE_MINUTES ?? 30);
+
 async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> {
   const profileName = value.contacts?.find((c: any) => c.wa_id === m.from)?.profile?.name;
   const contact = contacts.upsert(tenant.id, m.from, profileName);
@@ -154,6 +157,14 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   }
   if (m.type === "text" && OPT_IN.test(text)) {
     contacts.update(contact.id, { opted_out_at: null });
+  }
+
+  // Mensajes atrasados (p. ej. Kapso/Meta los reenvía tras un bloqueo o una caída): se guardan pero no se responden,
+  // para no contestar horas tarde ni escribirle a quien ya atendió el equipo.
+  const sentAt = Number(m.timestamp) * 1000;
+  if (sentAt && Date.now() - sentAt > STALE_MINUTES * 60_000) {
+    console.log(`[${tenant.id}] mensaje de ${contact.wa_id} con ${Math.round((Date.now() - sentAt) / 60_000)} min de atraso: se guarda sin responder`);
+    return;
   }
 
   // Debounce: la gente escribe en varios mensajes seguidos; respondemos una sola vez a todo el bloque
