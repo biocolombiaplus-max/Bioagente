@@ -86,6 +86,15 @@ export function splitText(text: string): string[] {
 
 export const wa = {
   /** Marca como leído y muestra "escribiendo..." (se ve humano y profesional). */
+  /** Solo marca como leído (sin "escribiendo…"): para dejar leído un chat después de responderlo. */
+  async markRead(tenant: Tenant, messageId: string) {
+    try {
+      await post(tenant, { status: "read", message_id: messageId });
+    } catch (e) {
+      console.warn("[wa] no se pudo marcar como leído:", (e as Error).message);
+    }
+  },
+
   async markReadAndTyping(tenant: Tenant, messageId: string) {
     try {
       await post(tenant, { status: "read", message_id: messageId, typing_indicator: { type: "text" } });

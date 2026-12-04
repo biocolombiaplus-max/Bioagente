@@ -6,7 +6,7 @@ import { recordAiError, recordAiOk } from "./health.js";
 import { wa } from "./whatsapp.js";
 import { saveUnderstanding, understandMedia } from "./media-ai.js";
 import { hadConversationBefore } from "./kapso.js";
-import { humanReplied, labelsFromReply, parsePhones } from "./labels.js";
+import { activeLabels, humanReplied, labelsFromReply, parsePhones } from "./labels.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(alta|start|suscribir(me)?)\s*[.!]*\s*$/i;
@@ -74,6 +74,8 @@ async function respond(p: Pending): Promise<void> {
   if (skipOld) console.log(`[${tenant.id}] ${contact.wa_id} es una conversación antigua: la atiende el equipo (opción "solo nuevas")`);
   const willReply = !contact.bot_paused && !skipOld;
   // "escribiendo…" mientras procesa, solo si el negocio eligió marcar como leído (si no, el chat queda como no leído)
+  // Modo 1: leído + "escribiendo…". Modo 2 (inteligente): se marca leído DESPUÉS de responder, y solo si el chat
+  // no quedó con una etiqueta de atención: así en el celular quedan sin leer (punto verde) los que necesitan al equipo.
   if (willReply && markRead(tenant)) await wa.markReadAndTyping(tenant, p.lastMessageId);
 
   // Fotos, PDF y notas de voz del bloque: se descargan, se transcriben / describen y se guardan en el chat
@@ -99,6 +101,7 @@ async function respond(p: Pending): Promise<void> {
   const lead = contacts.get(contact.id) as ScopeContact;
   const firstTouch = lead?.lead_source && !db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND direction = 'out' AND sender IN ('bot','human') LIMIT 1").get(contact.id);
   await replyWithAgent(tenant, contact, attachments, firstTouch ? { newLead: lead.lead_source! } : {});
+  if (smartRead(tenant) && !activeLabels(contact.id).length && !contacts.get(contact.id)?.bot_paused) await wa.markRead(tenant, p.lastMessageId);
 }
 
 /** Genera y envía la respuesta. Si la IA o WhatsApp fallan, lo registra para el panel y el chat pasa a "Requieren humano". */
@@ -238,7 +241,9 @@ function handleEcho(tenant: Tenant, m: any): void {
 }
 
 type BehaviorTenant = Tenant & { reply_scope?: string; new_since?: string | null; mark_read?: number };
-const markRead = (t: Tenant) => (t as BehaviorTenant).mark_read !== 0;
+const markRead = (t: Tenant) => ((t as BehaviorTenant).mark_read ?? 1) === 1;
+/** Modo inteligente: deja sin leer en el celular los chats que necesitan a una persona. */
+const smartRead = (t: Tenant) => (t as BehaviorTenant).mark_read === 2;
 type ScopeContact = Contact & { known_before?: number; known_checked?: number; from_ad?: number; lead_source?: string | null };
 
 /** Para saber de dónde llega un cliente nuevo y darle la bienvenida adecuada. */

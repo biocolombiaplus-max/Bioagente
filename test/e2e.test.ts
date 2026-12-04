@@ -488,6 +488,24 @@ test("etiquetas de atención: la IA y la red de seguridad etiquetan, se alerta a
   assert.equal((await (await adminFetch(`/tenants/etiq/contacts/${a.id}/messages`)).json()).labels.length, 0);
 });
 
+test("modo inteligente de leído: en el celular quedan sin leer solo los chats que necesitan atención", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "leido", name: "Tienda R", phone_number_id: "8895", access_token: "EAAG-r", provider: "gemini", knowledge: "Tenis $100.000" }) });
+  const bh = await (await adminFetch("/tenants/leido/behavior", { method: "PUT", body: JSON.stringify({ mark_read: 2 }) })).json();
+  assert.equal(bh.mark_read, 2);
+  const msg = (id: string, from: string, body: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "8895" }, contacts: [{ wa_id: from, profile: { name: "Lu" } }], messages: [{ id, from, type: "text", text: { body } }] } }] }] });
+  const g0 = graphCalls.length;
+  for (const b of [msg("wamid.rd1", "573150000041", "Tienen los negros en talla 40?"), msg("wamid.rd2", "573150000042", "Quiero glicemia el viernes")]) {
+    await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  }
+  await wait(1800);
+  const reads = graphCalls.slice(g0).filter((c: any) => c.body?.status === "read");
+  assert.ok(!reads.some((c: any) => c.body.message_id === "wamid.rd1"), "el chat con etiqueta queda sin leer");
+  const r2 = reads.find((c: any) => c.body.message_id === "wamid.rd2");
+  assert.ok(r2, "el chat normal se marca leído");
+  assert.equal(r2.body.typing_indicator, undefined, "después de responder, sin 'escribiendo…'");
+});
+
 test("fotos y notas de voz: la IA recibe todo el bloque y el panel puede mostrar el archivo", async () => {
   await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "zapatos", name: "Zapatos Z", phone_number_id: "7781", access_token: "EAAG-z", provider: "gemini" }) });
   const media = (id: string, type: "image" | "audio", n: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {

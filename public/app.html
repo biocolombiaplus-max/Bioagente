@@ -618,13 +618,13 @@ $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
         <div class="s" style="margin-top:6px"><b>Solo clientes nuevos:</b> responde todo lo que escriba alguien nuevo (“hola”, “precio”, “ubicación”, “contra entrega”, “vengo de Instagram”…). A tus clientas de siempre las sigues atendiendo tú.</div></div>
       <div class="card"><div class="t">👥 Tus clientes de siempre</div><div class="s" style="margin:4px 0 8px">Sube tus contactos (archivo .vcf) y el asistente no les responderá con “Solo nuevas”. En iPhone: Contactos → Listas → mantén presionado “Todos los contactos” → Exportar.</div>
         <input type="file" id="kvcf" accept=".vcf,text/vcard,text/x-vcard,.txt,.csv" class="inp"><div class="s" id="kRes2" style="margin-top:6px"></div></div>
-      <div class="card"><div class="t">Mensajes que responde el asistente</div><select id="bRead" class="inp" style="margin-top:8px"><option value="1" ${t.mark_read !== 0 ? "selected" : ""}>Marcarlos como leídos</option><option value="0" ${t.mark_read === 0 ? "selected" : ""}>Dejarlos como no leídos</option></select>
+      <div class="card"><div class="t">Mensajes que responde el asistente</div><select id="bRead" class="inp" style="margin-top:8px"><option value="2" ${t.mark_read === 2 ? "selected" : ""}>Inteligente: sin leer solo los que necesitan atención</option><option value="1" ${t.mark_read === 1 || t.mark_read == null ? "selected" : ""}>Marcarlos como leídos</option><option value="0" ${t.mark_read === 0 ? "selected" : ""}>Dejarlos como no leídos</option></select>
         <div class="s" style="margin-top:6px">Como no leídos, los sigues viendo pendientes en tu WhatsApp y el cliente no ve el doble check azul.</div></div>
       <p><button class="btn" id="bSave" style="width:100%;justify-content:center">Guardar</button></p><p><button class="btn ghost" data-close>Cerrar</button></p>`);
     $("#kvcf").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; $("#kRes2").textContent = "Procesando…";
       try { const r = await post(`/tenants/${t.id}/known-contacts`, { text: await f.text() }); $("#kRes2").textContent = `✓ ${r.found} contactos leídos · ${r.marked} marcados como clientes de siempre`; } catch (err) { $("#kRes2").textContent = "✖ " + err.message; } };
     $("#bSave").onclick = async () => {
-      try { const r = await post(`/tenants/${t.id}/behavior`, { reply_scope: $("#bScope").value, mark_read: $("#bRead").value === "1" }, "PUT"); Object.assign(TENANT, r); toast("✓ Ajustes guardados"); document.querySelector("[data-close]")?.click(); }
+      try { const r = await post(`/tenants/${t.id}/behavior`, { reply_scope: $("#bScope").value, mark_read: Number($("#bRead").value) }, "PUT"); Object.assign(TENANT, r); toast("✓ Ajustes guardados"); document.querySelector("[data-close]")?.click(); }
       catch (e) { toast("✖ " + e.message); }
     };
   };

@@ -214,6 +214,11 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
       <span>· 🤖 <b>La IA califica y mueve de etapa</b></span><select id="fAuto"><option value="1">Sí</option><option value="0">No, solo yo</option></select>
     </div>
     <div class="fset card" style="padding:.55rem .8rem;margin-bottom:.8rem">
+      <span>🟢 <b>En el WhatsApp del celular</b>, los chats que responde el asistente quedan:</span>
+      <select id="fRead"><option value="2">Leídos, menos los que necesitan atención (recomendado)</option><option value="1">Todos leídos</option><option value="0">Todos sin leer</option></select>
+      <span>Con la opción recomendada, en WhatsApp Business usa el filtro <b>“No leídos”</b> para ver solo los que debes atender.</span>
+    </div>
+    <div class="fset card" style="padding:.55rem .8rem;margin-bottom:.8rem">
       <span>📲 <b>Alertas de etiquetas por WhatsApp</b> a los números del equipo (distintos al del negocio):</span>
       <input id="aPhones" placeholder="Ej: 3001234567, 3157654321" style="max-width:280px;padding:.3rem .5rem">
       <button type="button" class="ghost" id="aSave" style="padding:.3rem .7rem">Guardar</button>
@@ -461,6 +466,7 @@ const money0 = (n) => "$" + Math.round(n || 0).toLocaleString("es-CO");
 const ago = (s) => { const d = new Date(String(s).replace(" ", "T") + "Z"), m = Math.round((Date.now() - d) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
 async function loadPipe() {
   PIPE = await api(`/tenants/${TENANT.id}/pipeline?days=${$("#pDays").value}`);
+  $("#fRead").value = String(TENANT.mark_read ?? 1);
   $("#fOn").value = String(PIPE.followup_enabled); $("#fMin").value = String(PIPE.followup_minutes); $("#fAuto").value = String(PIPE.crm_auto);
   if (![...$("#fMin").options].some((o) => o.value === String(PIPE.followup_minutes))) $("#fMin").add(new Option(`a los ${PIPE.followup_minutes} min`, PIPE.followup_minutes, true, true));
   api(`/tenants/${TENANT.id}/followups`).then((f) => ($("#pFollow").textContent = `🔁 Seguimientos${f.pending ? ` (${f.pending})` : ""}`)).catch(() => {});
@@ -517,6 +523,7 @@ $("#board").addEventListener("click", (e) => { const a = e.target.closest("[data
 $("#pDays").onchange = loadPipe;
 const saveFollow = async () => { try { await api(`/tenants/${TENANT.id}/behavior`, { method: "PUT", body: JSON.stringify({ followup_enabled: $("#fOn").value === "1", followup_minutes: +$("#fMin").value, crm_auto: $("#fAuto").value === "1" }) }); } catch (e) { alert(e.message); } };
 ["#fOn", "#fMin", "#fAuto"].forEach((s) => ($(s).onchange = saveFollow));
+$("#fRead").onchange = async () => { try { const r = await api(`/tenants/${TENANT.id}/behavior`, { method: "PUT", body: JSON.stringify({ mark_read: +$("#fRead").value }) }); TENANT.mark_read = r.mark_read; } catch (e) { alert(e.message); } };
 $("#pFollow").onclick = async () => {
   const f = await api(`/tenants/${TENANT.id}/followups`);
   if (!f.pending) return alert("No hay clientes pendientes de seguimiento en este momento.");

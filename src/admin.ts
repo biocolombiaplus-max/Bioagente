@@ -182,7 +182,7 @@ admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
     // Al elegir "solo nuevas", las conversaciones que ya existían quedan como antiguas desde este momento
     db.prepare("UPDATE tenants SET reply_scope = ?, new_since = CASE WHEN ? IN ('new','leads') AND (reply_scope NOT IN ('new','leads') OR new_since IS NULL) THEN datetime('now') ELSE new_since END WHERE id = ?").run(scope, scope, t.id);
   }
-  if (req.body?.mark_read !== undefined) db.prepare("UPDATE tenants SET mark_read = ? WHERE id = ?").run(req.body.mark_read ? 1 : 0, t.id);
+  if (req.body?.mark_read !== undefined) db.prepare("UPDATE tenants SET mark_read = ? WHERE id = ?").run(req.body.mark_read === 2 || req.body.mark_read === "2" ? 2 : req.body.mark_read ? 1 : 0, t.id);
   if (req.body?.lead_keywords !== undefined) db.prepare("UPDATE tenants SET lead_keywords = ? WHERE id = ?").run(String(req.body.lead_keywords).slice(0, 2000), t.id);
   if (req.body?.followup_enabled !== undefined) db.prepare("UPDATE tenants SET followup_enabled = ? WHERE id = ?").run(req.body.followup_enabled ? 1 : 0, t.id);
   if (req.body?.followup_minutes !== undefined) {
