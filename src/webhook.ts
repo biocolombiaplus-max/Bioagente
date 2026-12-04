@@ -6,7 +6,7 @@ import { recordAiError, recordAiOk } from "./health.js";
 import { wa } from "./whatsapp.js";
 import { saveUnderstanding, understandMedia } from "./media-ai.js";
 import { hadConversationBefore } from "./kapso.js";
-import { humanReplied, labelsFromReply } from "./labels.js";
+import { humanReplied, labelsFromReply, parsePhones } from "./labels.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(alta|start|suscribir(me)?)\s*[.!]*\s*$/i;
@@ -127,6 +127,12 @@ export async function replyWithAgent(tenant: Tenant, contact: Contact, attachmen
 const STALE_MINUTES = Number(process.env.STALE_MINUTES ?? 30);
 
 async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> {
+  // Número del equipo que recibe las alertas: escribe para abrir la ventana de 24 h. No es un cliente: no se responde ni se cuenta.
+  if (parsePhones((tenant as Tenant & { alert_phones?: string }).alert_phones ?? "").includes(String(m.from))) {
+    db.prepare("UPDATE tenants SET alert_error = NULL WHERE id = ?").run(tenant.id);
+    console.log(`[${tenant.id}] mensaje del número de alertas ${m.from}: ventana de 24 h abierta para recibir alertas`);
+    return;
+  }
   const profileName = value.contacts?.find((c: any) => c.wa_id === m.from)?.profile?.name;
   const contact = contacts.upsert(tenant.id, m.from, profileName);
   if (m.type === "reaction" || m.type === "unsupported") return;

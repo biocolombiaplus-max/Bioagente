@@ -465,6 +465,13 @@ test("etiquetas de atención: la IA y la red de seguridad etiquetan, se alerta a
   assert.ok(alerts.some((c: any) => c.body.text.body.includes("Confirmar tenis negros talla 40") && c.body.text.body.includes("wa.me/573150000031")));
   const lab = await (await adminFetch("/tenants/etiq/labels")).json();
   assert.equal(lab.chats.length, 2);
+  // El número de alertas escribe para abrir la ventana: no es un cliente, el asistente no le responde
+  const gx = graphCalls.length;
+  const team = msg("wamid.labteam", "573001112233", "hola");
+  await fetch(base + "/webhook", { method: "POST", body: team, headers: { "x-hub-signature-256": sign(team) } });
+  await wait(900);
+  assert.ok(!(await (await adminFetch("/tenants/etiq/contacts")).json()).some((c: any) => c.wa_id === "573001112233"), "no aparece como cliente");
+  assert.equal(graphCalls.slice(gx).filter((c: any) => c.body?.to === "573001112233").length, 0, "no se le responde");
   // Manual: agregar pedido y quitar
   const m = await (await adminFetch(`/tenants/etiq/contacts/${a.id}/labels`, { method: "POST", body: JSON.stringify({ label: "pedido", note: "2 pares" }) })).json();
   assert.deepEqual(m.labels.map((l: any) => l.label).sort(), ["disponibilidad", "pedido"]);

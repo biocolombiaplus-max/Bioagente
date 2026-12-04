@@ -117,7 +117,7 @@ async function alertTeam(tenant: AlertTenant, contact: Contact, label: string, n
         try { await wa.sendTemplate(tenant, to, tenant.alert_template, "es", [`${def.emoji} ${def.label}`, `${name} +${contact.wa_id}`, (note || "Revisa el chat").slice(0, 200)]); continue; }
         catch (e2) { problem = `No se pudo alertar a +${to}: ${(e2 as Error).message.slice(0, 160)}`; }
       } else {
-        problem = `No se pudo alertar a +${to} por WhatsApp: hace más de 24 h que ese número no le escribe al negocio. Crea la plantilla de alertas en el panel (pestaña Etiquetas) para que siempre llegue.`;
+        problem = `No llegó la alerta a +${to}: WhatsApp solo deja escribirle si ese número le escribió al negocio en las últimas 24 h. Desde +${to} envía un "hola" al WhatsApp del negocio (el asistente no le responde), o toca 📄 Plantilla de alertas para que llegue siempre.`;
       }
     }
   }
