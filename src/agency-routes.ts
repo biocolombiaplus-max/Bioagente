@@ -4,7 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {
   billing, BILLING_FIELDS, clientsOverview, metaRates, contracts, contractTemplate, DEFAULT_CONTRACT, payments,
-  registerPayment, runBillingCheck, setContractTemplate, site, today, webLeads, type SiteSettings,
+  registerPayment, runBillingCheck, setAgentActive, setContractTemplate, site, today, webLeads, type SiteSettings,
 } from "./agency.js";
 import { config } from "./config.js";
 import { db, tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
@@ -77,8 +77,7 @@ agency.put("/clients/:id/billing", (req, res) => {
 agency.post("/clients/:id/active", (req, res) => {
   const t = tenants.get(req.params.id);
   if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
-  tenants.upsert({ id: t.id, active: req.body?.active ? 1 : 0 });
-  res.json({ ok: true });
+  res.json({ ok: true, ...setAgentActive(t.id, !!req.body?.active) });
 });
 
 // ---------- WhatsApp: configuración rápida ----------

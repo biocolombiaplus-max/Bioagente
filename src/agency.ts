@@ -88,6 +88,7 @@ addCol("billing", "meta_paid_by", "TEXT NOT NULL DEFAULT 'cliente'"); // quién 
 addCol("billing", "promo_price", "INTEGER");                        // mensualidad con descuento (propuestas)
 addCol("billing", "promo_until", "TEXT");                           // hasta qué fecha aplica el descuento (vacío = sin descuento)
 addCol("billing", "country", "TEXT NOT NULL DEFAULT ''");           // país del cliente: CO · VE · EC · MX · OTRO
+addCol("billing", "hold_until", "TEXT");                            // encendido a mano estando vencido: no se suspende solo hasta esta fecha
 // Clientes creados antes: se les asigna el país según su WhatsApp (se puede corregir en el panel)
 for (const r of db.prepare("SELECT tenant_id, contact_phone, currency FROM billing WHERE country = ''").all() as { tenant_id: string; contact_phone: string; currency: string }[]) {
   db.prepare("UPDATE billing SET country = ? WHERE tenant_id = ?").run(countryOf(r.contact_phone, r.currency), r.tenant_id);
@@ -145,6 +146,7 @@ export interface Billing {
   grace_days: number;
   auto_suspend: number;
   suspended_at: string | null;
+  hold_until?: string | null;
   notes: string;
 }
 
@@ -237,7 +239,7 @@ export function registerPayment(
       from = b.next_due_date && b.next_due_date >= today() ? b.next_due_date : today();
       to = addDays(from, 30 * months);
       billing.update(tenantId, { next_due_date: to, ...(b.start_date ? {} : { start_date: from }) });
-      db.prepare("UPDATE billing SET suspended_at = NULL WHERE tenant_id = ?").run(tenantId);
+      db.prepare("UPDATE billing SET suspended_at = NULL, hold_until = NULL WHERE tenant_id = ?").run(tenantId);
       if (b.suspended_at) tenants.upsert({ id: tenantId, active: 1 });
     }
     const p = {
@@ -282,12 +284,34 @@ export const payments = {
 };
 
 /** Suspende los agentes con pago vencido más allá de los días de gracia. Se ejecuta cada hora. */
+/**
+ * Apagar / encender el agente a mano (botón de la lista de clientes).
+ * Apagado: queda "suspendido" (el panel del cliente lo muestra y al registrar el pago se enciende solo).
+ * Encendido estando vencido: se le dan HOLD_DAYS días antes de que el cobro automático lo vuelva a apagar.
+ */
+export const HOLD_DAYS = 5;
+export function setAgentActive(tenantId: string, active: boolean): { active: boolean; hold_until: string | null } {
+  const b = billing.get(tenantId);
+  tenants.upsert({ id: tenantId, active: active ? 1 : 0 });
+  let hold: string | null = null;
+  if (!active) {
+    db.prepare("UPDATE billing SET suspended_at = COALESCE(suspended_at, datetime('now')), hold_until = NULL WHERE tenant_id = ?").run(tenantId);
+  } else {
+    const overdue = !!b?.next_due_date && b.next_due_date < today();
+    hold = overdue ? addDays(today(), HOLD_DAYS) : null;
+    db.prepare("UPDATE billing SET suspended_at = NULL, hold_until = ? WHERE tenant_id = ?").run(hold, tenantId);
+  }
+  console.log(`[cobros] ${tenantId} ${active ? "encendido" : "apagado"} a mano${hold ? ` (sin auto-suspensión hasta ${hold})` : ""}`);
+  return { active, hold_until: hold };
+}
+
 export function runBillingCheck(): string[] {
   const suspended: string[] = [];
   const rows = db
     .prepare(
       `SELECT b.*, t.active FROM billing b JOIN tenants t ON t.id = b.tenant_id
-       WHERE b.auto_suspend = 1 AND b.next_due_date IS NOT NULL AND t.active = 1`,
+       WHERE b.auto_suspend = 1 AND b.next_due_date IS NOT NULL AND t.active = 1
+         AND (b.hold_until IS NULL OR b.hold_until < date('now'))`,
     )
     .all() as (Billing & { active: number })[];
   for (const b of rows) {

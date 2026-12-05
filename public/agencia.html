@@ -45,6 +45,7 @@ h2{margin:.2rem 0 1rem;letter-spacing:-.02em}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.7rem .6rem;border-bottom:1px solid var(--line);vertical-align:middle}
 th{font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
+.pwr{position:relative;width:52px;height:30px;border-radius:999px;border:0;padding:0;background:var(--line);cursor:pointer;transition:background .2s;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}.pwr .knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .2s}.pwr.on{background:var(--ok)}.pwr.on .knob{transform:translateX(22px)}.pwr:disabled{opacity:.5}
 .pill{display:inline-flex;align-items:center;gap:.3rem;font-size:.75rem;font-weight:800;padding:.22rem .6rem;border-radius:999px;white-space:nowrap}
 .p-ok{background:var(--ok-bg);color:var(--ok)}.p-warn{background:var(--warn-bg);color:var(--warn)}.p-bad{background:var(--bad-bg);color:var(--bad)}.p-info{background:var(--info-bg);color:var(--info)}.p-mute{background:var(--line);color:var(--muted)}
 .muted{color:var(--muted)}.hide{display:none!important}
@@ -164,7 +165,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
   <!-- CLIENTES -->
   <section id="t-clients" class="hide">
     <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2 style="margin:0">Clientes</h2><div class="row"><button class="ghost" id="intakeLink">📋 Formulario de alta</button><button id="newClient">+ Nuevo cliente</button></div></div>
-    <div class="card scroll"><table><thead><tr><th>Cliente</th><th>Plan</th><th>Próximo cobro</th><th>Uso y ganancia del mes</th><th>WhatsApp</th><th>Contrato</th><th>Agente</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
+    <div class="card scroll"><table><thead><tr><th>Cliente</th><th>Agente</th><th>Plan</th><th>Próximo cobro</th><th>Uso y ganancia del mes</th><th>WhatsApp</th><th>Contrato</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
   </section>
 
   <!-- PROSPECTOS -->
@@ -361,15 +362,20 @@ async function refresh() {
 
   $("#clientRows").innerHTML = clients.map((c) => `<tr>
     <td>${flagImg(countryOf(c.billing))} <b>${esc(c.name)}</b>${c.intake_at ? ' <span class="pill p-info" title="Llenó el formulario de alta">📋 Formulario</span>' : ""}<br><small class="muted">${esc(c.billing.sector || c.business_type)} · ${esc(c.billing.city)}</small></td>
+    <td>${powerSwitch(c)}</td>
     <td>${esc(c.billing.plan)}<br><small class="muted">${money(c.billing.price_now ?? c.billing.monthly_price, c.billing.currency)}/mes${c.billing.price_now !== c.billing.monthly_price ? " 🏷️" : ""}</small></td>
     <td>${fdate(c.billing.next_due_date)}<br>${statusPill(c.billing_status)}</td>
     <td>${usageCell(c.usage)}</td>
     <td>${c.whatsapp_ready ? '<span class="pill p-ok">✓ Conectado</span>' : '<span class="pill p-warn">Pendiente</span>'}</td>
     <td>${c.contract ? (c.contract.accepted_at ? '<span class="pill p-ok">✓ Aceptado</span>' : '<span class="pill p-info">Enviado</span>') : '<span class="pill p-mute">Sin contrato</span>'}</td>
-    <td>${c.active ? '<span class="pill p-ok">● Activo</span>' : '<span class="pill p-bad">● Inactivo</span>'}</td>
     <td><div class="row" style="justify-content:flex-end"><button class="wa sm" data-remind="${esc(c.id)}">Cobrar</button><button class="sm" data-pay="${esc(c.id)}">Pago</button><button class="ghost sm" data-open="${esc(c.id)}">Gestionar</button></div></td></tr>`).join("") || `<tr><td colspan="8" class="muted">Crea tu primer cliente con el botón “+ Nuevo cliente”.</td></tr>`;
 }
 const byId = (id) => CLIENTS.find((c) => c.id === id);
+/** Interruptor para apagar/encender el agente desde la lista (ej. cliente que no pagó). */
+function powerSwitch(c) {
+  const on = !!c.active, why = !on && c.billing_status?.status === "suspendido" ? "Sin pago" : !on ? "Apagado" : c.billing?.hold_until ? "Encendido (gracia)" : "Respondiendo";
+  return `<button class="pwr ${on ? "on" : ""}" data-power="${esc(c.id)}" role="switch" aria-checked="${on}" title="${on ? "Toca para apagar el agente" : "Toca para encender el agente"}"><span class="knob"></span></button><br><small class="muted" style="white-space:nowrap">${on ? "🟢" : "⏸"} ${why}</small>`;
+}
 function usageCell(u) {
   if (!u) return "—";
   const lim = u.conversation_limit, pct = lim ? Math.round((u.conversations / lim) * 100) : 0;
@@ -379,11 +385,28 @@ function usageCell(u) {
 }
 
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-remind],[data-pay],[data-open]"); if (!t) return;
+  const t = e.target.closest("[data-remind],[data-pay],[data-open],[data-power]"); if (!t) return;
+  if (t.dataset.power) return togglePower(byId(t.dataset.power), t);
   if (t.dataset.remind) { const c = byId(t.dataset.remind); wa(c.billing.contact_phone, reminderText(c)); }
   if (t.dataset.pay) openClient(t.dataset.pay, "pay");
   if (t.dataset.open) openClient(t.dataset.open, "data");
 });
+
+async function togglePower(c, btn) {
+  if (!c) return;
+  const on = !c.active;
+  const overdue = c.billing?.next_due_date && c.billing.next_due_date < new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+  const msg = on
+    ? `¿Encender el agente de ${c.name}?\n\nVuelve a responder solo los mensajes nuevos que lleguen desde ahora.${overdue ? "\n\n⚠️ Sigue vencido: queda encendido 5 días de gracia. Para que no se vuelva a apagar, registra el pago (con 💵 Pago se enciende solo)." : ""}`
+    : `¿Apagar el agente de ${c.name}?\n\nDeja de responder en WhatsApp de inmediato. Los chats, el embudo y la configuración quedan guardados; cuando lo enciendas (o registres el pago) sigue funcionando igual.`;
+  if (!confirm(msg)) return;
+  btn.disabled = true;
+  try {
+    await post(`/agency/clients/${c.id}/active`, { active: on });
+    toast(on ? `🟢 ${c.name}: agente encendido` : `⏸ ${c.name}: agente apagado`);
+    await refresh();
+  } catch (e) { toast("No se pudo: " + (e.message || e)); btn.disabled = false; }
+}
 
 // ----- Drawer de cliente -----
 // Catálogo de sectores (salud, fundaciones y negocios), el mismo del formulario de alta

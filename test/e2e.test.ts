@@ -404,6 +404,40 @@ test("mensajes atrasados (reenviados tras un bloqueo) se guardan sin responder",
   assert.equal((await sent("573150000012")).bot, 1, "el nuevo sí se responde");
 });
 
+test("botón de apagar/encender: cliente sin pago deja de responder y al encenderlo sigue igual", async () => {
+  await adminFetch("/agency/clients", { method: "POST", body: JSON.stringify({ id: "moroso", name: "Moroso", phone_number_id: "8897", access_token: "EAAG-a", provider: "gemini", knowledge: "Tenis $100.000",
+    billing: { next_due_date: "2020-01-01", grace_days: 3, monthly_price: 100000 } }) });
+  const msg = (id: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
+    metadata: { phone_number_id: "8897" }, contacts: [{ wa_id: "573150000091", profile: { name: "Y" } }],
+    messages: [{ id, from: "573150000091", timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "Hola, precio?" } }] } }] }] });
+  const send = async (id: string) => { const b = msg(id); await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } }); await wait(1500); };
+  const bots = async () => {
+    const c = (await (await adminFetch("/tenants/moroso/contacts")).json()).find((x: any) => x.wa_id === "573150000091");
+    return (await (await adminFetch(`/tenants/moroso/contacts/${c.id}/messages`)).json()).messages.filter((m: any) => m.sender === "bot").length;
+  };
+  const client = async () => (await (await adminFetch("/agency/clients")).json()).find((x: any) => x.id === "moroso");
+
+  // Apagar: queda suspendido y no responde (el mensaje sí se guarda)
+  assert.equal((await (await adminFetch("/agency/clients/moroso/active", { method: "POST", body: JSON.stringify({ active: false }) })).json()).active, false);
+  assert.equal((await client()).billing_status.status, "suspendido");
+  await send("wamid.off1");
+  assert.equal(await bots(), 0, "apagado no responde");
+
+  // Encender estando vencido: responde y el cobro automático no lo vuelve a apagar durante la gracia
+  const on = await (await adminFetch("/agency/clients/moroso/active", { method: "POST", body: JSON.stringify({ active: true }) })).json();
+  assert.ok(on.active && on.hold_until, "encendido con días de gracia");
+  assert.deepEqual((await (await adminFetch("/agency/billing/run", { method: "POST", body: "{}" })).json()).suspended.includes("moroso"), false);
+  assert.equal((await client()).active, 1);
+  await send("wamid.on1");
+  assert.equal(await bots(), 1, "encendido vuelve a responder");
+
+  // Registrar el pago quita la gracia (queda al día)
+  await adminFetch("/agency/clients/moroso/payments", { method: "POST", body: JSON.stringify({ amount: 100000, months: 1 }) });
+  const after = await client();
+  assert.equal(after.billing.hold_until, null);
+  assert.equal(after.active, 1);
+});
+
 test("embudo CRM y seguimiento: califica con IA, mueve etapas y reengancha una sola vez", async () => {
   const { default: Database } = await import("better-sqlite3");
   await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "embudo", name: "Tienda E", phone_number_id: "8893", access_token: "EAAG-e", provider: "gemini", knowledge: "Tenis $100.000" }) });
