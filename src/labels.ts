@@ -94,9 +94,20 @@ function lastClientAsk(contactId: number): string | null {
 }
 
 // ---------- Alerta por WhatsApp a los números del equipo ----------
+/**
+ * Normaliza los números del equipo a formato internacional sin "+".
+ * "+593 99 936 4618" → 593999364618 · "0999364618" (Ecuador, con el 0 local) → 593999364618 · "3001234567" → 573001234567.
+ */
 export function parsePhones(raw: string, cc = "57"): string[] {
-  return [...new Set(String(raw || "").split(/[\n,;]+/).map((p) => p.replace(/\D/g, "")).filter((p) => p.length >= 7)
-    .map((p) => (p.length === 10 && p.startsWith("3") ? cc + p : p)))].slice(0, 5);
+  return [...new Set(String(raw || "").split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean).map((p) => {
+    const plus = p.startsWith("+") || p.startsWith("00");
+    let d = p.replace(/\D/g, "");
+    if (p.startsWith("00")) d = d.replace(/^00/, "");
+    if (plus) return d;
+    if (d.startsWith("0")) return cc + d.replace(/^0+/, "");   // número local con 0 inicial (Ecuador, Venezuela…)
+    if (d.length >= 11) return d;                               // ya viene con indicativo (así se guardan)
+    return cc + d;                                              // número local sin indicativo
+  }).filter((p) => p.length >= 4))].slice(0, 5);
 }
 
 const ALERT_TEMPLATE = "alerta_equipo_bioagente";

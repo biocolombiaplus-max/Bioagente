@@ -263,9 +263,14 @@ admin.patch("/tenants/:tenantId/contacts/:cid/crm", loadTenant, (req, res) => {
   res.json(db.prepare("SELECT id, COALESCE(stage,'nuevo') stage, stage_manual, deal_value, score, temperature FROM contacts WHERE id = ?").get(cid));
 });
 // ---------- Etiquetas de atención ----------
+/** Indicativo del país del negocio (para escribir los números de alertas sin el +). */
+function tenantDialCode(tenantId: string): string {
+  const b = db.prepare("SELECT contact_phone, currency, country FROM billing WHERE tenant_id = ?").get(tenantId) as { contact_phone?: string; currency?: string; country?: string } | undefined;
+  return ({ CO: "57", VE: "58", EC: "593", MX: "52" } as Record<string, string>)[clientCountry(b)] ?? "57";
+}
 admin.get("/tenants/:tenantId/labels", loadTenant, (_req, res) => {
   const t = res.locals.tenant as Tenant & { alert_phones?: string; alert_template?: string | null; alert_error?: string | null };
-  res.json({ labels: LABELS, chats: labeledChats(t.id), alert_phones: t.alert_phones ?? "", alert_template: t.alert_template ?? null, alert_error: t.alert_error ?? null });
+  res.json({ labels: LABELS, chats: labeledChats(t.id), alert_phones: t.alert_phones ?? "", alert_template: t.alert_template ?? null, alert_error: t.alert_error ?? null, dial_code: tenantDialCode(t.id) });
 });
 admin.post("/tenants/:tenantId/contacts/:contactId/labels", loadTenant, (req, res) => {
   const c = loadContact(req, res); if (!c) return;
@@ -279,7 +284,9 @@ admin.delete("/tenants/:tenantId/contacts/:contactId/labels/:label", loadTenant,
 });
 admin.put("/tenants/:tenantId/alerts", loadTenant, (req, res) => {
   const t = res.locals.tenant as Tenant;
-  const phones = parsePhones(String(req.body?.alert_phones ?? ""));
+  const phones = parsePhones(String(req.body?.alert_phones ?? ""), tenantDialCode(t.id));
+  const bad = phones.find((p) => p.length < 10 || p.length > 15);
+  if (bad) return res.status(400).json({ error: `El número +${bad} no parece completo. Elige el país y escribe el celular.` });
   if (phones.includes(String(t.phone_number_id))) return res.status(400).json({ error: "Usa números distintos al del negocio" });
   db.prepare("UPDATE tenants SET alert_phones = ?, alert_error = NULL WHERE id = ?").run(phones.join(", "), t.id);
   res.json({ alert_phones: phones.join(", ") });

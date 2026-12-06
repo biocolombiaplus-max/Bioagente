@@ -481,6 +481,10 @@ test("etiquetas de atención: la IA y la red de seguridad etiquetan, se alerta a
   await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "etiq", name: "Tienda L", phone_number_id: "8894", access_token: "EAAG-l", provider: "gemini", knowledge: "Tenis $100.000" }) });
   const al = await (await adminFetch("/tenants/etiq/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "300 111 2233, +57 315 444 5566" }) })).json();
   assert.equal(al.alert_phones, "573001112233, 573154445566");
+  const ec = await (await adminFetch("/tenants/etiq/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "+593 99 936 4618, +58 412 1234567" }) })).json();
+  assert.equal(ec.alert_phones, "593999364618, 584121234567", "otros países con su indicativo");
+  assert.equal((await adminFetch("/tenants/etiq/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "+57 300" }) })).status, 400, "número incompleto");
+  await adminFetch("/tenants/etiq/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "300 111 2233, +57 315 444 5566" }) });
   const msg = (id: string, from: string, body: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
     metadata: { phone_number_id: "8894" }, contacts: [{ wa_id: from, profile: { name: "Lu" } }], messages: [{ id, from, type: "text", text: { body } }] } }] }] });
   const g0 = graphCalls.length;
