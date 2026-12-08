@@ -321,7 +321,7 @@ const COUNTRY_TXT = [["CO", "Colombia"], ["VE", "Venezuela"], ["EC", "Ecuador"],
 const countryOf = (b) => (["CO", "VE", "EC", "MX"].includes(String(b?.country || "").toUpperCase()) ? String(b.country).toUpperCase() : countryOfPhone(b?.contact_phone, b?.currency));
 const flagImg = (cc) => ["CO", "VE", "EC", "MX"].includes(cc) ? `<img src="/assets/flags/${cc.toLowerCase()}.svg" alt="${cc}" title="${cc}" style="width:18px;height:13px;border-radius:2px;vertical-align:-1px;box-shadow:0 0 0 1px rgba(0,0,0,.1)">` : "🌎";
 /** Cómo pagar según el país del cliente. */
-const paymentFor = (b) => (SITE?.["payment_" + countryOf(b).toLowerCase()] || "").trim() || SITE?.payment_instructions || "";
+const paymentFor = (b) => { const cc = countryOf(b); return (SITE?.["payment_" + cc.toLowerCase()] || "").trim() || (cc === "CO" ? "" : SITE?.payment_defaults?.[cc] || "") || SITE?.payment_instructions || ""; };
 function reminderText(c) {
   const b = c.billing, st = c.billing_status.status, late = ["en_gracia", "suspendido"].includes(st);
   const name = String(b.contact_name || c.name).trim().split(/\s+/)[0];
@@ -858,14 +858,14 @@ function renderSite() {
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Agencia</h3><div class="grid3">
     ${field("agency_name", "Nombre comercial", s.agency_name)}${field("agency_legal_name", "Razón social", s.agency_legal_name)}${field("agency_nit", "NIT", s.agency_nit)}
     ${field("agency_whatsapp", "WhatsApp de ventas (botones de la landing)", s.agency_whatsapp, "tel", 'placeholder="573001234567"')}${field("agency_email", "Correo", s.agency_email)}${field("agency_city", "Ciudad", s.agency_city)}
-    ${field("payment_instructions", "Instrucciones de pago generales (si el país no tiene las suyas)", s.payment_instructions, "area", 'style="min-height:70px"')}</div>
+    ${field("payment_instructions", "Instrucciones de pago generales (Colombia y otros países)", s.payment_instructions, "area", 'style="min-height:70px"')}</div>
     <h3 style="margin:1.2rem 0 .2rem">💳 Cómo pagar según el país del cliente</h3>
-    <p class="muted" style="margin:0 0 .4rem;font-size:.85rem">Salen en los recordatorios de cobro, en las propuestas y en los mensajes de las vendedoras. El país se toma del código del WhatsApp del cliente (+57, +58, +593, +52).</p>
+    <p class="muted" style="margin:0 0 .4rem;font-size:.85rem">Salen en los recordatorios de cobro, en las propuestas y en los mensajes de las vendedoras. El país es el elegido en la ficha del cliente o, si no tiene, el código de su WhatsApp (+57, +58, +593, +52). <b>Si dejas un país vacío se usan sus métodos predeterminados</b> (el texto gris): Venezuela → Binance, Zinli o tarjeta internacional · Ecuador → PayPal o tarjeta internacional · México → PayPal. Escribe aquí tus datos reales (ID de Binance, correo de Zinli o PayPal, enlace de pago).</p>
     <div class="grid2">
     ${field("payment_co", "🇨🇴 Colombia", s.payment_co, "area", 'style="min-height:90px" placeholder="🔑 *Llave Bre-B:* @…&#10;👤 *A nombre de:* …&#10;🏦 Puedes pagar desde cualquier banco o billetera de Colombia."')}
-    ${field("payment_ve", "🇻🇪 Venezuela", s.payment_ve, "area", 'style="min-height:90px" placeholder="Ej: Zinli … · Binance ID …"')}
-    ${field("payment_ec", "🇪🇨 Ecuador", s.payment_ec, "area", 'style="min-height:90px" placeholder="Ej: tarjeta de débito o crédito…"')}
-    ${field("payment_mx", "🇲🇽 México", s.payment_mx, "area", 'style="min-height:90px" placeholder="Vacío = instrucciones generales"')}</div></div>
+    ${field("payment_ve", "🇻🇪 Venezuela", s.payment_ve, "area", `style="min-height:110px" placeholder="${esc(s.payment_defaults?.VE || "")}"`)}
+    ${field("payment_ec", "🇪🇨 Ecuador", s.payment_ec, "area", `style="min-height:110px" placeholder="${esc(s.payment_defaults?.EC || "")}"`)}
+    ${field("payment_mx", "🇲🇽 México", s.payment_mx, "area", `style="min-height:110px" placeholder="${esc(s.payment_defaults?.MX || "")}"`)}</div></div>
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Portada</h3><div class="grid2">
     ${field("hero_title", "Título principal", s.hero_title)}${field("demo_live", "Demo en vivo con IA en el teléfono", s.demo_live ? 1 : 0, [[1, "Activada"], [0, "Desactivada (solo guion)"]])}
     ${field("hero_subtitle", "Subtítulo", s.hero_subtitle, "area", 'style="min-height:80px"')}</div></div>
@@ -993,6 +993,7 @@ async function openProposal(p, prefill = {}) {
   await CATALOG_READY;
   const v = { plan: (SITE.plans.find((x) => x.highlight) || SITE.plans[0] || {}).name, currency: "COP", discount_pct: 0, discount_months: 3, setup_discount_pct: 0, bonuses: "", intro: "", valid_days: 15, ...prefill, ...(p || {}) };
   const planOf = (n) => SITE.plans.find((x) => x.name === n) || {};
+  if (!p && !prefill.currency) { const cc = ["CO", "VE", "EC", "MX"].includes(v.country) ? v.country : v.phone ? countryOfPhone(v.phone) : "CO"; v.currency = cc === "CO" ? "COP" : "USD"; } // fuera de Colombia, en dólares
   if (v.base_monthly == null) { const pl = planOf(v.plan); v.base_monthly = v.currency === "USD" ? pl.price_usd : pl.price; v.base_setup = v.currency === "USD" ? pl.setup_usd : pl.setup; }
   const d = $("#drawer");
   const chips = (name, vals, cur, suf) => `<div class="row" data-chips="${name}" style="gap:6px">${vals.map((x) => `<button type="button" class="${Number(cur) === x ? "" : "ghost"} sm" data-v="${x}">${x}${suf}</button>`).join("")}</div>`;

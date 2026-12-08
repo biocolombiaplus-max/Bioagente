@@ -9,7 +9,7 @@ import { config } from "./config.js";
 import { db, tenants } from "./db.js";
 import { uniqueId } from "./intake.js";
 import { findSector, sectorGroup } from "./sector-catalog.js";
-import { clientCountry, LAWS, META_DATA } from "./legal.js";
+import { clientCountry, LAWS, META_DATA, paymentText, DOC_LABEL, FLAG } from "./legal.js";
 import { sellers } from "./sellers.js";
 
 db.exec(`CREATE TABLE IF NOT EXISTS proposals (
@@ -76,7 +76,9 @@ export const proposals = {
     if (!plan) throw new Error("Elige un plan");
     const company = String(input.company ?? "").trim();
     if (company.length < 2) throw new Error("Escribe el nombre de la empresa");
-    const currency = input.currency === "USD" ? "USD" : "COP";
+    // Moneda: la elegida; si no viene, dólares para clientes fuera de Colombia
+    const currency = input.currency === "USD" || input.currency === "COP" ? input.currency
+      : clientCountry({ country: input.country, contact_phone: String(input.phone ?? "") }) === "CO" ? "COP" : "USD";
     const row = {
       tenant_id: input.tenant_id && tenants.get(String(input.tenant_id)) ? String(input.tenant_id) : null,
       company: company.slice(0, 120),
@@ -161,7 +163,8 @@ function page(p: Proposal): string {
   const plan = st.plans.find((x) => x.name === p.plan);
   const country = clientCountry({ country: p.country, contact_phone: p.phone, currency: p.currency });
   const law = LAWS[country];
-  const payText = (({ CO: st.payment_co, VE: st.payment_ve, EC: st.payment_ec, MX: st.payment_mx } as Record<string, string | undefined>)[country] || "").trim() || st.payment_instructions || "";
+  const payText = paymentText(st, country);
+  const payHtml = esc(payText).replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
   const sec = findSector(p.sector);
   const group = sectorGroup(p.sector || p.company);
   const health = group === "salud", social = group === "social";
@@ -234,6 +237,11 @@ h2{font-size:1.75rem;letter-spacing:-.03em;margin:0 0 .4rem}.kicker{font-size:.7
 table{width:100%;border-collapse:collapse;margin-top:1.4rem}td{padding:.75rem 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-weight:700}
 tr.total td{border:0;font-size:1.2rem;font-weight:800;padding-top:1rem}tr.save td{color:var(--brand)}
 .bonus{display:flex;gap:12px;align-items:flex-start;background:#fff9e8;border:1px solid #f6e3a8;border-radius:16px;padding:14px 16px;margin-top:10px}.bonus i{font-style:normal;font-size:1.3rem}
+.pay{margin-top:1.4rem;border-radius:22px;overflow:hidden;border:1px solid #cfe0ff;background:#fff;box-shadow:0 18px 40px -30px rgba(20,60,140,.45)}
+.pay .ph{display:flex;align-items:center;gap:12px;padding:16px 18px;background:linear-gradient(135deg,#0b2a5b,#123f86);color:#fff}.pay .ph>span{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:1.3rem}
+.pay .ph b{display:block;font-size:1.05rem}.pay .ph small{opacity:.8;font-size:.8rem}.pay .ph em{font-style:normal;margin-left:auto;font-size:1.8rem}
+.pay .pb2{padding:14px 18px;display:grid;gap:8px}.pay .pb2 div{background:#f4f8ff;border:1px solid #e2ecff;border-radius:12px;padding:.6rem .8rem;font-size:.95rem}
+.pay .pf{padding:0 18px 16px;font-size:.85rem;color:var(--muted)}
 .others{display:flex;gap:10px;flex-wrap:wrap;margin-top:1rem}.others span{border:1px solid var(--line);border-radius:14px;padding:.5rem .8rem;font-size:.88rem;color:var(--muted)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:1.3rem}@media (max-width:640px){.stats{grid-template-columns:1fr}}
 .stats div{background:linear-gradient(135deg,#e9fbf2,#e6f7ff);border-radius:16px;padding:14px 16px}.stats b{display:block;font-size:1.45rem;letter-spacing:-.03em}.stats span{font-size:.82rem;color:var(--muted)}
@@ -274,7 +282,7 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
     ${p.discount_pct || p.setup_discount_pct ? `<span class="badge">🎁 Condiciones especiales${p.discount_pct ? ` · ${p.discount_pct}% de descuento` : ""}</span>` : ""}
     <h1>Tu asistente de WhatsApp con <span>inteligencia artificial</span>, atendiendo 24/7</h1>
     <div class="for">Propuesta comercial preparada para<b>${esc(p.company)}</b></div>
-    <div class="meta"><span>📄 ${esc(number(p))}</span><span>📅 ${esc(fdate(p.created_at))}</span><span>⏳ Válida hasta el ${esc(fdate(p.valid_until))}</span>${p.city ? `<span>📍 ${esc(p.city)}</span>` : ""}</div>
+    <div class="meta"><span>📄 ${esc(number(p))}</span><span>📅 ${esc(fdate(p.created_at))}</span><span>⏳ Válida hasta el ${esc(fdate(p.valid_until))}</span><span>${FLAG[country]} ${esc(law.country)}${p.city ? ` · ${esc(p.city)}` : ""}</span></div>
   </div>
   <div style="color:rgba(255,255,255,.55);font-size:.85rem">Bioagente · API oficial de WhatsApp Business (Meta)</div>
 </section>
@@ -325,8 +333,10 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
   </table>
   ${bonuses.length ? `<p class="kicker" style="margin-top:2rem">Bonos incluidos</p>${bonuses.map((b) => `<div class="bonus"><i>🎁</i><div>${esc(b)}</div></div>`).join("")}` : ""}
   ${other.length ? `<div class="others no-print">${other.map((x) => `<span>Plan ${esc(x.name)}: ${esc(money(priceOf(x)))}/mes</span>`).join("")}</div>` : ""}
-  <p style="color:var(--muted);font-size:.82rem;margin-top:1rem">Valores ${p.currency === "USD" ? "en dólares estadounidenses (USD)" : "en pesos colombianos (COP)"}. No incluyen las tarifas de Meta, que se explican en las condiciones.</p>
-  ${payText ? `<div class="bonus" style="background:#eef6ff;border-color:#cfe0ff;margin-top:1.2rem"><i>💳</i><div><b>Cómo pagar</b><br><span style="white-space:pre-line">${esc(payText)}</span></div></div>` : ""}
+  <p style="color:var(--muted);font-size:.82rem;margin-top:1rem">${FLAG[country]} Propuesta para ${esc(law.country)} · valores ${p.currency === "USD" ? "en dólares estadounidenses (USD)" : "en pesos colombianos (COP)"}. No incluyen las tarifas de Meta, que se explican en las condiciones.</p>
+  ${payText ? `<div class="pay"><div class="ph"><span>💳</span><div><b>Cómo pagar desde ${esc(law.country)}</b><small>${p.currency === "USD" ? "Pagos en dólares (USD)" : "Pagos en pesos colombianos (COP)"}</small></div><em>${FLAG[country]}</em></div>
+    <div class="pb2">${payHtml.split("\n").map((l) => `<div>${l}</div>`).join("")}</div>
+    <div class="pf">🧾 Envía el comprobante por WhatsApp y activamos tu servicio el mismo día.</div></div>` : ""}
 </section>
 
 <section class="pb">
@@ -342,7 +352,7 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
       <li><b>Tu número sigue siendo tuyo:</b> lo sigues usando en WhatsApp Business en tu celular y, si respondes tú, el asistente te cede esa conversación.</li>
     </ul></div>
     <div class="box"><h3>💬 De WhatsApp (Meta)</h3><ul>
-      <li><b>Responder es casi gratis:</b> cuando un ${esc(who)} te escribe, se abre una ventana de 24 horas. Meta regala <b>1.000 respuestas al mes por número</b>; desde la 1.001 cobra una tarifa muy baja por mensaje, según el país.</li>
+      <li><b>Responder es casi gratis:</b> cuando un ${esc(who)} te escribe, se abre una ventana de 24 horas. Meta regala <b>1.000 respuestas al mes por número</b>; desde la 1.001 cobra una tarifa muy baja por mensaje, según la tarifa de ${esc(law.country)}.</li>
       <li><b>Chats que llegan de tus anuncios</b> de Facebook o Instagram (botón de WhatsApp): todos los mensajes son <b>gratis durante 72 horas</b>.</li>
       <li><b>Mensajes que inicias tú</b> fuera de las 24 horas (recordatorios, promociones, avisos) deben ser plantillas aprobadas por Meta y tienen una tarifa por mensaje según el país y el tipo.</li>
       <li><b>Las tarifas de Meta las pagas directamente a Meta</b> con tu tarjeta en tu cuenta; no pasan por nosotros y solo aplican si se usan.</li>
@@ -390,7 +400,7 @@ footer{padding:26px 56px;color:var(--muted);font-size:.82rem;display:flex;justif
       ? `<div class="ok" style="background:#fff3dc;border-color:#f5c76b"><b>Esta propuesta venció el ${esc(fdate(p.valid_until))}.</b><p style="margin:.4rem 0 0;color:var(--muted)">Escríbenos y la actualizamos para ti.</p></div>`
       : `<div class="accept no-print"><p style="margin:0">Al aceptar, generamos tu contrato para firma electrónica y empezamos la implementación.</p>
         <form id="acc"><label>Nombre de quien acepta</label><input name="name" required minlength="3" value="${esc(p.contact_name)}" autocomplete="name">
-        <label>Cédula o NIT</label><input name="doc" required minlength="5" inputmode="numeric">
+        <label>${esc(DOC_LABEL[country])}</label><input name="doc" required minlength="5" inputmode="numeric">
         <label style="display:flex;gap:.6rem;align-items:flex-start;font-weight:500"><input type="checkbox" name="ok" required style="width:20px;height:20px;margin:0">Acepto las condiciones de esta propuesta y autorizo el tratamiento de mis datos.</label>
         <button class="btn main" type="submit">✅ Aceptar propuesta y generar contrato</button><div class="err" id="err"></div></form></div>
         <div class="print-only accept"><p style="margin:0 0 .6rem;font-size:1.05rem"><b>Acepta esta propuesta en línea</b> y recibe tu contrato para firma electrónica:</p>

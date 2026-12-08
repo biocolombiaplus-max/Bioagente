@@ -1,4 +1,5 @@
 import express from "express";
+import { PAYMENT_DEFAULTS } from "./legal.js";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -265,7 +266,8 @@ agency.put("/contract-template", (req, res) => {
 agency.post("/billing/run", (_req, res) => res.json({ suspended: runBillingCheck() }));
 
 // ---------- Landing ----------
-agency.get("/site", (_req, res) => res.json(site.get()));
+const withPayDefaults = <T extends object>(x: T) => ({ ...x, payment_defaults: PAYMENT_DEFAULTS });
+agency.get("/site", (_req, res) => res.json(withPayDefaults(site.get())));
 agency.put("/site", (req, res) => {
   const body = req.body ?? {};
   const allowed: (keyof SiteSettings)[] = [
@@ -293,7 +295,7 @@ agency.put("/site", (req, res) => {
   if (patch.lab_gallery !== undefined) patch.lab_gallery = (Array.isArray(patch.lab_gallery) ? patch.lab_gallery : []).filter(okImg).slice(0, 24);
   if (patch.lab_offer !== undefined) patch.lab_offer = String(patch.lab_offer || "").slice(0, 300);
   if (patch.lab_offer_slots !== undefined) patch.lab_offer_slots = Math.max(0, Math.min(50, Math.round(Number(patch.lab_offer_slots) || 0)));
-  res.json(site.set(patch));
+  res.json(withPayDefaults(site.set(patch)));
 });
 
 agency.get("/leads", (_req, res) => res.json(webLeads.list()));

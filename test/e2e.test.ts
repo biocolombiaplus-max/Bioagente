@@ -767,3 +767,26 @@ test("landing de laboratorios: página, oferta y fotos desde el panel", async ()
   assert.equal(pub.lab_offer_until, "2026-12-08"); assert.equal(pub.lab_offer_slots, 2);
   assert.match(await (await fetch(base + "/lab")).text(), /\/uploads\/lab\.png/);
 });
+
+test("propuesta según el país: método de pago predeterminado, moneda y documento", async () => {
+  await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ payment_instructions: "Transferencia o Nequi a nombre de la agencia.", payment_mx: "", payment_ec: "", payment_ve: "" }) });
+  const mk = async (phone: string, extra: object = {}) => (await (await adminFetch("/agency/proposals", { method: "POST", body: JSON.stringify({ company: "País " + phone, phone, plan: "Pro", ...extra }) })).json());
+  const page = async (p: any) => (await fetch(base + "/p/" + p.token + "?vista=1")).text();
+  const mx = await mk("5215512345678");
+  assert.equal(mx.currency, "USD", "fuera de Colombia la propuesta sale en dólares");
+  const mxHtml = await page(mx);
+  assert.match(mxHtml, /PayPal/); assert.doesNotMatch(mxHtml, /Nequi/); assert.match(mxHtml, /RFC o CURP/); assert.match(mxHtml, /Cómo pagar desde México/);
+  const ve = await page(await mk("584121112233"));
+  assert.match(ve, /Binance Pay/); assert.match(ve, /Zinli/); assert.match(ve, /fuera de Venezuela/); assert.match(ve, /Cédula o RIF/); assert.doesNotMatch(ve, /Nequi/);
+  const ec = await page(await mk("593991112233"));
+  assert.match(ec, /PayPal/); assert.match(ec, /pagos internacionales/); assert.match(ec, /Cédula o RUC/);
+  const co = await mk("573001119999");
+  assert.equal(co.currency, "COP");
+  const coHtml = await page(co);
+  assert.match(coHtml, /PRUEBA-CO|Nequi/); assert.match(coHtml, /Cédula o NIT/); assert.doesNotMatch(coHtml, /Binance|PayPal/);
+  // Lo escrito en el panel para el país manda sobre el predeterminado
+  await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ payment_mx: "PayPal: pagos@agencia.test" }) });
+  assert.match(await page(mx), /pagos@agencia\.test/);
+  const site = await (await adminFetch("/agency/site")).json();
+  assert.match(site.payment_defaults.VE, /Binance/);
+});

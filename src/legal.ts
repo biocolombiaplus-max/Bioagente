@@ -71,6 +71,25 @@ export function countryOf(phone?: string | null, currency?: string | null): Coun
   return currency === "USD" ? "VE" : "CO";
 }
 
+/** Métodos de pago por país cuando la agencia no escribió los suyos en el panel (sin datos de cuentas). */
+export const PAYMENT_DEFAULTS: Record<Country, string> = {
+  CO: "",
+  VE: "💛 *Binance Pay* (USDT)\n💜 *Zinli*\n💳 *Tarjeta de débito o crédito internacional* (emitida por un banco fuera de Venezuela)\n📲 Al aceptar te enviamos por WhatsApp los datos para pagar.",
+  EC: "🅿️ *PayPal*\n💳 *Tarjeta de débito o crédito* habilitada para pagos internacionales\n📲 Al aceptar te enviamos por WhatsApp el enlace de pago.",
+  MX: "🅿️ *PayPal* (con tu saldo o con tu tarjeta de débito o crédito)\n📲 Al aceptar te enviamos por WhatsApp el enlace de pago.",
+};
+
+/** Cómo pagar según el país: lo escrito en el panel para ese país; si no hay, los métodos del país (Colombia usa las instrucciones generales). */
+export function paymentText(st: { payment_instructions?: string; payment_co?: string; payment_ve?: string; payment_ec?: string; payment_mx?: string }, country: Country): string {
+  const own = String((st as Record<string, unknown>)["payment_" + country.toLowerCase()] ?? "").trim();
+  if (own) return own;
+  return (country === "CO" ? String(st.payment_instructions ?? "").trim() : PAYMENT_DEFAULTS[country]) || String(st.payment_instructions ?? "").trim();
+}
+
+/** Documento de identidad / tributario habitual en cada país. */
+export const DOC_LABEL: Record<Country, string> = { CO: "Cédula o NIT", VE: "Cédula o RIF", EC: "Cédula o RUC", MX: "RFC o CURP" };
+export const FLAG: Record<Country, string> = { CO: "🇨🇴", VE: "🇻🇪", EC: "🇪🇨", MX: "🇲🇽" };
+
 /** Norma de comercio electrónico que da validez a la aceptación en línea. */
 export const E_SIGNATURE: Record<Country, string> = {
   CO: "la Ley 527 de 1999",
