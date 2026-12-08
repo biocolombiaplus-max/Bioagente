@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { admin } from "./admin.js";
-import { runBillingCheck } from "./agency.js";
+import { runBillingCheck, site } from "./agency.js";
 import { startLearningScheduler } from "./learning.js";
 import { startCrmScheduler } from "./crm.js";
 import { UPLOAD_DIR } from "./agency-routes.js";
@@ -73,6 +73,13 @@ app.use("/assets", express.static(path.join(pub, "assets"), { maxAge: "1h" }));
 const landingHtml = () =>
   fs.readFileSync(path.join(pub, "landing.html"), "utf8").replaceAll("__SITE_URL__", config.publicUrl.replace(/\/+$/, ""));
 app.get("/", (_req, res) => res.type("html").send(landingHtml()));
+// Landing para laboratorios clínicos (el enlace que se envía a los dueños de laboratorio)
+app.get(["/laboratorio", "/laboratorios", "/lab"], (_req, res) => {
+  const base = config.publicUrl.replace(/\/+$/, "");
+  const hero = site.get().lab_images?.hero;
+  const og = hero && hero.startsWith("/uploads/") ? base + hero : base + "/assets/og-image.jpg";
+  res.type("html").send(fs.readFileSync(path.join(pub, "laboratorio.html"), "utf8").replaceAll("__SITE_URL__", base).replaceAll("__OG_IMAGE__", og));
+});
 
 // 5) Cobros: suspende agentes con pago vencido (al arrancar y cada hora)
 runBillingCheck();

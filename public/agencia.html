@@ -869,6 +869,13 @@ function renderSite() {
   <div class="card" style="margin-top:.8rem"><h3 style="margin-top:0">Portada</h3><div class="grid2">
     ${field("hero_title", "Título principal", s.hero_title)}${field("demo_live", "Demo en vivo con IA en el teléfono", s.demo_live ? 1 : 0, [[1, "Activada"], [0, "Desactivada (solo guion)"]])}
     ${field("hero_subtitle", "Subtítulo", s.hero_subtitle, "area", 'style="min-height:80px"')}</div></div>
+  <div class="card" style="margin-top:.8rem;border:2px solid #10b981"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🧪 Landing de laboratorios clínicos</h3><div class="row"><a class="btn ghost sm" href="/laboratorio" target="_blank">Ver landing</a><button type="button" class="dark sm" id="copyLab">📋 Copiar enlace</button></div></div>
+    <p class="muted" style="margin:.3rem 0 .6rem;font-size:.85rem">Es el enlace que envías a dueños de laboratorios. Las fotos se guardan al instante; la oferta y el video se guardan con “Guardar cambios”. Si no subes foto se muestra una ilustración.</p>
+    <div class="grid2">${imgSlot("lab_images", "hero", "Foto de portada (detrás del teléfono)")}${imgSlot("lab_images", "recepcion", "Foto “El problema” (recepción / celular)")}
+      ${imgSlot("lab_images", "equipo", "Foto del equipo (bacteriólogos / bioanalistas)")}${imgSlot("lab_images", "cta", "Foto de fondo del cierre")}</div>
+    <div class="grid3" style="margin-top:.6rem">${field("lab_offer_until", "Oferta válida hasta (cuenta regresiva)", s.lab_offer_until || "", "date")}${field("lab_offer_slots", "Cupos con precio especial (0 = ocultar)", s.lab_offer_slots ?? 2, "number", 'min="0" max="50"')}${field("lab_video", "Video (YouTube, Vimeo o .mp4 con https)", s.lab_video || "", "url", 'placeholder="https://youtube.com/shorts/…"')}
+      ${field("lab_offer", "Texto de la oferta (cierre de la landing)", s.lab_offer || "", "area", 'style="min-height:60px" maxlength="300"')}</div>
+    <label style="margin-top:.6rem;display:block">Galería de laboratorios (casos reales, sedes, equipos)</label>${thumbs(s.lab_gallery || [], "lab_gallery")}<input type="file" accept="image/png,image/jpeg,image/webp" multiple data-up="lab_gallery" style="margin-top:.4rem"></div>
   <div class="card" style="margin-top:.8rem"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Fotos de los sectores y secciones</h3><button type="button" class="dark sm" id="genImg">✨ Generar fotos con IA</button></div>
     <p class="muted" style="margin:.3rem 0 0">Si un sector no tiene foto se muestra una ilustración. Sube fotos propias (o de bancos gratuitos como Unsplash o Pexels) o genéralas con IA (requiere facturación activa en Google).</p>
     <div class="grid3" style="margin-top:.4rem">${SECTOR_LIST.map((x) => imgSlot("sector_images", x.id, x.icon + " " + x.name)).join("")}
@@ -881,11 +888,13 @@ function renderSite() {
   const testis = () => $("#testis").innerHTML = s.testimonials.map((t, i) => `<div class="plan-ed grid3" data-ti="${i}">${field("t_name", "Nombre", t.name)}${field("t_role", "Cargo y empresa", t.role)}<div><label>Foto</label>${t.photo ? `<img src="${esc(t.photo)}" style="height:40px;border-radius:50%">` : ""}<input type="file" accept="image/*" data-tphoto="${i}"></div>${field("t_text", "Testimonio", t.text, "area", 'style="min-height:60px"')}<div><button type="button" class="danger sm" data-trm="${i}">Eliminar</button></div></div>`).join("");
   const plans = () => $("#plansEd").innerHTML = s.plans.map((p, i) => `<div class="plan-ed" data-pi="${i}"><div class="grid3">${field("p_name", "Nombre", p.name)}${field("p_price", "Precio mensual (COP · Colombia)", p.price, "number")}${field("p_setup", "Configuración (COP)", p.setup || 0, "number")}${field("p_conv", "Conversaciones IA incluidas/mes (0 = sin límite)", p.conversations || 0, "number")}${field("p_usd", "Precio mensual (USD)", p.price_usd || 0, "number")}${field("p_susd", "Configuración (USD)", p.setup_usd || 0, "number")}${field("p_tag", "Frase corta", p.tagline)}${field("p_hl", "Destacado", p.highlight ? 1 : 0, [[0, "No"], [1, "Sí"]])}<div><label>&nbsp;</label><button type="button" class="danger sm" data-prm="${i}">Eliminar plan</button></div>${field("p_feat", "Características (una por línea)", (p.features || []).join("\n"), "area", 'style="min-height:110px"')}</div></div>`).join("");
   testis(); plans();
+  $("#copyLab").onclick = () => { const u = location.origin + "/laboratorio"; navigator.clipboard?.writeText(u).then(() => toast("✓ Enlace copiado: " + u), () => prompt("Copia el enlace:", u)); };
   const collect = () => {
     const f = $("#siteForm");
     s.testimonials = [...f.querySelectorAll("[data-ti]")].map((el, i) => ({ name: $('[name="t_name"]', el).value, role: $('[name="t_role"]', el).value, text: $('[name="t_text"]', el).value, photo: s.testimonials[i]?.photo || "" }));
     s.plans = [...f.querySelectorAll("[data-pi]")].map((el) => ({ name: $('[name="p_name"]', el).value, price: Number($('[name="p_price"]', el).value || 0), setup: Number($('[name="p_setup"]', el).value || 0), conversations: Number($('[name="p_conv"]', el).value || 0), price_usd: Number($('[name="p_usd"]', el).value || 0), setup_usd: Number($('[name="p_susd"]', el).value || 0), tagline: $('[name="p_tag"]', el).value, highlight: $('[name="p_hl"]', el).value === "1", features: $('[name="p_feat"]', el).value.split("\n").map((x) => x.trim()).filter(Boolean) }));
-    for (const k of ["agency_name", "agency_legal_name", "agency_nit", "agency_whatsapp", "agency_email", "agency_city", "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle"]) s[k] = f.elements[k].value;
+    for (const k of ["agency_name", "agency_legal_name", "agency_nit", "agency_whatsapp", "agency_email", "agency_city", "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle", "lab_offer", "lab_offer_until", "lab_video"]) s[k] = f.elements[k].value;
+    s.lab_offer_slots = Number(f.elements.lab_offer_slots.value || 0);
     s.demo_live = f.elements.demo_live.value === "1";
   };
   $("#addT").onclick = () => { collect(); s.testimonials.push({ name: "", role: "", text: "" }); testis(); };
@@ -905,8 +914,8 @@ function renderSite() {
   // Las imágenes se guardan al instante (no hace falta tocar "Guardar cambios")
   async function saveImages(msg) {
     try {
-      const saved = await post("/agency/site", { logos: s.logos, gallery: s.gallery, sector_images: s.sector_images, section_images: s.section_images, testimonials: s.testimonials }, "PUT");
-      for (const k of ["logos", "gallery", "sector_images", "section_images", "testimonials"]) SITE[k] = saved[k];
+      const saved = await post("/agency/site", { logos: s.logos, gallery: s.gallery, sector_images: s.sector_images, section_images: s.section_images, testimonials: s.testimonials, lab_images: s.lab_images || {}, lab_gallery: s.lab_gallery || [] }, "PUT");
+      for (const k of ["logos", "gallery", "sector_images", "section_images", "testimonials", "lab_images", "lab_gallery"]) SITE[k] = saved[k];
       toast(msg); renderSite();
     } catch (err) { toast("✖ No se pudo guardar: " + err.message); }
   }
@@ -918,7 +927,7 @@ function renderSite() {
       for (const file of e.target.files) {
         const url = await upload(file);
         if (slot) { const [k, key] = slot.split(":"); s[k] = { ...(s[k] || {}), [key]: url }; }
-        else if (up) s[up].push(url); else s.testimonials[Number(tp)].photo = url;
+        else if (up) (s[up] ||= []).push(url); else s.testimonials[Number(tp)].photo = url;
       }
       await saveImages("✓ Imagen guardada");
     } catch (err) { toast("✖ " + err.message); }

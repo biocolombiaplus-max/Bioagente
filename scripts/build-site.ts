@@ -41,6 +41,12 @@ const data = {
   plans: s.plans,
   sector_images: {},
   section_images: {},
+  lab_images: {},
+  lab_gallery: [],
+  lab_video: "",
+  lab_offer: s.lab_offer,
+  lab_offer_until: "",
+  lab_offer_slots: s.lab_offer_slots,
   // Demo en vivo: con servidor usa su API; sin servidor, la función de Vercel api/demo (requiere GEMINI_API_KEY)
   demo_live: !api && !!process.env.GEMINI_API_KEY,
   demo_url: !api && process.env.GEMINI_API_KEY ? "/api/demo" : "",
@@ -68,6 +74,11 @@ const html = fs
   .replace("<!--META_DOMAIN_VERIFICATION-->", domainVerification)
   .replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`);
 fs.writeFileSync(path.join(out, "index.html"), html);
+// Landing para laboratorios clínicos (/laboratorio)
+fs.writeFileSync(path.join(out, "laboratorio.html"), fs.readFileSync("public/laboratorio.html", "utf8")
+  .replaceAll("__SITE_URL__", siteUrl).replaceAll("__OG_IMAGE__", siteUrl + "/assets/og-image.jpg")
+  .replace("<!--META_PIXEL-->", pixel).replace("<!--META_DOMAIN_VERIFICATION-->", domainVerification)
+  .replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`));
 // Páginas legales (Meta las exige: privacidad, términos y eliminación de datos)
 for (const p of ["privacidad", "terminos", "eliminacion-datos"]) {
   const h = fs.readFileSync(`public/${p}.html`, "utf8").replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`);

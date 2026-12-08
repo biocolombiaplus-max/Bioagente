@@ -752,3 +752,18 @@ test("clientes nuevos de redes: responde a 'vengo de Instagram' y no a clientes 
   assert.match(prompt, /CLIENTE NUEVO que llega desde Instagram/);
   await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "all" }) });
 });
+
+test("landing de laboratorios: página, oferta y fotos desde el panel", async () => {
+  const page = await fetch(base + "/laboratorio");
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /laboratorio/i); assert.doesNotMatch(html, /__SITE_URL__|__OG_IMAGE__/);
+  const bad = await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ lab_video: "javascript:alert(1)" }) });
+  assert.equal(bad.status, 400);
+  const r = await (await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ lab_offer_until: "2026-12-08", lab_offer_slots: 2, lab_images: { hero: "/uploads/lab.png", malo: "/x", cta: "javascript:x" }, lab_gallery: ["/uploads/a.png", "data:xx"] }) })).json();
+  assert.deepEqual(r.lab_images, { hero: "/uploads/lab.png" });
+  assert.deepEqual(r.lab_gallery, ["/uploads/a.png"]);
+  const pub = await (await fetch(base + "/api/public/site")).json();
+  assert.equal(pub.lab_offer_until, "2026-12-08"); assert.equal(pub.lab_offer_slots, 2);
+  assert.match(await (await fetch(base + "/lab")).text(), /\/uploads\/lab\.png/);
+});

@@ -63,6 +63,12 @@ publicRoutes.get("/api/public/site", (_req, res) => {
     plans: s.plans,
     sector_images: s.sector_images,
     section_images: s.section_images,
+    lab_images: s.lab_images ?? {},
+    lab_gallery: s.lab_gallery ?? [],
+    lab_video: s.lab_video ?? "",
+    lab_offer: s.lab_offer ?? "",
+    lab_offer_until: s.lab_offer_until ?? "",
+    lab_offer_slots: s.lab_offer_slots ?? 0,
     demo_live: s.demo_live && !!process.env.GEMINI_API_KEY,
     sectors: publicSectors(),
   });

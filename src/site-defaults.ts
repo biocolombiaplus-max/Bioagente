@@ -34,6 +34,13 @@ export interface SiteSettings {
   testimonials: { name: string; role: string; text: string; photo?: string }[];
   sector_images: Record<string, string>;   // foto por sector (si no hay, se usa la ilustración)
   section_images: Record<string, string>;  // fotos de secciones: como, control, cta
+  // Landing para laboratorios clínicos (/laboratorio)
+  lab_images: Record<string, string>;  // hero · recepcion · equipo · cta
+  lab_gallery: string[];               // fotos de laboratorios reales (con autorización)
+  lab_video: string;                   // enlace de YouTube, Vimeo o .mp4 con el video de la campaña
+  lab_offer: string;                   // texto de la oferta (gatillo de urgencia)
+  lab_offer_until: string;             // AAAA-MM-DD: hasta qué día va la oferta (vacío = sin cuenta regresiva)
+  lab_offer_slots: number;             // cupos de la oferta (0 = no mostrar)
   plans: Plan[];
   demo_live: boolean;
   commission_sale: number;    // COP por venta cerrada (primer pago del cliente)
@@ -66,6 +73,12 @@ export const DEFAULT_SITE: SiteSettings = {
   testimonials: [],
   sector_images: {},
   section_images: {},
+  lab_images: {},
+  lab_gallery: [],
+  lab_video: "",
+  lab_offer: "Precio único de lanzamiento para los primeros laboratorios que se suscriban hoy.",
+  lab_offer_until: "",
+  lab_offer_slots: 2,
   plans: [
     {
       name: "Esencial", price: 80000, setup: 150000, price_usd: 25, setup_usd: 45, conversations: 300, tagline: "Para empezar a automatizar", highlight: false,
