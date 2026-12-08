@@ -129,6 +129,23 @@ nav .btn{padding:.7rem 1.1rem;font-size:.9rem}
 .band .wrap{position:relative;z-index:1}.band h2{font-size:clamp(1.8rem,4.2vw,3rem);max-width:900px;margin:0 auto}.band h2 em{font-style:normal;color:#6ee7b7}
 .band p{color:rgba(255,255,255,.75);margin:1rem auto 0;max-width:560px}
 
+/* Botón de acción principal (naranja: se distingue en toda la página) */
+.cta-row{margin-top:2.6rem;display:flex;flex-direction:column;align-items:center;gap:.75rem;text-align:center}
+.cta-x{position:relative;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;gap:.85rem;padding:.5rem 1.5rem .5rem .5rem;border-radius:999px;background:linear-gradient(135deg,#ffa41b 0%,#ff7a00 55%,#f25c05 100%);color:#fff;font-weight:800;font-size:1.06rem;text-decoration:none;box-shadow:0 16px 36px -12px rgba(242,92,5,.75),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .2s,filter .2s;animation:ctaPulse 2.4s infinite;text-shadow:0 1px 1px rgba(120,40,0,.35)}
+.cta-x:hover{transform:translateY(-3px) scale(1.02);filter:saturate(1.1)}.cta-x:active{transform:scale(.98)}
+.cta-x .wi{width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.cta-x .wi svg{width:27px;height:27px;color:#25d366}
+.cta-x .tx{display:flex;flex-direction:column;text-align:left;line-height:1.2}
+.cta-x .tx small{font-size:.74rem;font-weight:600;opacity:.95;margin-top:.15rem;text-shadow:none}
+.cta-x .ar{font-size:1.35rem;margin-left:.2rem;transition:transform .2s}.cta-x:hover .ar{transform:translateX(5px)}
+.cta-x::after{content:"";position:absolute;z-index:-1;top:0;left:-60%;width:38%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);transform:skewX(-20deg);animation:sheen 3.4s ease-in-out infinite}
+@keyframes sheen{0%,55%{left:-60%}100%{left:135%}}
+@keyframes ctaPulse{0%{box-shadow:0 0 0 0 rgba(255,122,0,.55),0 16px 36px -12px rgba(242,92,5,.75)}70%{box-shadow:0 0 0 16px rgba(255,122,0,0),0 16px 36px -12px rgba(242,92,5,.75)}100%{box-shadow:0 0 0 0 rgba(255,122,0,0),0 16px 36px -12px rgba(242,92,5,.75)}}
+.cta-note{font-size:.84rem;color:var(--muted);font-weight:600}
+.on-dark .cta-note,.hero .cta-note,.final .cta-note{color:rgba(255,255,255,.75)}
+.slotsNote:empty{display:none}.slotsNote{color:#f25c05;font-weight:800}.on-dark .slotsNote,.final .slotsNote,.hero .slotsNote{color:#fdba74}
+.cta-x.sm{font-size:.95rem;padding:.4rem 1.1rem .4rem .4rem;gap:.6rem}.cta-x.sm .wi{width:38px;height:38px}.cta-x.sm .wi svg{width:22px;height:22px}
+
 /* Barra de confianza */
 .strip{background:#fff;border-bottom:1px solid var(--line);position:relative;z-index:2;box-shadow:0 20px 40px -30px rgba(4,17,13,.35)}
 .strip .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;padding:26px 0}
@@ -279,6 +296,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   .countdown div{min-width:62px;padding:.5rem .55rem}.countdown b{font-size:1.45rem}
   .bento{grid-template-columns:1fr 1fr;grid-template-rows:240px 180px 180px;gap:10px}.tile .tx span{display:none}.tile .tx b{font-size:.98rem}.tile.big .tx span{display:inline-block}
   .band{padding:84px 0}
+  .cta-row .cta-x{width:100%;justify-content:flex-start;font-size:1rem}.cta-row .cta-x .ar{margin-left:auto}
+  .hero .ctas .cta-x{width:100%}.hero .ctas .cta-x .ar{margin-left:auto}
+  .mbar .cta-x{width:auto;font-size:.95rem}
   .mbar{display:flex}.fab{display:none}nav .btn span{display:none}
   .offer-bar{font-size:.78rem}
   .toast{bottom:84px;left:12px;right:12px;max-width:none}
@@ -303,7 +323,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <h1>Tu laboratorio responde el WhatsApp <em>solo, 24/7</em></h1>
       <p class="sub">Bioagente cotiza exámenes, agenda pacientes, envía las indicaciones preanalíticas, avisa cuando los resultados están listos y recuerda los controles. <b style="color:#fff">Sin tocar el celular.</b></p>
       <div class="ctas">
-        <a class="btn btn-wa btn-lg waLink" href="#contacto" data-msg="Hola 👋 Quiero Bioagente para mi LABORATORIO y aprovechar la oferta de hoy"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg>Quiero Bioagente en mi laboratorio</a>
+        <a class="cta-x waLink" href="#contacto" data-sec="portada" data-msg="Hola 👋 Vi cómo funciona Bioagente y quiero que mi LABORATORIO responda el WhatsApp solo, 24/7. ¿Me cuentan la oferta de hoy? 🧪"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">Quiero Bioagente en mi laboratorio<small>Escríbenos por WhatsApp · respuesta en minutos</small></span><span class="ar">→</span></a>
         <a class="btn btn-ghost btn-lg" href="#como">▶ Ver cómo funciona</a>
       </div>
       <div class="trust">
@@ -353,6 +373,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <div class="tile reveal"><img src="/assets/lab/pipeta.webp" alt="Pipeta sobre placa de pruebas" loading="lazy"><div class="tx"><b>Pruebas especiales</b><span>“¿En cuántos días entregan la tiroides?”</span></div></div>
     <div class="tile reveal"><img src="/assets/lab/muestra.webp" alt="Toma de muestra" loading="lazy"><div class="tx"><b>Toma de muestras</b><span>“¿Hacen toma a domicilio el sábado?”</span></div></div>
   </div>
+
+  <div class="cta-row" data-sec="areas"><a class="cta-x waLink" href="#contacto" data-sec="areas" data-msg="Hola 👋 Quiero que Bioagente aprenda los exámenes, precios e indicaciones de mi LABORATORIO. ¿Qué necesitan para entrenarlo? 🧪"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🧪 Entrenar la IA con mis exámenes<small>Te decimos qué necesitamos en 2 minutos</small></span><span class="ar">→</span></a><span class="cta-note">✅ Sin compromiso · Lo configuramos por ti <span class="slotsNote"></span></span></div>
 </div></section>
 
 <div class="logos" id="logosSec" hidden><p>Laboratorios y empresas de salud que ya automatizan su WhatsApp con Bioagente</p><div class="marquee"><div class="track" id="logos"></div></div></div>
@@ -370,6 +392,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     </div>
     <div class="pimg reveal" id="painImg"><img src="/assets/lab/microscopista.webp" alt="Bacterióloga trabajando en el microscopio" loading="lazy"><div class="ov"><b id="unread">47</b><span>mensajes sin responder… y es solo martes a las 10:00 a. m.</span></div></div>
   </div>
+
+  <div class="cta-row" data-sec="problema"><a class="cta-x waLink" href="#contacto" data-sec="problema" data-msg="Hola 👋 En mi LABORATORIO se acumulan los chats de WhatsApp y estamos perdiendo pacientes. Quiero solucionarlo HOY con Bioagente. 🚑"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🚑 Dejar de perder pacientes hoy<small>Cuéntanos cuántos chats recibes al día</small></span><span class="ar">→</span></a><span class="cta-note">⚡ Cada chat sin responder es un paciente que se va <span class="slotsNote"></span></span></div>
 </div></section>
 
 <!-- ============ VIDEO (opcional) ============ -->
@@ -390,7 +414,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <div class="feat reveal"><div class="fi">🔔</div><h3>Recuerda controles</h3><p>Mensajes oficiales para recordar citas y próximos controles. Tus pacientes vuelven y tu agenda se mantiene llena.</p><div class="ex">“Es momento de tu control de glicemia. ¿Te agendo? 📅”</div></div>
     <div class="feat reveal"><div class="fi">🙋</div><h3>Pase a humano y alertas</h3><p>Urgencias, quejas o casos especiales llegan a tu equipo con una alerta por WhatsApp. Tú decides cuándo tomar el chat.</p><div class="ex">“🆘 Paciente pide hablar con la bacterióloga”</div></div>
   </div>
-  <div class="center" style="margin-top:2.4rem"><a class="btn btn-wa btn-lg waLink" href="#contacto" data-msg="Hola 👋 Quiero ver una demo de Bioagente para mi LABORATORIO"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg>Quiero una demo para mi laboratorio</a></div>
+
+  <div class="cta-row on-dark" data-sec="funciones"><a class="cta-x waLink" href="#contacto" data-sec="funciones" data-msg="Hola 👋 Quiero ver una DEMO en vivo de Bioagente respondiendo con los exámenes de mi LABORATORIO. ▶"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">▶ Ver una demo con mis exámenes<small>Pruébalo como si fueras tu paciente</small></span><span class="ar">→</span></a><span class="cta-note">🎯 Demo personalizada y gratuita <span class="slotsNote"></span></span></div>
+
 </div></section>
 
 <!-- ============ BANDA ============ -->
@@ -398,6 +424,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <span class="eyebrow" style="color:#6ee7b7">Tu calidad analítica merece una atención igual de buena</span>
   <h2 style="margin-top:.8rem">Tú te encargas de los resultados.<br><em>Bioagente se encarga del WhatsApp.</em></h2>
   <p>Cada paciente atendido en segundos, con la información exacta de tu laboratorio, de día, de noche y en festivos.</p>
+  <div class="cta-row on-dark" data-sec="banda"><a class="cta-x waLink" href="#contacto" data-sec="banda" data-msg="Hola 👋 Quiero que Bioagente se encargue del WhatsApp de mi LABORATORIO para que mi equipo se enfoque en los resultados. ¿Cómo empezamos? 🤖"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🤖 Que la IA atienda por mí<small>Activa tu asistente esta semana</small></span><span class="ar">→</span></a><span class="cta-note">🛡️ API oficial de WhatsApp · Sin permanencia <span class="slotsNote"></span></span></div>
+
 </div></div>
 
 <!-- ============ UN DÍA ============ -->
@@ -411,6 +439,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <div class="tl reveal"><span class="h">11:48 p. m.</span><span class="dot"></span><div class="c"><b>Sigue atendiendo mientras duermes</b><small>Los pacientes que escriben de noche reciben respuesta y amanecen con su cita lista.</small><span class="tag">🌙 24/7</span></div></div>
     <div class="tl reveal"><span class="h">En 3 meses</span><span class="dot"></span><div class="c"><b>Recuerda el próximo control</b><small>El paciente vuelve a tu laboratorio, no al de la competencia.</small><span class="tag">🔔 Pacientes que regresan</span></div></div>
   </div>
+
+  <div class="cta-row" data-sec="como"><a class="cta-x waLink" href="#contacto" data-sec="como" data-msg="Hola 👋 Quiero que mi LABORATORIO atienda pacientes por WhatsApp 24/7, también de noche y en festivos. ¿Cómo empiezo? 🌙"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🌙 Atender 24/7 desde esta semana<small>Noches, fines de semana y festivos</small></span><span class="ar">→</span></a><span class="cta-note">⏰ Mientras duermes, tu agenda se llena <span class="slotsNote"></span></span></div>
 </div></section>
 
 <!-- ============ ANTES / DESPUÉS ============ -->
@@ -422,6 +452,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <div class="after reveal"><h3>🚀 Con Bioagente</h3><ul>
       <li>Respuesta en segundos, 24/7</li><li>Avisos de resultados automáticos</li><li>API oficial de WhatsApp Business</li><li>Indicaciones preanalíticas claras para cada examen</li><li>Citas agendadas mientras duermes</li><li>Recordatorios que traen al paciente de vuelta</li></ul></div>
   </div>
+
+  <div class="cta-row" data-sec="antes_despues"><a class="cta-x waLink" href="#contacto" data-sec="antes_despues" data-msg="Hola 👋 Quiero el DESPUÉS: que mi LABORATORIO deje de responder y avisar resultados uno por uno. Quiero Bioagente. 🚀"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🚀 Quiero el “después”<small>Pasa de responder a mano a responder solo</small></span><span class="ar">→</span></a><span class="cta-note">📈 Más pacientes atendidos con el mismo equipo <span class="slotsNote"></span></span></div>
 </div></section>
 
 <!-- ============ TU EQUIPO ============ -->
@@ -437,6 +469,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <li>Embudo de pacientes: sabes quién está listo para agendar</li>
       <li>La IA aprende de cómo responde tu equipo</li>
     </ul>
+  <div class="cta-row" style="align-items:flex-start;text-align:left" data-sec="equipo"><a class="cta-x waLink" href="#contacto" data-sec="equipo" data-msg="Hola 👋 Quiero liberar a mi equipo del celular. ¿Me muestran el panel y la app de Bioagente para mi LABORATORIO? 👩‍🔬"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">👩‍🔬 Liberar a mi equipo del celular<small>Te mostramos el panel y la app</small></span><span class="ar">→</span></a><span class="cta-note">📱 Tu equipo sigue usando su WhatsApp <span class="slotsNote"></span></span></div>
+
   </div>
 </div></section>
 
@@ -445,6 +479,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <div class="center reveal"><span class="eyebrow">Casos reales</span><h2 style="margin-top:.6rem">Laboratorios que ya trabajan con Bioagente</h2></div>
   <div class="tgrid" id="tgrid"></div>
   <div class="gal" id="gal"></div>
+
+  <div class="cta-row" data-sec="casos"><a class="cta-x waLink" href="#contacto" data-sec="casos" data-msg="Hola 👋 Vi los casos de laboratorios que usan Bioagente y quiero lo mismo para mi LABORATORIO. ⭐"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">⭐ Quiero resultados como estos<small>Únete a los laboratorios que ya automatizan</small></span><span class="ar">→</span></a><span class="cta-note">🤝 Acompañamiento personal en la configuración <span class="slotsNote"></span></span></div>
 </div></section>
 
 <!-- ============ SEGURIDAD ============ -->
@@ -456,6 +492,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <div class="sec reveal"><i>⚖️</i><b>Ley de datos personales</b><small>Pide autorización antes de tratar datos de salud (Ley 1581 en Colombia, LOPDP en Ecuador).</small></div>
     <div class="sec reveal"><i>🩺</i><b>Sin diagnósticos</b><small>No interpreta resultados ni da diagnósticos. Ante una urgencia, remite y alerta a tu equipo.</small></div>
   </div>
+
+  <div class="cta-row" data-sec="seguridad"><a class="cta-x waLink" href="#contacto" data-sec="seguridad" data-msg="Hola 👋 Antes de contratar quiero saber cómo protege Bioagente los datos de los pacientes de mi LABORATORIO. 🔒"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🔒 Resolver mis dudas de seguridad<small>Datos de pacientes, leyes y privacidad</small></span><span class="ar">→</span></a><span class="cta-note">⚖️ Cumplimos la ley de datos de tu país <span class="slotsNote"></span></span></div>
 </div></section>
 
 <!-- ============ PLANES ============ -->
@@ -464,6 +502,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <p class="lead" style="margin-top:.8rem">Precios en dólares para Venezuela, Ecuador, México y toda Latinoamérica 🇻🇪🇪🇨🇲🇽 · en Colombia pagas en pesos 🇨🇴</p></div>
   <div class="plans" id="plans"></div>
   <div class="guar"><span>✅ Entrenamos la IA con tus exámenes y precios</span><span>✅ Sin permanencia</span><span>✅ Acompañamiento por WhatsApp</span><span>✅ Listo en pocos días</span></div>
+
+  <div class="cta-row" data-sec="planes"><a class="cta-x waLink" href="#contacto" data-sec="planes" data-msg="Hola 👋 No sé qué plan de Bioagente es el ideal para mi LABORATORIO. ¿Me ayudan a elegir? Atendemos aprox. ___ pacientes al día. 🤔"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🤔 Ayúdame a elegir mi plan<small>Según cuántos pacientes atiendes</small></span><span class="ar">→</span></a><span class="cta-note">💬 Asesoría gratis, sin compromiso <span class="slotsNote"></span></span></div>
 </div></section>
 
 <!-- ============ FAQ ============ -->
@@ -478,6 +518,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <details><summary>¿Y si el paciente quiere hablar con una persona?</summary><p>El asistente pasa el chat a tu equipo y te envía una alerta por WhatsApp. Los casos urgentes se marcan como URGENTE.</p></details>
     <details><summary>¿Funciona en Venezuela, Ecuador y México?</summary><p>Sí. Bioagente funciona en toda Latinoamérica, con precios en pesos colombianos o en dólares.</p></details>
   </div>
+
+  <div class="cta-row" data-sec="faq"><a class="cta-x waLink" href="#contacto" data-sec="faq" data-msg="Hola 👋 Tengo una pregunta sobre Bioagente para mi LABORATORIO: "><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">💬 Tengo otra pregunta<small>Te responde una persona del equipo</small></span><span class="ar">→</span></a><span class="cta-note">⚡ Respondemos en minutos en horario laboral <span class="slotsNote"></span></span></div>
 </div></section>
 
 <!-- ============ CTA FINAL ============ -->
@@ -486,7 +528,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <h2>Deja de perder pacientes por no contestar a tiempo</h2>
   <p class="lead" id="offerLong">Activa hoy tu asistente de IA y que tu laboratorio responda solo, 24/7.</p>
   <div class="countdown" id="countdown" hidden><div><b id="cdD">0</b><small>días</small></div><div><b id="cdH">00</b><small>horas</small></div><div><b id="cdM">00</b><small>min</small></div><div><b id="cdS">00</b><small>seg</small></div></div>
-  <a class="btn btn-wa btn-lg waLink" href="#" data-msg="Hola 👋 Quiero la OFERTA de Bioagente para mi LABORATORIO"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg>Quiero la oferta para mi laboratorio</a>
+  <div class="cta-row" style="margin-top:0" data-sec="cierre"><a class="cta-x waLink" href="#" data-sec="cierre" data-msg="Hola 👋 Quiero APARTAR mi cupo con el precio especial de Bioagente para mi LABORATORIO antes de que se acabe. 🎁"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">🎁 Apartar mi cupo con precio especial<small>Antes de que se acabe la oferta</small></span><span class="ar">→</span></a><span class="cta-note">🔥 Precio único por tiempo limitado <span class="slotsNote"></span></span></div>
   <form class="form" id="leadForm" autocomplete="on">
     <p style="margin:0 0 .9rem;font-weight:700;text-align:center">¿Prefieres que te escribamos? Déjanos tus datos 👇</p>
     <div class="g">
@@ -507,7 +549,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 </div></footer>
 
 <div class="mbar"><div class="t"><b id="mbarT">Oferta para laboratorios</b><span id="mbarS">Escríbenos LABORATORIO</span></div>
-  <a class="btn btn-wa waLink" href="#contacto" data-msg="Hola 👋 Quiero la OFERTA de Bioagente para mi LABORATORIO"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg>Lo quiero</a></div>
+  <a class="cta-x sm waLink" href="#contacto" data-sec="barra_movil" data-msg="Hola 👋 Quiero la OFERTA de hoy de Bioagente para mi LABORATORIO. 🎁"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">Lo quiero</span></a></div>
 <a class="fab waLink" href="#contacto" data-msg="Hola 👋 Quiero Bioagente para mi LABORATORIO" aria-label="Escribir por WhatsApp"><svg width="30" height="30" viewBox="0 0 24 24" fill="#04210f" aria-hidden="true"><use href="#waIcon"/></svg></a>
 <div class="toast" id="toast" aria-live="polite"><i>🧪</i><span id="toastT"></span></div>
 
@@ -532,7 +574,7 @@ function track(ev, data) {
   try { fbq("track", ev, data || {}, { eventID }); } catch {}
   try { fetch("/api/capi", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event_name: ev, event_id: eventID, url: location.href, fbp: cookie("_fbp"), custom: data || {} }) }).catch(() => {}); } catch {}
 }
-document.addEventListener("click", (e) => { if (e.target.closest('a[href^="https://wa.me/"]')) track("Contact", { content_name: "whatsapp_laboratorio" }); });
+document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="https://wa.me/"]'); if (a) track("Contact", { content_name: "whatsapp_laboratorio", content_category: a.dataset.sec || "general" }); });
 
 // ---------- Enlaces de WhatsApp ----------
 function waHref(msg) { const n = String(SITE.agency_whatsapp || "").replace(/\D/g, ""); return n ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : "#contacto"; }
@@ -565,6 +607,7 @@ function renderOffer() {
     $("#mbarT").textContent = `🎁 Oferta hasta el ${fecha}`;
     tick(); setInterval(tick, 1000);
   }
+  if (slots && active) document.querySelectorAll(".slotsNote").forEach((x) => (x.textContent = slots === 1 ? "· ¡queda 1 cupo!" : `· solo ${slots} cupos`));
   if (slots) { $("#slots").hidden = false; $("#slotsText").textContent = slots === 1 ? "¡Queda 1 cupo con precio especial!" : `Solo ${slots} cupos con precio especial`; $("#mbarS").textContent = `Solo ${slots} cupos · escríbenos hoy`; }
 }
 
