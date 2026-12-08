@@ -77,7 +77,7 @@ app.get("/", (_req, res) => res.type("html").send(landingHtml()));
 app.get(["/laboratorio", "/laboratorios", "/lab"], (_req, res) => {
   const base = config.publicUrl.replace(/\/+$/, "");
   const hero = site.get().lab_images?.hero;
-  const og = hero && hero.startsWith("/uploads/") ? base + hero : base + "/assets/og-image.jpg";
+  const og = hero && hero.startsWith("/uploads/") ? base + hero : base + "/assets/lab/og.jpg";
   res.type("html").send(fs.readFileSync(path.join(pub, "laboratorio.html"), "utf8").replaceAll("__SITE_URL__", base).replaceAll("__OG_IMAGE__", og));
 });
 

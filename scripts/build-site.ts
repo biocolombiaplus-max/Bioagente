@@ -76,7 +76,7 @@ const html = fs
 fs.writeFileSync(path.join(out, "index.html"), html);
 // Landing para laboratorios clínicos (/laboratorio)
 fs.writeFileSync(path.join(out, "laboratorio.html"), fs.readFileSync("public/laboratorio.html", "utf8")
-  .replaceAll("__SITE_URL__", siteUrl).replaceAll("__OG_IMAGE__", siteUrl + "/assets/og-image.jpg")
+  .replaceAll("__SITE_URL__", siteUrl).replaceAll("__OG_IMAGE__", siteUrl + "/assets/lab/og.jpg")
   .replace("<!--META_PIXEL-->", pixel).replace("<!--META_DOMAIN_VERIFICATION-->", domainVerification)
   .replace("<head>", `<head>\n<meta name="bioagente-api" content="${esc(api)}">`));
 // Páginas legales (Meta las exige: privacidad, términos y eliminación de datos)

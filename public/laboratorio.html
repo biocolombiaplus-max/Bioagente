@@ -103,8 +103,34 @@ nav .btn{padding:.7rem 1.1rem;font-size:.9rem}
 .step-dots span{font-size:.72rem;font-weight:700;color:rgba(255,255,255,.6);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);padding:.3rem .6rem;border-radius:999px;transition:.3s}
 .step-dots span.on{background:#10b981;color:#04210f;border-color:#10b981}
 
+/* Fondo fotográfico del hero */
+.hero::before{content:"";position:absolute;inset:0;background:url(/assets/lab/sala.webp) center/cover no-repeat;opacity:.16;filter:saturate(.8)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,17,13,.35),rgba(4,17,13,.85) 75%,#04110d);pointer-events:none}
+.hero .wrap{position:relative;z-index:1}
+.glow{position:absolute;width:520px;height:520px;border-radius:50%;filter:blur(90px);opacity:.35;pointer-events:none;z-index:0}
+.hero .stage .photo img{opacity:.9}
+.stage .photo .badge-ph{position:absolute;left:16px;top:16px;z-index:2;background:rgba(4,17,13,.7);backdrop-filter:blur(8px);color:#a7f3d0;font-size:.72rem;font-weight:800;padding:.35rem .7rem;border-radius:999px;border:1px solid rgba(110,231,183,.3)}
+
+/* Áreas del laboratorio (bento con fotos) */
+.areas{background:linear-gradient(180deg,#fff,#f0fbf6)}
+.bento{display:grid;grid-template-columns:1.3fr 1fr 1fr;grid-template-rows:240px 240px;gap:14px;margin-top:2.4rem}
+.tile{position:relative;border-radius:24px;overflow:hidden;box-shadow:0 24px 50px -28px rgba(4,17,13,.55);isolation:isolate}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.tile:hover img{transform:scale(1.06)}
+.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(4,17,13,.88));z-index:1}
+.tile .tx{position:absolute;left:18px;right:18px;bottom:16px;z-index:2;color:#fff}
+.tile .tx b{display:block;font-size:1.15rem}.tile .tx span{display:inline-block;margin-top:.45rem;background:rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);font-size:.8rem;padding:.35rem .65rem;border-radius:12px;line-height:1.35}
+.tile.big{grid-row:span 2}.tile.big .tx b{font-size:1.5rem}
+
+/* Banda con foto (parallax) */
+.band{position:relative;padding:120px 0;color:#fff;text-align:center;overflow:hidden;background:#04110d}
+.band .bg{position:absolute;inset:-10% 0;background:url(/assets/lab/microscopio.webp) center/cover;opacity:.42;transform:translateY(var(--py,0))}
+.band::after{content:"";position:absolute;inset:0;background:radial-gradient(700px 300px at 50% 50%,rgba(4,17,13,.35),rgba(4,17,13,.9))}
+.band .wrap{position:relative;z-index:1}.band h2{font-size:clamp(1.8rem,4.2vw,3rem);max-width:900px;margin:0 auto}.band h2 em{font-style:normal;color:#6ee7b7}
+.band p{color:rgba(255,255,255,.75);margin:1rem auto 0;max-width:560px}
+
 /* Barra de confianza */
-.strip{background:#fff;border-bottom:1px solid var(--line)}
+.strip{background:#fff;border-bottom:1px solid var(--line);position:relative;z-index:2;box-shadow:0 20px 40px -30px rgba(4,17,13,.35)}
 .strip .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;padding:26px 0}
 .strip div{display:flex;gap:.7rem;align-items:center}.strip b{display:block;font-size:1.05rem}.strip small{color:var(--muted);font-size:.82rem}
 .strip .si{width:44px;height:44px;border-radius:14px;background:#ecfdf5;display:grid;place-items:center;font-size:1.3rem;flex:none}
@@ -125,7 +151,7 @@ nav .btn{padding:.7rem 1.1rem;font-size:.9rem}
 .pimg .ill{position:absolute;inset:0;display:grid;place-items:center;font-size:6rem;opacity:.5}
 
 /* Funciones */
-.dark-sec{background:var(--dark);color:#fff}.dark-sec .lead{color:rgba(255,255,255,.72)}.dark-sec .eyebrow{color:#6ee7b7}
+.dark-sec{background:var(--dark);color:#fff;position:relative;overflow:hidden}.dark-sec::before{content:"";position:absolute;inset:0;background:url(/assets/lab/pipeta.webp) center/cover;opacity:.09}.dark-sec > .wrap{position:relative}.dark-sec .lead{color:rgba(255,255,255,.72)}.dark-sec .eyebrow{color:#6ee7b7}
 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem;margin-top:2.6rem}
 .feat{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.1);border-radius:var(--radius);padding:1.5rem;transition:transform .2s,border-color .2s}
 .feat:hover{transform:translateY(-4px);border-color:rgba(110,231,183,.45)}
@@ -176,12 +202,14 @@ nav .btn{padding:.7rem 1.1rem;font-size:.9rem}
 .cur{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:1.4rem}
 .cur button{border:0;background:none;font:inherit;font-weight:700;font-size:.86rem;padding:.45rem .9rem;border-radius:999px;cursor:pointer;color:var(--muted)}.cur button.on{background:var(--dark);color:#fff}
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem;margin-top:2rem;align-items:stretch}
-.plan{background:#fff;border:1px solid var(--line);border-radius:24px;padding:1.6rem;display:flex;flex-direction:column;position:relative}
+.plan{background:#fff;border:1px solid var(--line);box-shadow:0 18px 40px -30px rgba(4,17,13,.4);border-radius:24px;padding:1.6rem;display:flex;flex-direction:column;position:relative}
 .plan.hl{border:2px solid #10b981;box-shadow:var(--shadow);transform:translateY(-6px)}
 .plan .badge{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:#10b981;color:#04210f;font-weight:800;font-size:.74rem;padding:.3rem .8rem;border-radius:999px;white-space:nowrap}
 .plan h3{font-size:1.25rem}.plan .tg{color:var(--muted);font-size:.88rem;margin:.2rem 0 1rem}
 .plan .pr{font-size:2.3rem;font-weight:800;letter-spacing:-.03em}.plan .pr small{font-size:.9rem;color:var(--muted);font-weight:600;letter-spacing:0}
+.plan .cop{font-size:.76rem;color:#7b8c86;margin:0 0 1rem;font-weight:500;letter-spacing:.01em}
 .plan .setup{font-size:.82rem;color:var(--muted);margin-bottom:1rem}
+#planes{background:linear-gradient(180deg,var(--bg),#eafaf2 60%,var(--bg))}
 .plan ul{list-style:none;padding:0;margin:0 0 1.4rem;display:grid;gap:.5rem;font-size:.9rem;flex:1}.plan li{display:flex;gap:.5rem}.plan li::before{content:"✓";color:var(--brand-2);font-weight:800}
 .plan .btn{width:100%}
 .guar{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin-top:1.6rem;color:var(--muted);font-size:.9rem;font-weight:600}
@@ -231,7 +259,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 @media (max-width:980px){
   .hero .wrap,.pains,.split{grid-template-columns:1fr}
   .stage{min-height:600px}.stage .photo{inset:4% 4%}
-  .fgrid,.plans{grid-template-columns:1fr 1fr}.sgrid{grid-template-columns:1fr 1fr}
+  .fgrid,.plans{grid-template-columns:1fr 1fr}
+  .bento{grid-template-columns:1fr 1fr;grid-template-rows:260px 200px 200px}.tile.big{grid-column:span 2;grid-row:auto}.sgrid{grid-template-columns:1fr 1fr}
   .strip .wrap{grid-template-columns:1fr 1fr}
   .navlinks{display:none}nav .wrap{justify-content:space-between}
 }
@@ -243,11 +272,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   .hero .pill{order:1;align-self:flex-start}.hero h1{order:2;margin:.9rem 0 .4rem}.hero .stage{order:3;width:calc(100% + 32px);align-self:center}.stage .phone{margin:0 auto}.hero .sub{order:4;margin-top:1.2rem}.hero .ctas{order:5}.hero .trust{order:6}.hero .hero-note{order:7}
   .stage{min-height:560px;margin:0 -16px}.phone{width:280px;height:570px;border-radius:46px}.screen{border-radius:37px}
   .ftag{font-size:.72rem;padding:.45rem .6rem}.ftag .d{width:28px;height:28px}.ft1{left:2%;top:auto;bottom:34%}.ft2{right:2%;bottom:8%}.ft3{display:none}
-  .fgrid,.plans,.vs,.sgrid,.form .g{grid-template-columns:1fr}.plan.hl{transform:none}
+  .fgrid,.plans,.vs,.form .g{grid-template-columns:1fr}.sgrid{grid-template-columns:1fr 1fr;gap:.7rem}.sec{padding:1rem}.sec small{font-size:.8rem}.plan.hl{transform:none}
   .strip .wrap{grid-template-columns:1fr 1fr;gap:.9rem}.strip b{font-size:.92rem}.strip small{font-size:.74rem}.strip .si{width:38px;height:38px}
   .timeline::before{left:63px}.tl{grid-template-columns:50px 28px 1fr;gap:.6rem}.tl .h{font-size:.82rem}
   .pimg,.simg{min-height:300px}
   .countdown div{min-width:62px;padding:.5rem .55rem}.countdown b{font-size:1.45rem}
+  .bento{grid-template-columns:1fr 1fr;grid-template-rows:240px 180px 180px;gap:10px}.tile .tx span{display:none}.tile .tx b{font-size:.98rem}.tile.big .tx span{display:inline-block}
+  .band{padding:84px 0}
   .mbar{display:flex}.fab{display:none}nav .btn span{display:none}
   .offer-bar{font-size:.78rem}
   .toast{bottom:84px;left:12px;right:12px;max-width:none}
@@ -265,7 +296,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <a class="btn btn-wa waLink" href="#contacto" data-msg="Hola 👋 Quiero Bioagente para mi LABORATORIO"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg><span>Hablar por WhatsApp</span></a>
 </div></nav>
 
-<header class="hero" id="top">
+<header class="hero" id="top"><div class="glow" style="background:#10b981;top:-160px;right:-120px"></div><div class="glow" style="background:#25d366;bottom:-220px;left:-180px;opacity:.18"></div>
   <div class="wrap">
     <div class="copy reveal">
       <span class="pill"><i>NUEVO</i> IA para laboratorios clínicos 🧪</span>
@@ -285,7 +316,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     </div>
 
     <div class="stage" aria-label="Demostración: así atiende Bioagente el WhatsApp de un laboratorio">
-      <div class="photo" id="heroPhoto"><div class="ill">🧪🔬</div></div>
+      <div class="photo" id="heroPhoto"><img src="/assets/lab/hero.webp" alt="Laboratorio clínico" fetchpriority="high"><span class="badge-ph">● Laboratorio atendido por IA</span></div>
       <div class="ftag ft1"><span class="d" style="background:#ecfdf5">⚡</span><div>Respondió en 3 s<small>a las 11:48 p. m.</small></div></div>
       <div class="ftag ft3"><span class="d" style="background:#eff6ff">📋</span><div>Indicaciones enviadas<small>ayuno y toma de muestra</small></div></div>
       <div class="ftag ft2"><span class="d" style="background:#fff7ed">📅</span><div>Cita agendada<small>sin intervención humana</small></div></div>
@@ -313,6 +344,17 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <div><span class="si">🙋</span><span><b>Humano cuando hace falta</b><small>tu equipo toma el chat</small></span></div>
 </div></div>
 
+<section class="areas" id="areas"><div class="wrap">
+  <div class="center reveal"><span class="eyebrow">Hecho para tu laboratorio</span><h2 style="margin-top:.6rem">Conoce cada área de tu laboratorio y responde como un experto</h2><p class="lead" style="margin-top:1rem">Lo entrenamos con tu portafolio de exámenes, precios, tiempos de entrega e indicaciones de cada sección.</p></div>
+  <div class="bento">
+    <div class="tile big reveal"><img src="/assets/lab/equipo.webp" alt="Equipo de laboratorio clínico" loading="lazy" data-lab="equipo_tile"><div class="tx"><b>Tu equipo, enfocado en el análisis</b><span>💬 Bioagente atiende el WhatsApp mientras ustedes procesan muestras</span></div></div>
+    <div class="tile reveal"><img src="/assets/lab/tubos.webp" alt="Tubos de muestras de sangre" loading="lazy"><div class="tx"><b>Hematología y química</b><span>“¿El hemograma requiere ayuno?”</span></div></div>
+    <div class="tile reveal"><img src="/assets/lab/microscopio.webp" alt="Microscopio de laboratorio" loading="lazy"><div class="tx"><b>Microbiología</b><span>“¿Cómo recojo la muestra de orina?”</span></div></div>
+    <div class="tile reveal"><img src="/assets/lab/pipeta.webp" alt="Pipeta sobre placa de pruebas" loading="lazy"><div class="tx"><b>Pruebas especiales</b><span>“¿En cuántos días entregan la tiroides?”</span></div></div>
+    <div class="tile reveal"><img src="/assets/lab/muestra.webp" alt="Toma de muestra" loading="lazy"><div class="tx"><b>Toma de muestras</b><span>“¿Hacen toma a domicilio el sábado?”</span></div></div>
+  </div>
+</div></section>
+
 <div class="logos" id="logosSec" hidden><p>Laboratorios y empresas de salud que ya automatizan su WhatsApp con Bioagente</p><div class="marquee"><div class="track" id="logos"></div></div></div>
 
 <!-- ============ DOLOR ============ -->
@@ -326,7 +368,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <div><i>🏃</i><span><b>El paciente que no recibe respuesta se va a otro laboratorio</b><small>Y casi nunca vuelve.</small></span></div>
       <div><i>📉</i><span><b>Controles que nadie recuerda</b><small>Pacientes crónicos que no regresan porque nadie les escribió a tiempo.</small></span></div>
     </div>
-    <div class="pimg reveal" id="painImg"><div class="ill">📱💬💬💬</div><div class="ov"><b id="unread">47</b><span>mensajes sin responder… y es solo martes a las 10:00 a. m.</span></div></div>
+    <div class="pimg reveal" id="painImg"><img src="/assets/lab/microscopista.webp" alt="Bacterióloga trabajando en el microscopio" loading="lazy"><div class="ov"><b id="unread">47</b><span>mensajes sin responder… y es solo martes a las 10:00 a. m.</span></div></div>
   </div>
 </div></section>
 
@@ -350,6 +392,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   </div>
   <div class="center" style="margin-top:2.4rem"><a class="btn btn-wa btn-lg waLink" href="#contacto" data-msg="Hola 👋 Quiero ver una demo de Bioagente para mi LABORATORIO"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg>Quiero una demo para mi laboratorio</a></div>
 </div></section>
+
+<!-- ============ BANDA ============ -->
+<div class="band"><div class="bg" id="bandBg"></div><div class="wrap reveal">
+  <span class="eyebrow" style="color:#6ee7b7">Tu calidad analítica merece una atención igual de buena</span>
+  <h2 style="margin-top:.8rem">Tú te encargas de los resultados.<br><em>Bioagente se encarga del WhatsApp.</em></h2>
+  <p>Cada paciente atendido en segundos, con la información exacta de tu laboratorio, de día, de noche y en festivos.</p>
+</div></div>
 
 <!-- ============ UN DÍA ============ -->
 <section id="como"><div class="wrap">
@@ -377,7 +426,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 
 <!-- ============ TU EQUIPO ============ -->
 <section style="padding-top:0"><div class="wrap split">
-  <div class="simg reveal" id="teamImg"><div class="ill">👩‍🔬🔬</div></div>
+  <div class="simg reveal" id="teamImg"><img src="/assets/lab/bacteriologa.webp" alt="Profesional de laboratorio clínico" loading="lazy"></div>
   <div class="reveal">
     <span class="eyebrow">Para tu equipo</span><h2 style="margin-top:.6rem">Más tiempo para el análisis. Menos tiempo pegado al celular.</h2>
     <p class="lead" style="margin-top:1rem">Hecho para bacteriólogos, bioanalistas, químicos clínicos y tecnólogos médicos que quieren crecer sin contratar más personal para el WhatsApp.</p>
@@ -412,7 +461,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 <!-- ============ PLANES ============ -->
 <section id="planes" style="padding-top:0"><div class="wrap">
   <div class="center reveal"><span class="eyebrow">Planes</span><h2 style="margin-top:.6rem">Menos de lo que cuesta un paciente perdido al día</h2>
-    <div class="cur" id="cur"><button type="button" data-c="COP" class="on">🇨🇴 Pesos (COP)</button><button type="button" data-c="USD">🇻🇪🇪🇨🇲🇽 Dólares (USD)</button></div></div>
+    <p class="lead" style="margin-top:.8rem">Precios en dólares para Venezuela, Ecuador, México y toda Latinoamérica 🇻🇪🇪🇨🇲🇽 · en Colombia pagas en pesos 🇨🇴</p></div>
   <div class="plans" id="plans"></div>
   <div class="guar"><span>✅ Entrenamos la IA con tus exámenes y precios</span><span>✅ Sin permanencia</span><span>✅ Acompañamiento por WhatsApp</span><span>✅ Listo en pocos días</span></div>
 </div></section>
@@ -453,7 +502,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 </div></section>
 
 <footer><div class="wrap">
-  <span>© <span id="year"></span> Bioagente · BioMarketing. WhatsApp es una marca de Meta Platforms, Inc.</span>
+  <span>© <span id="year"></span> Bioagente · BioMarketing. WhatsApp es una marca de Meta Platforms, Inc. · Fotos de referencia: Unsplash.</span>
   <span><a href="/">Inicio</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></span>
 </div></footer>
 
@@ -474,7 +523,6 @@ const API = (META_API?.content || "").replace(/\/+$/, "");
 const STANDALONE = !!META_API && !API;
 const abs = (u) => (u && u.startsWith("/uploads/") ? API + u : u);
 let SITE = { agency_whatsapp: "573505457420", plans: [], lab_images: {}, lab_gallery: [], testimonials: [], logos: [] };
-let CUR = "COP";
 
 // ---------- Medición (Píxel de Meta, si está instalado) ----------
 const cookie = (n) => (document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")) || [])[1];
@@ -491,7 +539,7 @@ function waHref(msg) { const n = String(SITE.agency_whatsapp || "").replace(/\D/
 function updateWa() { document.querySelectorAll(".waLink").forEach((a) => { const h = waHref(a.dataset.msg || "Hola"); a.href = h; if (h.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; } }); }
 
 // ---------- Fotos editables desde el panel ----------
-function photo(el, url, alt) { if (!el || !url) return; const img = new Image(); img.alt = alt || ""; img.loading = "lazy"; img.decoding = "async"; img.src = abs(url); img.onload = () => { el.querySelector(".ill")?.remove(); el.prepend(img); }; }
+function photo(el, url, alt) { if (!el || !url) return; const img = new Image(); img.alt = alt || ""; img.loading = "lazy"; img.decoding = "async"; img.src = abs(url); img.onload = () => { el.querySelector(".ill")?.remove(); el.querySelector(":scope > img")?.remove(); el.prepend(img); }; }
 
 // ---------- Oferta y cuenta regresiva ----------
 function offerEnd() {
@@ -520,20 +568,23 @@ function renderOffer() {
   if (slots) { $("#slots").hidden = false; $("#slotsText").textContent = slots === 1 ? "¡Queda 1 cupo con precio especial!" : `Solo ${slots} cupos con precio especial`; $("#mbarS").textContent = `Solo ${slots} cupos · escríbenos hoy`; }
 }
 
-// ---------- Planes ----------
-const money = (p) => CUR === "USD" ? `US$${p.price_usd}` : "$" + Math.round(p.price).toLocaleString("es-CO");
-const setupTxt = (p) => { const v = CUR === "USD" ? p.setup_usd : p.setup; return v ? `+ configuración ${CUR === "USD" ? "US$" + v : "$" + Math.round(v).toLocaleString("es-CO")} (pago único)` : "Configuración incluida"; };
+// ---------- Planes (dólares primero, pesos colombianos debajo) ----------
+const fmtCop = (v) => Math.round(v).toLocaleString("es-CO");
+const cop = (v) => "$" + Math.round(v).toLocaleString("es-CO") + " COP";
 function renderPlans() {
-  const plans = (SITE.plans || []).filter((p) => (CUR === "USD" ? p.price_usd : p.price) > 0);
-  $("#plans").innerHTML = plans.map((p) => `<div class="plan ${p.highlight ? "hl" : ""} reveal in">${p.highlight ? '<span class="badge">⭐ El favorito de los laboratorios</span>' : ""}
+  const plans = (SITE.plans || []).filter((p) => p.price_usd > 0 || p.price > 0);
+  $("#plans").innerHTML = plans.map((p) => {
+    const main = p.price_usd ? `US$${p.price_usd}` : cop(p.price);
+    const setup = p.setup_usd ? `+ configuración US$${p.setup_usd} (pago único)` : p.setup ? `+ configuración ${cop(p.setup)} (pago único)` : "Configuración incluida";
+    const co = p.price_usd && p.price ? `<div class="cop">🇨🇴 Colombia: $${fmtCop(p.price)}/mes${p.setup ? ` · config. $${fmtCop(p.setup)}` : ""}</div>` : "";
+    return `<div class="plan ${p.highlight ? "hl" : ""} reveal in">${p.highlight ? '<span class="badge">⭐ El favorito de los laboratorios</span>' : ""}
     <h3>${esc(p.name)}</h3><div class="tg">${esc(p.tagline || "")}</div>
-    <div class="pr">${money(p)}<small> /mes</small></div><div class="setup">${esc(setupTxt(p))}</div>
+    <div class="pr">${main}<small> /mes</small></div><div class="setup" style="margin-bottom:.2rem">${esc(setup)}</div>${co}
     <ul>${(p.features || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-    <a class="btn ${p.highlight ? "btn-wa" : "btn-dark"} waLink" href="#" data-msg="${esc(`Hola 👋 Quiero el Plan ${p.name} de Bioagente para mi LABORATORIO (${money(p)} ${CUR}/mes) y aprovechar la oferta.`)}">Elegir ${esc(p.name)}</a></div>`).join("");
+    <a class="btn ${p.highlight ? "btn-wa" : "btn-dark"} waLink" href="#" data-msg="${esc(`Hola 👋 Quiero el Plan ${p.name} de Bioagente para mi LABORATORIO (${main}/mes) y aprovechar la oferta.`)}">Elegir ${esc(p.name)}</a></div>`;
+  }).join("");
   updateWa();
 }
-$("#cur").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; CUR = b.dataset.c; $("#cur").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderPlans(); };
-(function guessCur() { try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; if (/Caracas|Guayaquil|Mexico|Monterrey|Tijuana|Cancun|Merida|Chihuahua|Galapagos/.test(tz)) { CUR = "USD"; } } catch {} })();
 
 // ---------- Video ----------
 function renderVideo() {
@@ -637,9 +688,9 @@ async function load() {
   if (!STANDALONE) try { const r = await fetch(API + "/api/public/site", { cache: "no-store" }); if (r.ok) SITE = { ...SITE, ...(await r.json()) }; } catch {}
   else try { const r = await fetch("/site-data.json"); if (r.ok) SITE = { ...SITE, ...(await r.json()) }; } catch {}
   const L = SITE.lab_images || {};
-  photo($("#heroPhoto"), L.hero, "Laboratorio clínico"); photo($("#painImg"), L.recepcion, "Recepción de laboratorio"); photo($("#teamImg"), L.equipo, "Equipo de laboratorio clínico");
-  if (L.cta) $("#ctaImg").innerHTML = `<img src="${esc(abs(L.cta))}" alt="" loading="lazy">`;
-  if (CUR === "USD") $("#cur").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.c === "USD"));
+  photo($("#painImg"), L.recepcion, "Recepción de laboratorio"); photo($("#teamImg"), L.equipo, "Equipo de laboratorio clínico");
+  if (L.hero) { $("#heroPhoto img")?.remove(); photo($("#heroPhoto"), L.hero, "Laboratorio clínico"); }
+  $("#ctaImg").innerHTML = `<img src="${esc(abs(L.cta || "/assets/lab/bacteriologa.webp"))}" alt="" loading="lazy">`;
   renderOffer(); renderPlans(); renderVideo(); renderCases(); renderLogos(); updateWa();
 }
 $("#year").textContent = new Date().getFullYear();
@@ -647,6 +698,8 @@ setInterval(() => { const d = new Date(); $("#clock").textContent = `${d.getHour
 const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }), { threshold: .12 }) : null;
 document.querySelectorAll(".reveal").forEach((el) => (io ? io.observe(el) : el.classList.add("in")));
 updateWa(); load(); runDemo(); toasts();
+// Parallax suave de la banda con foto
+const band = $("#bandBg"); if (band && !reduce) addEventListener("scroll", () => { const r = band.parentElement.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) band.style.setProperty("--py", ((r.top - innerHeight / 2) * -0.12).toFixed(1) + "px"); }, { passive: true });
 let unread = 47; setInterval(() => { if (unread < 63) $("#unread").textContent = ++unread; }, 2600);
 </script>
 </body>
