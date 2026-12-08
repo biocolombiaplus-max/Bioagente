@@ -38,7 +38,8 @@ button{cursor:pointer;border:0;background:none}
 .top .btn-i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:inherit}
 .top .btn-i:hover{background:rgba(255,255,255,.12)}
 .tabs{display:flex;margin-top:6px}
-.tabs button{flex:1;padding:12px 4px 11px;color:rgba(255,255,255,.75);font-weight:600;font-size:.88rem;text-transform:uppercase;letter-spacing:.02em;border-bottom:3px solid transparent;position:relative}
+.tabs button{flex:1;padding:12px 4px 11px;color:rgba(255,255,255,.75);font-weight:600;font-size:.88rem;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;border-bottom:3px solid transparent;position:relative}
+@media (max-width:440px){.tabs button{font-size:.8rem;letter-spacing:0;padding-left:2px;padding-right:2px}}
 .tabs button.on{color:#fff;border-color:#fff}
 .tabs .cnt{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#fff;color:var(--teal);font-size:.7rem;margin-left:4px}
 @media (min-width:821px){.tabs button{color:var(--muted)}.tabs button.on{color:var(--teal);border-color:var(--teal)}.tabs .cnt{background:var(--badge);color:#fff}}

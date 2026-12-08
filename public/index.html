@@ -148,6 +148,53 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
 }
 .fset select{max-width:100%}
 .arows{display:flex;flex-direction:column;gap:.4rem;width:100%;max-width:440px}.arow{display:flex;gap:.35rem;align-items:center}.arow .acc{flex:0 0 auto;max-width:46%;padding:.4rem .4rem;border-radius:10px}.arow .anum{flex:1;min-width:0;padding:.45rem .6rem;border-radius:10px;font-size:16px;letter-spacing:.02em}.arow .adel{padding:.3rem .55rem;flex:0 0 auto}
+
+/* ---------- Estilo app en el celular: embudo por etapas, citas y alertas en tarjetas ---------- */
+html,body{max-width:100%;overflow-x:hidden}
+.snav{display:none}.mtitle{margin:0 0 .6rem;font-size:1rem}.empty-col{padding:.4rem}
+@media (max-width:800px){
+  main{overflow-x:clip}
+  body[data-tab]:not([data-tab="inbox"]) .kpis,body[data-tab]:not([data-tab="inbox"]) .aiok{display:none}
+  body[data-tab]:not([data-tab="inbox"]) #aiAlert{margin-bottom:.4rem}
+  .kpis{display:flex;gap:.35rem;margin:0 0 .6rem;padding:0;overflow:visible}
+  .kpi{flex:1 1 0;min-width:0;padding:.45rem .3rem;text-align:center}.kpi small{display:block;font-size:.62rem;line-height:1.15;white-space:normal;min-height:1.4em}.kpi b{font-size:1.15rem}
+  /* Embudo */
+  .pbar{gap:.45rem;margin-bottom:.6rem}
+  .pbar input[type=search]{border-radius:99px;padding:.6rem .95rem}
+  .pfil{gap:.35rem;margin:0 -.6rem;padding:0 .6rem;width:calc(100% + 1.2rem)}.pfil select{border-radius:99px;padding:.4rem .7rem;font-size:.82rem}
+  #pFollow{border-radius:99px;padding:.5rem}
+  .psets{margin-bottom:.3rem}.psets>summary{font-size:.84rem;padding:.3rem .2rem .5rem}
+  .fset{flex-direction:column;align-items:stretch}.fset select{width:100%}
+  .pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;overflow:visible;margin-bottom:.6rem}
+  .pstats div{min-width:0;padding:.45rem .5rem;border-radius:12px;text-align:center}.pstats small{display:block;font-size:.62rem;line-height:1.15;min-height:2.3em}.pstats b{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .snav{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -.6rem;padding:.45rem .6rem}
+  .snav::-webkit-scrollbar{display:none}
+  .snav button{flex:none;display:inline-flex;align-items:center;gap:.35rem;border-radius:99px;padding:.42rem .75rem;font-size:.84rem;font-weight:700;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+  .snav button i{width:9px;height:9px;border-radius:50%;background:var(--sc)}
+  .snav button b{font-size:.72rem;background:var(--line);border-radius:99px;padding:.05rem .45rem;min-width:1.3rem;text-align:center}
+  .snav button.on{background:var(--sc);border-color:var(--sc);color:#fff}.snav button.on i{background:#fff}.snav button.on b{background:rgba(255,255,255,.25);color:#fff}
+  .board{display:block;margin:0;padding:0;min-height:0;overflow:visible;scroll-snap-type:none}
+  .col{display:none;width:100%;max-height:none;border:0;background:none}.col.act{display:flex}
+  .colh{display:none}
+  .cards{padding:.2rem 0;gap:.55rem;overflow:visible}
+  .dc{background:var(--card);border-radius:14px;padding:.75rem .85rem;font-size:.9rem;cursor:default;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .dc .h{font-size:1rem}.dc .sum{font-size:.88rem;line-height:1.35}.dc .nx{font-size:.84rem}
+  .dc .ft{font-size:.78rem}.dc .ft:last-child{margin-top:.55rem}.dc select{flex:1;padding:.4rem .6rem;font-size:.84rem;border-radius:10px;margin-right:.5rem}
+  .empty-col{display:block;text-align:center;padding:2rem 1rem;background:var(--card);border-radius:14px;border:1px dashed var(--line)}
+  /* Citas y alertas: tarjetas en vez de tablas */
+  #t-appts,#t-handoffs{background:none;border:0;box-shadow:none;padding:0;overflow:visible}
+  .mtitle{padding:.2rem .2rem 0}
+  table.rt,table.rt tbody{display:block;width:100%}table.rt thead{display:none}
+  table.rt tr{display:grid;grid-template-columns:1fr 1fr;gap:.35rem .8rem;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.75rem .85rem;margin-bottom:.55rem}
+  table.rt tr.urg{border-left:4px solid var(--danger)}
+  table.rt td{display:block;border:0;padding:0;font-size:.86rem;min-width:0;overflow-wrap:anywhere}
+  table.rt td[data-l]::before{content:attr(data-l);display:block;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:.1rem}
+  table.rt td.rmain{grid-column:1/-1;font-size:1rem}table.rt td.rmain::before,table.rt td.rid{display:none}
+  table.rt td.rwide,table.rt td.rstate,table.rt td.ract{grid-column:1/-1}table.rt td.rempty{display:none}
+  table.rt td.rstate select{width:100%;padding:.45rem .6rem;border-radius:10px}
+  table.rt td.ract button{width:100%;padding:.6rem;border-radius:12px}
+  table.rt tr.rnone{display:block;text-align:center;padding:2rem 1rem}table.rt tr.rnone td{font-size:.95rem}
+}
 </style>
 </head>
 <body>
@@ -230,10 +277,11 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.55rem;b
     </div>
     </details>
     <div class="pstats" id="pstats"></div>
+    <div class="snav" id="snav" role="tablist" aria-label="Etapas del embudo"></div>
     <div class="board" id="board"></div>
   </section>
-  <section id="t-appts" class="card hide"><table><thead><tr><th>#</th><th>Paciente</th><th>Servicio</th><th>Preferencia</th><th>WhatsApp</th><th>Notas</th><th>Estado</th></tr></thead><tbody id="appts"></tbody></table></section>
-  <section id="t-handoffs" class="card hide"><table><thead><tr><th>Contacto</th><th>Motivo</th><th>Desde</th><th></th></tr></thead><tbody id="handoffs"></tbody></table></section>
+  <section id="t-appts" class="card hide"><h3 class="mtitle">📅 Citas solicitadas</h3><table class="rt"><thead><tr><th>#</th><th>Paciente</th><th>Servicio</th><th>Preferencia</th><th>WhatsApp</th><th>Notas</th><th>Estado</th></tr></thead><tbody id="appts"></tbody></table></section>
+  <section id="t-handoffs" class="card hide"><h3 class="mtitle">🆘 Necesitan una persona</h3><table class="rt"><thead><tr><th>Contacto</th><th>Motivo</th><th>Desde</th><th></th></tr></thead><tbody id="handoffs"></tbody></table></section>
 
   <section id="t-settings" class="card hide"><form id="settingsForm"></form></section>
   <section id="t-new" class="card hide"><form id="newForm"></form></section>
@@ -355,9 +403,9 @@ async function refresh() {
   $("#aiOk").textContent = ai.ok_at && !ai.failing ? `✅ IA funcionando · última respuesta ${hb(ai.ok_at)}` : "";
   if ($("#aiTest2")) $("#aiTest2").onclick = aiTest;
   CL = cl; renderList();
-  $("#appts").innerHTML = ap.map((a) => `<tr><td>${a.id}</td><td>${esc(a.patient_name)}<br><small class="muted">${esc(a.document_id)}</small></td><td>${esc(a.service)}</td><td>${esc(a.preferred_date)}</td><td>+${esc(a.wa_id)}</td><td>${esc(a.notes)}</td><td><select data-a="${a.id}">${["pendiente", "confirmada", "atendida", "cancelada"].map((o) => `<option ${o === a.status ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("") || '<tr><td colspan="7" class="muted">Sin solicitudes.</td></tr>';
+  $("#appts").innerHTML = ap.map((a) => `<tr class="st-${esc(a.status)}"><td data-l="#" class="rid">${a.id}</td><td data-l="Nombre" class="rmain"><b>${esc(a.patient_name)}</b>${a.document_id ? `<br><small class="muted">${esc(a.document_id)}</small>` : ""}</td><td data-l="Servicio">${esc(a.service)}</td><td data-l="Preferencia">${esc(a.preferred_date) || "—"}</td><td data-l="WhatsApp"><a href="#" data-chatwa="${esc(a.contact_id ?? "")}">+${esc(a.wa_id)}</a></td><td data-l="Notas" class="${a.notes ? "" : "rempty"}">${esc(a.notes)}</td><td data-l="Estado" class="rstate"><select data-a="${a.id}">${["pendiente", "confirmada", "atendida", "cancelada"].map((o) => `<option ${o === a.status ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("") || '<tr class="rnone"><td colspan="7" class="muted">📭 Aún no hay citas solicitadas.</td></tr>';
   $("#nbHand").textContent = ho.length; $("#nbHand").classList.toggle("hide", !ho.length);
-  $("#handoffs").innerHTML = ho.map((h) => `<tr><td>${h.urgent ? '<span class="tag" style="background:var(--danger);color:#fff">URGENTE</span> ' : ""}${esc(h.name || "+" + h.wa_id)}</td><td>${esc(h.reason)}</td><td>${esc(hb(h.created_at))}</td><td><button class="ghost" data-open="${h.contact_id}">Abrir chat</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nada pendiente 🎉</td></tr>';
+  $("#handoffs").innerHTML = ho.map((h) => `<tr class="${h.urgent ? "urg" : ""}"><td data-l="Contacto" class="rmain">${h.urgent ? '<span class="tag" style="background:var(--danger);color:#fff">URGENTE</span> ' : ""}<b>${esc(h.name || "+" + h.wa_id)}</b></td><td data-l="Motivo" class="rwide">${esc(h.reason)}</td><td data-l="Desde">${esc(hb(h.created_at))}</td><td class="ract"><button data-open="${h.contact_id}">💬 Abrir chat</button></td></tr>`).join("") || '<tr class="rnone"><td colspan="4" class="muted">Nada pendiente 🎉</td></tr>';
   if (CONTACT) openChat(CONTACT, true);
 }
 
@@ -492,7 +540,7 @@ $("#aTpl").onclick = async () => { if (!confirm("Se enviará a Meta una plantill
 // ---------- Embudo de ventas (estilo Kommo) ----------
 const STAGE_COLORS = { nuevo: "#8a9bb0", conversando: "#3b82f6", interesado: "#8b5cf6", negociacion: "#f59e0b", cierre: "#f97316", ganado: "#16a34a", perdido: "#9ca3af" };
 const TEMP = { caliente: ["🔥", "#ef4444", "Caliente"], tibio: ["🌤️", "#f59e0b", "Tibio"], frio: ["❄️", "#60a5fa", "Frío"] };
-let PIPE = null, DRAG = null;
+let PIPE = null, DRAG = null, PSTAGE = "nuevo";
 const money0 = (n) => "$" + Math.round(n || 0).toLocaleString("es-CO");
 const ago = (s) => { const d = new Date(String(s).replace(" ", "T") + "Z"), m = Math.round((Date.now() - d) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
 async function loadPipe() {
@@ -516,11 +564,13 @@ function renderPipe() {
     ["Listos para comprar", by("cierre").length + by("negociacion").length], ["Valor en negociación", money0(open.reduce((a, c) => a + (c.deal_value || 0), 0))],
     ["Ventas cerradas", `${won.length} · ${money0(won.reduce((a, c) => a + (c.deal_value || 0), 0))}`], ["Tasa de cierre", closed ? Math.round((won.length / closed) * 100) + "%" : "—"],
   ].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join("");
+  if (!PIPE.stages.some((x) => x.id === PSTAGE)) PSTAGE = PIPE.stages[0]?.id;
+  $("#snav").innerHTML = PIPE.stages.map((st) => `<button type="button" role="tab" data-st="${st.id}" class="${st.id === PSTAGE ? "on" : ""}" style="--sc:${STAGE_COLORS[st.id]}" aria-selected="${st.id === PSTAGE}"><i></i>${esc(st.label)}<b>${by(st.id).length}</b></button>`).join("");
   $("#board").innerHTML = PIPE.stages.map((st) => {
     const list = by(st.id).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     const val = list.reduce((a, c) => a + (c.deal_value || 0), 0);
-    return `<div class="col" data-stage="${st.id}" style="--sc:${STAGE_COLORS[st.id]}"><div class="colh"><b><span>${esc(st.label)}</span><span>${list.length}</span></b><small>${val ? money0(val) + " · " : ""}${esc(st.hint)}</small></div>
-      <div class="cards">${list.slice(0, 200).map(cardHtml).join("") || '<small class="muted" style="padding:.4rem">Arrastra clientes aquí</small>'}</div></div>`;
+    return `<div class="col ${st.id === PSTAGE ? "act" : ""}" data-stage="${st.id}" style="--sc:${STAGE_COLORS[st.id]}"><div class="colh"><b><span>${esc(st.label)}</span><span>${list.length}</span></b><small>${val ? money0(val) + " · " : ""}${esc(st.hint)}</small></div>
+      <div class="cards">${list.slice(0, 200).map(cardHtml).join("") || `<small class="muted empty-col">${isPhone() ? "Ningún cliente en esta etapa por ahora." : "Arrastra clientes aquí"}</small>`}</div></div>`;
   }).join("");
 }
 function cardHtml(c) {
@@ -548,6 +598,18 @@ $("#board").addEventListener("dragstart", (e) => { const d = e.target.closest(".
 $("#board").addEventListener("dragend", (e) => { e.target.closest?.(".dc")?.classList.remove("dragging"); document.querySelectorAll(".col.drop").forEach((x) => x.classList.remove("drop")); });
 $("#board").addEventListener("dragover", (e) => { const col = e.target.closest(".col"); if (!col || DRAG == null) return; e.preventDefault(); document.querySelectorAll(".col.drop").forEach((x) => x !== col && x.classList.remove("drop")); col.classList.add("drop"); });
 $("#board").addEventListener("drop", (e) => { const col = e.target.closest(".col"); if (!col || DRAG == null) return; e.preventDefault(); col.classList.remove("drop"); const id = DRAG; DRAG = null; moveStage(id, col.dataset.stage); });
+$("#snav").addEventListener("click", (e) => { const b = e.target.closest("[data-st]"); if (!b) return; PSTAGE = b.dataset.st; renderPipe(); b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); });
+{ // Deslizar a los lados en el celular cambia de etapa
+  let sx = 0, sy = 0;
+  $("#board").addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  $("#board").addEventListener("touchend", (e) => {
+    if (!isPhone() || !PIPE) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || e.target.closest("select")) return;
+    const ids = PIPE.stages.map((x) => x.id), i = ids.indexOf(PSTAGE) + (dx < 0 ? 1 : -1);
+    if (i < 0 || i >= ids.length) return; PSTAGE = ids[i]; renderPipe();
+    $(`#snav [data-st="${PSTAGE}"]`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, { passive: true });
+}
 $("#board").addEventListener("change", (e) => { const s = e.target.closest("[data-move]"); if (s) moveStage(+s.dataset.move, s.value); });
 $("#board").addEventListener("click", (e) => { const a = e.target.closest("[data-chat]"); if (!a) return; e.preventDefault(); showTab("inbox"); openChat(+a.dataset.chat); });
 ["#pq", "#pTemp", "#pSrc"].forEach((s) => $(s).addEventListener("input", renderPipe));
@@ -580,6 +642,7 @@ function renderChatCrm(c) {
 
 function showTab(t) {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  document.body.dataset.tab = t; scrollTo(0, 0);
   for (const s of ["inbox", "crm", "appts", "handoffs", "settings", "new"]) $("#t-" + s).classList.toggle("hide", s !== t);
   if (t === "crm") { loadPipe().catch((e) => alert(e.message)); loadAlerts().catch(() => {}); }
 }
@@ -595,6 +658,7 @@ $("#clist").onclick = (e) => { const i = e.target.closest(".item"); if (i) openC
 $("#chatBack").onclick = () => (history.state?.chat ? history.back() : closeChat());
 addEventListener("popstate", () => closeChat());
 $("#handoffs").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) { showTab("inbox"); openChat(Number(b.dataset.open)); } };
+$("#appts").onclick = (e) => { const a = e.target.closest("[data-chatwa]"); if (!a) return; e.preventDefault(); if (a.dataset.chatwa) { showTab("inbox"); openChat(Number(a.dataset.chatwa)); } };
 $("#appts").onchange = async (e) => { const a = e.target.dataset.a; if (a) await api(`/tenants/${TENANT.id}/appointments/${a}`, { method: "PATCH", body: JSON.stringify({ status: e.target.value }) }); refresh(); };
 $("#sendForm").onsubmit = async (e) => {
   e.preventDefault(); const text = $("#sendText").value.trim(); if (!text) return;
