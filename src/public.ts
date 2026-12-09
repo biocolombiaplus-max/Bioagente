@@ -98,10 +98,10 @@ publicRoutes.post("/api/public/lead", json, (req, res) => {
 /** Demo en vivo: el visitante le escribe al agente del sector que eligió. */
 publicRoutes.post("/api/public/demo", json, async (req, res) => {
   const s = site.get();
-  const isLab = req.body?.sector === "laboratorio";
+  const isLab = req.body?.sector === "laboratorio" || req.body?.sector === "bioagente";
   const enabled = isLab ? s.lab_demo_live !== false : s.demo_live;
   if (!enabled || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "Demo en vivo no disponible" });
-  const sector = isLab ? { id: "laboratorio" } : SECTORS.find((x) => x.id === req.body?.sector);
+  const sector = isLab ? { id: String(req.body.sector) } : SECTORS.find((x) => x.id === req.body?.sector);
   const history = Array.isArray(req.body?.messages) ? req.body.messages.slice(-10) : [];
   if (!sector || !history.length) return res.status(400).json({ error: "Solicitud inválida" });
 
@@ -113,7 +113,10 @@ publicRoutes.post("/api/public/demo", json, async (req, res) => {
   demoCount++;
 
   try {
-    res.json({ reply: await demoReply(sector.id, history, s.agency_name, typeof req.body?.country === "string" ? req.body.country.slice(0, 20) : undefined) });
+    const cop = (n: number) => "$" + Number(n || 0).toLocaleString("es-CO");
+    const plans = (s.plans ?? []).map((p) => `• *${p.name}*: US$${p.price_usd}/mes + configuración US$${p.setup_usd} · en Colombia ${cop(p.price)}/mes + ${cop(p.setup)} · ${p.conversations ? `hasta ${p.conversations} conversaciones/mes` : "conversaciones sin límite"} · ${p.features.join(", ")}`).join("\n")
+      + (s.lab_offer ? `\nOferta vigente: ${s.lab_offer}${s.lab_offer_slots ? ` (${s.lab_offer_slots} cupos)` : ""}${s.lab_offer_until ? ` hasta el ${s.lab_offer_until}` : ""}.` : "");
+    res.json({ reply: await demoReply(sector.id, history, s.agency_name, typeof req.body?.country === "string" ? req.body.country.slice(0, 20) : undefined, sector.id === "bioagente" ? plans : undefined), ai: true });
   } catch (e) {
     console.warn("[demo] error:", (e as Error).message);
     res.status(503).json({ error: "La demo está muy solicitada en este momento, intenta de nuevo." });

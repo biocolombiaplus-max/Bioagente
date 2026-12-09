@@ -53,6 +53,10 @@ function startMock(): Promise<number> {
       if (body.generationConfig?.responseMimeType === "application/json") {
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ respuestas: ["¡Hola! Sí tenemos ese modelo 👟", "Claro, ¿qué talla buscas?", "¿Te lo separo para hoy?"] }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 20 } }));
       }
+      // Demo de la landing (sin herramientas): responde con texto
+      if (!body.tools && /DEMOSTRACIÓN|asesor comercial virtual/.test(JSON.stringify(body.systemInstruction ?? ""))) {
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "El *hemograma* cuesta $25.000 🩸 ¿Te lo agendo?" }] }, finishReason: "STOP" }] }));
+      }
       const hadTool = body.contents.some((c: any) => c.parts?.some((p: any) => p.functionResponse));
       const convo = JSON.stringify(body.contents ?? "");
       if (convo.includes("negros en talla 40")) {
@@ -783,6 +787,11 @@ test("demo en vivo de laboratorio: sección, interruptor del panel y validación
   assert.equal(ok.status, 200); assert.ok((await ok.json()).reply);
   const sys = JSON.stringify(geminiCalls.slice(before).at(-1)?.body.systemInstruction);
   assert.match(sys, /Laboratorio Vida/); assert.match(sys, /DÓLARES/); assert.match(sys, /Nunca diagnostiques/);
+  const before2 = geminiCalls.length;
+  const sales = await ask({ sector: "bioagente", country: "EC", messages: [{ from: "user", text: "¿Cuánto cuesta Bioagente?" }] });
+  assert.equal(sales.status, 200); assert.equal((await sales.json()).ai, true);
+  const sys2 = JSON.stringify(geminiCalls.slice(before2).at(-1)?.body.systemInstruction);
+  assert.match(sys2, /asesor comercial virtual de \*Bioagente\*/); assert.match(sys2, /Esencial/); assert.match(sys2, /PayPal/); assert.match(sys2, /NO envía los PDF/);
   await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ lab_demo_live: false }) });
   assert.equal((await ask({ sector: "laboratorio", messages: [{ from: "user", text: "hola" }] })).status, 503);
   assert.equal((await (await fetch(base + "/api/public/site")).json()).lab_demo_live, false);

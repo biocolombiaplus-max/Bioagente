@@ -157,6 +157,19 @@ nav .btn{padding:.7rem 1.1rem;font-size:.9rem}
 @keyframes lup{from{transform:translateY(40px);opacity:0}}
 html.lopen,html.lopen body{overflow:hidden}
 html.lopen .mbar,html.lopen .toast,html.lopen .fab{display:none!important}
+
+.lmodes{display:flex;gap:.35rem;padding:.45rem .55rem;background:#075e54;flex:none}
+.lmodes button{flex:1;font:inherit;font-size:.78rem;font-weight:800;border:0;border-radius:999px;padding:.45rem .5rem;background:rgba(255,255,255,.12);color:rgba(255,255,255,.85);cursor:pointer;transition:.15s}
+.lmodes button.on{background:#fff;color:#075e54;box-shadow:0 4px 12px -6px rgba(0,0,0,.4)}
+.aib{font-style:normal;font-weight:800;color:#00a884;margin-right:.35rem;font-size:.95em}
+.lsteps{list-style:none;padding:0;margin:1.2rem 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.lsteps li{display:flex;gap:.55rem;align-items:flex-start;background:#fff;border:1px solid #d6efe3;border-radius:16px;padding:.75rem .8rem;font-size:.86rem;font-weight:600;color:#28403a;box-shadow:0 8px 20px -16px rgba(4,17,13,.4)}
+.lsteps b{flex:none;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#10b981,#047857);color:#fff;display:grid;place-items:center;font-size:.8rem}
+.lsteps u{text-decoration-color:#10b981;text-decoration-thickness:2px;text-underline-offset:2px}
+.lmode-sw{display:inline-flex;margin-top:1.1rem;background:#fff;border:1px solid #d6efe3;border-radius:999px;padding:4px;gap:4px;box-shadow:0 8px 20px -16px rgba(4,17,13,.4)}
+.lmode-sw button{font:inherit;font-size:.86rem;font-weight:800;border:0;border-radius:999px;padding:.55rem .95rem;background:transparent;color:var(--muted);cursor:pointer}
+.lmode-sw button.on{background:var(--dark);color:#fff}
+@media (max-width:980px){.lsteps{order:3;grid-template-columns:1fr;gap:.45rem;margin-top:.9rem}.lsteps li{padding:.6rem .75rem}.lmode-sw{order:4;align-self:stretch}.lmode-sw button{flex:1;padding:.6rem .4rem;font-size:.8rem}}
 .demo-note{font-size:.76rem;color:var(--muted);margin-top:.9rem;text-align:center}
 .btn-try{background:#fff;color:var(--dark);box-shadow:0 12px 30px -12px rgba(255,255,255,.5)}.btn-try:hover{transform:translateY(-2px)}
 .btn-try .pd{width:9px;height:9px;border-radius:50%;background:#25d366;animation:livep 1.6s infinite}
@@ -458,16 +471,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 <section class="live" id="demo"><div class="wrap">
   <div class="copy2 reveal">
     <span class="livebadge"><span class="dotl" style="display:inline-block"></span> Demo en vivo con inteligencia artificial</span>
-    <h2 style="margin-top:.8rem">No nos creas: <em>pruébalo tú</em>. Escríbele como si fueras tu paciente</h2>
+    <h2 style="margin-top:.8rem">No nos creas: <em>pruébalo tú</em>. Escríbele lo que quieras</h2>
+    <ol class="lsteps"><li><b>1</b><span>Escribe <u>cualquier</u> pregunta, como paciente o como dueño</span></li><li><b>2</b><span>La IA la entiende y responde al instante</span></li><li><b>3</b><span>Imagínala con <u>tus</u> exámenes y precios</span></li></ol>
+    <div class="lmode-sw"><button type="button" class="on" data-m="paciente">🧪 Probar como paciente</button><button type="button" data-m="lab">💼 Preguntar por Bioagente</button></div>
     <p class="lead" style="margin-top:1rem">Pregúntale precios, ayunos, cómo recoger una muestra o pídele una cita. Sofi responde al instante, como lo haría el asistente de <b>tu</b> laboratorio.</p>
-    <div class="chips" id="chips">
-      <button class="chip" type="button">¿Cuánto vale un hemograma?</button>
-      <button class="chip" type="button">¿Debo ir en ayunas para la glicemia?</button>
-      <button class="chip" type="button">¿Cómo recojo la muestra de orina?</button>
-      <button class="chip" type="button">¿Hacen toma a domicilio?</button>
-      <button class="chip" type="button">Quiero agendar un chequeo</button>
-      <button class="chip" type="button">¿Atienden por EPS?</button>
-    </div>
+    <div class="chips" id="chips"></div>
     <ul class="assure">
       <li><span><b>Responde solo con TU información:</b> tus exámenes, precios, sedes y horarios. No inventa.</span></li>
       <li><span><b>No diagnostica:</b> remite al médico y, ante una urgencia, indica ir a urgencias.</span></li>
@@ -480,9 +488,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <div class="wahead">
         <button type="button" class="lback" id="lClose" aria-label="Cerrar demo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg></button>
         <div class="av"><img src="/assets/logo-icon-256.webp" alt=""></div>
-        <div style="flex:1;min-width:0"><div class="nm">Laboratorio Vida <svg width="14" height="14" viewBox="0 0 24 24"><path fill="#25d366" d="M12 1l2.6 2.2 3.4-.4 1 3.3 3 1.7-1 3.3 1 3.2-3 1.7-1 3.3-3.4-.4L12 23l-2.6-2.1-3.4.4-1-3.3-3-1.7 1-3.3-1-3.2 3-1.7 1-3.3 3.4.4z"/><path d="M7.5 12.2l3 3 6-6" stroke="#fff" stroke-width="2.2" fill="none"/></svg></div><div class="st" id="lStatus">en línea</div></div>
+        <div style="flex:1;min-width:0"><div class="nm"><span id="lName">Laboratorio Vida</span> <svg width="14" height="14" viewBox="0 0 24 24"><path fill="#25d366" d="M12 1l2.6 2.2 3.4-.4 1 3.3 3 1.7-1 3.3 1 3.2-3 1.7-1 3.3-3.4-.4L12 23l-2.6-2.1-3.4.4-1-3.3-3-1.7 1-3.3-1-3.2 3-1.7 1-3.3 3.4.4z"/><path d="M7.5 12.2l3 3 6-6" stroke="#fff" stroke-width="2.2" fill="none"/></svg></div><div class="st" id="lStatus">en línea</div></div>
         <span class="ltag">✨ Demo IA</span>
       </div>
+      <div class="lmodes" role="tablist"><button type="button" class="on" data-m="paciente">🧪 Soy paciente</button><button type="button" data-m="lab">💼 Soy el laboratorio</button></div>
       <div class="chat" id="lchat" aria-live="polite"></div>
       <div class="qr" id="qr"></div>
       <button type="button" class="lstart" id="lStart"><span class="pd"></span>Toca aquí y escríbele a Sofi</button>
@@ -917,58 +926,99 @@ const LOCAL = [
 ];
 const localReply = (q) => (LOCAL.find(([re]) => re.test(q))?.[1]() ?? `¡Buena pregunta! 😊 Esa información la confirma nuestro equipo. ¿Te ayudo con precios, preparación de exámenes o agendar una cita? 🧪`);
 
-const LHIST = []; let lBusy = false, lUser = 0, lTracked = false, lCta = false, lLive = true;
-const LMAX = 12;
+// Asesor de Bioagente: respuestas de respaldo si la IA no está disponible
+const plansTxt = () => (SITE.plans || []).map((p) => `• *${p.name}*: ${LUSD ? `US$${p.price_usd}/mes + config. US$${p.setup_usd}` : `${fmtCopL(p.price)}/mes + config. ${fmtCopL(p.setup)}`}`).join("\n");
+const fmtCopL = (n) => "$" + Number(n || 0).toLocaleString("es-CO");
+const PAYL = { CO: "transferencia o Nequi", VE: "Binance Pay (USDT), Zinli o tarjeta emitida fuera de Venezuela", EC: "PayPal o tarjeta internacional", MX: "PayPal" };
+const SALES = [
+  [/precio|vale|cuesta|costo|plan|tarifa|mensual/i, () => `Estos son los planes de *Bioagente* 💚\n${plansTxt()}\n\nSin permanencia, se paga mes a mes. ¿Cuántos chats reciben al día en tu laboratorio?`],
+  [/pdf|resultado/i, () => `Bioagente *avisa* al paciente cuando sus resultados están listos y le indica cómo consultarlos en tu portal o por correo ✅\n\nNo envía el PDF por WhatsApp ni interpreta resultados. ¿Hoy cómo entregan los resultados?`],
+  [/bloque|baneo|oficial|seguro/i, () => `Funciona con la *API oficial de WhatsApp Business* de Meta 🛡️, la forma autorizada de automatizar. Así evitas los bloqueos de las apps no oficiales.`],
+  [/celular|app|mismo n[uú]mero|coexist/i, () => `¡Sí! 📱 Con la *coexistencia* tu equipo sigue usando WhatsApp Business en el celular, con el mismo número, y la IA responde cuando ustedes no alcanzan.`],
+  [/tarda|cu[aá]nto tiempo|demora|instal|implement/i, () => `Normalmente queda listo en *pocos días* ⚡\n1. Conectamos tu número\n2. Cargamos tus exámenes, precios, horarios e indicaciones\n3. Lo probamos contigo antes de activarlo`],
+  [/pag|binance|zinli|paypal|nequi|tarjeta/i, () => `Desde tu país puedes pagar con *${PAYL[LCOUNTRY] || "PayPal o tarjeta internacional"}* 💳.\n\n¿Quieres que te enviemos la propuesta? Toca el botón naranja.`],
+  [/humano|persona|asesor|urgen/i, () => `Cuando hace falta, Bioagente *pasa el chat a tu equipo* y te envía una alerta 🙋. Los casos urgentes llegan marcados como *URGENTE*.`],
+  [/lis|software|sistema/i, () => `Bioagente no reemplaza tu LIS ni procesa muestras: se encarga de *toda la atención por WhatsApp* (precios, citas, indicaciones, avisos y recordatorios) 🤝`],
+];
+const salesLocal = (q) => (SALES.find(([re]) => re.test(q))?.[1]() ?? `¡Buena pregunta! 🙌 Un asesor te la responde en minutos por WhatsApp: toca el botón naranja *"Quiero esto en mi laboratorio"*. ¿Qué te gustaría automatizar primero en tu laboratorio?`);
+
+const MODES = {
+  paciente: {
+    sector: "laboratorio", who: "Laboratorio Vida", local: (q) => localReply(q), ph: "Escribe como si fueras un paciente…",
+    hint: () => `🔒 Demo · escribe como si fueras un paciente de un laboratorio (${LUSD ? "precios en dólares" : "precios en pesos"})`,
+    greet: "¡Hola! 👋 Soy *Sofi*, la asistente virtual de *Laboratorio Vida* 🧪\n\nPregúntame precios, preparación de exámenes, resultados o pídeme una cita. ¿En qué te ayudo?",
+    qr: ["¿Cuánto vale un hemograma?", "¿Debo ir en ayunas para la glicemia?", "¿Cómo recojo la muestra de orina?", "¿Hacen toma a domicilio?", "Quiero agendar un chequeo", "¿Atienden por EPS?", "¿Cuándo están mis resultados?"],
+  },
+  lab: {
+    sector: "bioagente", who: "Bioagente · Asesor IA", local: (q) => salesLocal(q), ph: "Pregunta lo que quieras sobre Bioagente…",
+    hint: () => "💼 Pregúntale a la IA todo sobre Bioagente para tu laboratorio",
+    greet: "¡Hola! 👋 Soy el asesor virtual de *Bioagente* 🤖\n\nPregúntame cómo funcionaría en *tu* laboratorio: precios, cómo se instala, resultados, seguridad, formas de pago… ¿Qué te gustaría saber?",
+    qr: ["¿Cuánto cuesta?", "¿Envía los resultados?", "¿Me pueden bloquear el WhatsApp?", "¿Sigo usando mi celular?", "¿Cuánto tarda en estar listo?", "¿Cómo pago desde mi país?", "¿Reemplaza mi software de laboratorio?"],
+  },
+};
+let LM = "paciente";
+const LST = { paciente: { hist: [], html: "", used: new Set() }, lab: { hist: [], html: "", used: new Set() } };
+let lBusy = false, lUser = 0, lTracked = false, lCta = false, lLive = true;
+const LMAX = 16;
 const ltime = () => { const d = new Date(); return d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" }); };
 function lAdd(html) { const c = $("#lchat"); c.insertAdjacentHTML("beforeend", html); c.scrollTop = c.scrollHeight; }
-function lMsg(from, text) { lAdd(`<div class="msg ${from}">${fmt(text)}<span class="tm">${ltime()}</span></div>`); }
+function lMsg(from, text, ai) { lAdd(`<div class="msg ${from}">${fmt(text)}<span class="tm">${ai ? '<i class="aib">✨ IA</i>' : ""}${ltime()}</span></div>`); }
 function lCtaCard(final) {
-  lAdd(`<div class="incta">${final ? "🙌 <b>¡Eso fue la demo!</b> Imagina esto respondiendo a <b>todos</b> tus pacientes, a cualquier hora." : "💡 <b>Así respondería a TUS pacientes</b>, con tus exámenes, precios y horarios, en segundos y 24/7."}<a class="waLink" data-sec="demo_chat" target="_blank" rel="noopener" href="${esc(waHref("Hola 👋 Probé la demo de Sofi y quiero un asistente así para mi LABORATORIO 🧪"))}">💬 Quiero esto en mi laboratorio →</a></div>`);
+  const t = LM === "lab" ? "💬 <b>¿Lo vemos con tus exámenes y precios?</b> Un asesor te arma la propuesta en minutos." : final ? "🙌 <b>¡Eso fue la demo!</b> Imagina esto respondiendo a <b>todos</b> tus pacientes, a cualquier hora." : "💡 <b>Así respondería a TUS pacientes</b>, con tus exámenes, precios y horarios, en segundos y 24/7.";
+  lAdd(`<div class="incta">${t}<a class="waLink" data-sec="demo_chat" target="_blank" rel="noopener" href="${esc(waHref("Hola 👋 Probé la demo de Bioagente y quiero un asistente así para mi LABORATORIO 🧪"))}">💬 Quiero esto en mi laboratorio →</a></div>`);
 }
-function lInit() {
-  const hi = LUSD ? "precios en dólares" : "precios en pesos";
-  lAdd(`<div class="hint">🔒 Demo de Bioagente · escribe como si fueras un paciente (${hi})</div>`);
-  lMsg("in", "¡Hola! 👋 Soy *Sofi*, la asistente virtual de *Laboratorio Vida* 🧪\n\nPregúntame precios, preparación de exámenes, resultados o pídeme una cita. ¿En qué te ayudo?");
+function lInit() { const m = MODES[LM]; lAdd(`<div class="hint">${esc(m.hint())}</div>`); lMsg("in", m.greet); }
+function renderQr() {
+  const st = LST[LM], list = MODES[LM].qr.filter((q) => !st.used.has(q));
+  $("#qr").innerHTML = list.map((q) => `<button type="button">${esc(q)}</button>`).join("");
+  $("#chips").innerHTML = list.slice(0, 6).map((q) => `<button class="chip" type="button">${esc(q)}</button>`).join("");
+}
+function setMode(m) {
+  if (m === LM || lBusy) return;
+  LST[LM].html = $("#lchat").innerHTML; LM = m;
+  document.querySelectorAll(".lmodes button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  document.querySelectorAll(".lmode-sw button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  $("#lName").textContent = MODES[m].who; $("#lin").placeholder = MODES[m].ph;
+  $("#lchat").innerHTML = LST[m].html; if (!LST[m].html) lInit(); $("#lchat").scrollTop = 1e6; renderQr();
 }
 async function lAsk(q) {
   q = String(q || "").trim(); if (!q || lBusy) return;
   if (lUser >= LMAX) { lCtaCard(true); return; }
+  const st = LST[LM], mode = MODES[LM];
   lBusy = true; lUser++; $("#lin").value = ""; $("#lform button").disabled = true;
+  if (mode.qr.includes(q)) { st.used.add(q); renderQr(); }
   lMsg("out", q);
-  LHIST.push({ from: "user", text: q });
-  if (!lTracked) { lTracked = true; track("PruebaDemo", { content_name: "demo_laboratorio", content_category: "laboratorio" }, null, true); }
-  await sleep(350); $("#lStatus").textContent = "escribiendo…"; lAdd('<div class="typing" id="ltyping"><i></i><i></i><i></i></div>');
-  let reply = "";
+  st.hist.push({ from: "user", text: q });
+  if (!lTracked) { lTracked = true; track("PruebaDemo", { content_name: "demo_laboratorio", content_category: LM }, null, true); }
+  await sleep(300); $("#lStatus").textContent = "escribiendo…"; lAdd('<div class="typing" id="ltyping"><i></i><i></i><i></i></div>');
+  let reply = "", ai = false;
   if (lLive && !STANDALONE) {
     try {
-      const r = await fetch(API + "/api/public/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sector: "laboratorio", country: LCOUNTRY, messages: LHIST.slice(-10) }) });
+      const r = await fetch(API + "/api/public/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sector: mode.sector, country: LCOUNTRY, messages: st.hist.slice(-10) }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.reply) reply = j.reply;
+      if (r.ok && j.reply) { reply = j.reply; ai = true; }
       else if (r.status === 429) { reply = j.error || "Llegaste al límite de la demo 🙌"; lUser = LMAX; }
       else if (r.status === 503 && /no disponible/i.test(j.error || "")) lLive = false;
     } catch {}
   }
-  if (!reply) { await sleep(700); reply = localReply(q); }
+  if (!reply) { await sleep(700); reply = mode.local(q); }
   $("#ltyping")?.remove(); $("#lStatus").textContent = "en línea";
-  // Sofi escribe en mensajes cortos como en WhatsApp
+  // Responde en mensajes cortos como en WhatsApp
   const parts = reply.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
   const chunks = parts.length > 3 ? [parts.slice(0, -1).join("\n\n"), parts.at(-1)] : parts.length ? parts : [reply];
-  for (let i = 0; i < chunks.length; i++) { if (i) { await sleep(500); } lAdd(`<div class="msg in">${fmt(chunks[i])}<span class="tm">${ltime()}</span></div>`); }
-  LHIST.push({ from: "bot", text: reply });
+  for (let i = 0; i < chunks.length; i++) { if (i) await sleep(500); lMsg("in", chunks[i], ai); }
+  st.hist.push({ from: "bot", text: reply });
   if (lUser === 2 && !lCta) { lCta = true; await sleep(700); lCtaCard(false); }
   if (lUser >= LMAX) { await sleep(500); lCtaCard(true); }
   lBusy = false; $("#lform button").disabled = false;
 }
 $("#lform").onsubmit = (e) => { e.preventDefault(); lAsk($("#lin").value); };
-document.querySelectorAll("#chips .chip").forEach((b) => (b.onclick = () => { b.disabled = true; lUsed.add(b.textContent); renderQr(); lAsk(b.textContent); }));
-lInit();
+$("#chips").onclick = (e) => { const b = e.target.closest("button"); if (b) lAsk(b.textContent); };
+$("#qr").onclick = (e) => { const b = e.target.closest("button"); if (b) lAsk(b.textContent); };
+document.querySelectorAll(".lmodes button, .lmode-sw button").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setMode(b.dataset.m); if (b.closest(".lmode-sw")) openDemo(); }));
+lInit(); renderQr();
 
 // ---- Chat a pantalla completa en celular (sin hacer scroll para probar) ----
-const LQ = ["¿Cuánto vale un hemograma?", "¿Debo ir en ayunas para la glicemia?", "¿Cómo recojo la muestra de orina?", "¿Hacen toma a domicilio?", "Quiero agendar un chequeo", "¿Atienden por EPS?", "¿Cuándo están mis resultados?"];
-const lUsed = new Set();
-function renderQr() { $("#qr").innerHTML = LQ.filter((q) => !lUsed.has(q)).map((q) => `<button type="button">${esc(q)}</button>`).join(""); }
-$("#qr").onclick = (e) => { const b = e.target.closest("button"); if (b) { lUsed.add(b.textContent); renderQr(); lAsk(b.textContent); } };
-renderQr();
 const lc = $(".lchat"), lHome = { parent: lc.parentElement, next: lc.nextElementSibling };
 const isSmall = () => innerWidth <= 980;
 function fitFull() { if (!lc.classList.contains("full") || !window.visualViewport) return; const v = visualViewport; lc.style.height = v.height + "px"; lc.style.top = v.offsetTop + "px"; $("#lchat").scrollTop = 1e6; }
