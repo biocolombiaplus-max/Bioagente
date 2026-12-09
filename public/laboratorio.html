@@ -102,6 +102,7 @@ nav .btn{padding:.7rem 1.1rem;font-size:.9rem}
 .step-dots{display:flex;gap:.4rem;justify-content:center;margin-top:1rem;flex-wrap:wrap;position:relative;z-index:3}
 .step-dots span{font-size:.72rem;font-weight:700;color:rgba(255,255,255,.6);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);padding:.3rem .6rem;border-radius:999px;transition:.3s}
 .step-dots span.on{background:#10b981;color:#04210f;border-color:#10b981}
+.mhint{display:none}
 
 /* Fondo fotográfico del hero */
 .hero::before{content:"";position:absolute;inset:0;background:url(/assets/lab/sala.webp) center/cover no-repeat;opacity:.16;filter:saturate(.8)}
@@ -302,7 +303,29 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   .mbar{display:flex}.fab{display:none}nav .btn span{display:none}
   .offer-bar{font-size:.78rem}
   .toast{bottom:84px;left:12px;right:12px;max-width:none}
+  /* ---- Primera pantalla del celular: titular + chat completo sin hacer scroll ---- */
+  .hero{padding:16px 0 40px}
+  .hero .pill{display:none}
+  .hero h1{order:2;font-size:clamp(1.6rem,7.4vw,2rem);line-height:1.08;margin:0 0 .45rem;letter-spacing:-.02em}
+  .mhint{order:3;display:flex;align-items:center;gap:.45rem;margin:0 0 .7rem;font-size:.84rem;font-weight:700;color:#a7f3d0}
+  .dotl{width:8px;height:8px;border-radius:50%;background:#25d366;box-shadow:0 0 0 0 rgba(37,211,102,.7);animation:livep 1.6s infinite;flex:none}
+  @keyframes livep{70%{box-shadow:0 0 0 8px rgba(37,211,102,0)}100%{box-shadow:0 0 0 0 rgba(37,211,102,0)}}
+  .hero .stage{order:4;width:100%;margin:0;min-height:0;height:var(--stageH,calc(100svh - 300px));display:block}
+  .hero .sub{order:5;margin-top:1.3rem}.hero .ctas{order:6}.hero .trust{order:7}.hero .hero-note{order:8}
+  .stage .photo,.stage .ftag{display:none}
+  .phwrap{display:flex;flex-direction:column;height:100%}
+  .phone{width:100%;height:auto;flex:1;min-height:0;border-radius:24px;padding:5px;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 24px 50px -18px rgba(0,0,0,.7)}
+  .phone::before,.sbar{display:none}
+  .screen{border-radius:20px}
+  .wahead{padding:.6rem .75rem}
+  .chat{padding:.6rem .65rem}
+  .msg{font-size:.86rem;max-width:88%}.btns,.card,.doc{width:88%}.btns span,.card,.doc{font-size:.8rem}
+  .wainput{padding:.4rem .5rem .5rem}.wainput span{width:32px;height:32px}
+  .step-dots{flex-wrap:nowrap;justify-content:space-between;gap:.3rem;margin-top:.55rem}
+  .step-dots span{font-size:.62rem;padding:.24rem .36rem;white-space:nowrap;flex:0 1 auto;overflow:hidden;text-overflow:clip}
+  .mbar .t{font-size:.72rem}.mbar .t b{font-size:.86rem}
 }
+@media (max-width:640px) and (max-height:620px){.mhint{display:none}.step-dots{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 </style>
 </head>
@@ -321,6 +344,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     <div class="copy reveal">
       <span class="pill"><i>NUEVO</i> IA para laboratorios clínicos 🧪</span>
       <h1>Tu laboratorio responde el WhatsApp <em>solo, 24/7</em></h1>
+      <p class="mhint"><span class="dotl"></span>Mira cómo atiende a un paciente, en tiempo real 👇</p>
       <p class="sub">Bioagente cotiza exámenes, agenda pacientes, envía las indicaciones preanalíticas, avisa cuando los resultados están listos y recuerda los controles. <b style="color:#fff">Sin tocar el celular.</b></p>
       <div class="ctas">
         <a class="cta-x waLink" href="#contacto" data-sec="portada" data-msg="Hola 👋 Vi cómo funciona Bioagente y quiero que mi LABORATORIO responda el WhatsApp solo, 24/7. ¿Me cuentan la oferta de hoy? 🧪"><span class="wi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#waIcon"/></svg></span><span class="tx">Quiero Bioagente en mi laboratorio<small>Escríbenos por WhatsApp · respuesta en minutos</small></span><span class="ar">→</span></a>
@@ -340,7 +364,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <div class="ftag ft1"><span class="d" style="background:#ecfdf5">⚡</span><div>Respondió en 3 s<small>a las 11:48 p. m.</small></div></div>
       <div class="ftag ft3"><span class="d" style="background:#eff6ff">📋</span><div>Indicaciones enviadas<small>ayuno y toma de muestra</small></div></div>
       <div class="ftag ft2"><span class="d" style="background:#fff7ed">📅</span><div>Cita agendada<small>sin intervención humana</small></div></div>
-      <div>
+      <div class="phwrap">
         <div class="phone"><div class="screen">
           <div class="sbar"><span id="clock">9:41</span><span>●●● 5G ▮</span></div>
           <div class="wahead">
@@ -611,7 +635,7 @@ function renderOffer() {
   if (active) {
     const fecha = end.toLocaleDateString("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" });
     $("#offerShort").innerHTML = `<b>Oferta para laboratorios</b> · válida hasta el ${esc(fecha)}${slots ? ` · solo ${slots} cupos` : ""}`;
-    $("#offerBar").hidden = false; $("#countdown").hidden = false;
+    $("#offerBar").hidden = false; $("#countdown").hidden = false; fitHero();
     $("#mbarT").textContent = `🎁 Oferta hasta el ${fecha}`;
     tick(); setInterval(tick, 1000);
   }
@@ -687,6 +711,19 @@ function bubble(m) {
   if (m.doc) return `<div class="doc"><span class="di" style="background:#059669">🧪</span><span><b>${esc(m.doc)}</b><br><small style="color:#667781">Portal de resultados · Laboratorio Vida</small></span></div>`;
   return `<div class="msg ${m.from}">${fmt(m.text)}<span class="tm">${esc(m.time || "")}</span></div>`;
 }
+// En celulares el chat ocupa exactamente el espacio que queda en la primera pantalla
+function fitHero() {
+  const st = document.querySelector(".hero .stage");
+  if (!st) return;
+  if (innerWidth > 640) { st.style.removeProperty("--stageH"); return; }
+  const top = st.getBoundingClientRect().top + scrollY;
+  const bar = document.querySelector(".mbar")?.offsetHeight || 76;
+  const h = Math.max(330, Math.min(640, innerHeight - top - bar - 14));
+  st.style.setProperty("--stageH", h + "px");
+}
+fitHero(); addEventListener("load", fitHero);
+let fitW = innerWidth; addEventListener("resize", () => { if (innerWidth !== fitW) { fitW = innerWidth; fitHero(); } });
+document.fonts?.ready.then(fitHero);
 async function runDemo() {
   const chat = $("#chat");
   if (reduce) { chat.innerHTML = SCRIPT.slice(0, 6).map(bubble).join(""); return; }
@@ -713,6 +750,8 @@ const TOASTS = ["Respondió una cotización de hemograma", "Agendó una toma a d
 async function toasts() {
   if (reduce) return; await sleep(9000);
   for (let i = 0; ; i++) {
+    // En celular no tapa la demo del chat: solo aparece cuando ya bajaron de la primera pantalla
+    while (innerWidth <= 640 && scrollY < ($(".hero")?.offsetHeight || 0) - 80) await sleep(1500);
     $("#toastT").innerHTML = `<b>Asistente de demostración</b><br>${esc(TOASTS[i % TOASTS.length])} · hace ${1 + (i % 4)} min`;
     $("#toast").classList.add("on"); await sleep(4200); $("#toast").classList.remove("on"); await sleep(14000);
   }
