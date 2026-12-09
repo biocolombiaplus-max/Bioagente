@@ -12,7 +12,7 @@ import { intakePublic } from "./intake.js";
 import { proposalPublic } from "./proposals.js";
 import { config } from "./config.js";
 import { verifyMetaSignature } from "./crypto.js";
-import { flushPending, processWebhook, recoverPending } from "./webhook.js";
+import { flushPending, processWebhook, recoverPending, startSweep } from "./webhook.js";
 import { kapsoPublic, verifyKapsoSignature } from "./kapso-routes.js";
 
 const app = express();
@@ -133,6 +133,7 @@ const server = app.listen(config.port, () => {
 
 // Mensajes que llegaron justo antes de un reinicio: se responden al arrancar
 if (process.env.NODE_ENV !== "test") setTimeout(() => { try { recoverPending(); } catch (e) { console.error("[arranque] error al recuperar pendientes:", e); } }, 5_000).unref();
+if (process.env.NODE_ENV !== "test") startSweep();
 
 // Railway envía SIGTERM antes de reemplazar el servidor: se termina de responder lo pendiente antes de salir
 for (const sig of ["SIGTERM", "SIGINT"] as const) {

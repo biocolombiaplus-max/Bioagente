@@ -62,6 +62,8 @@ export function clientCountry(b: { country?: string | null; contact_phone?: stri
 
 /** País del cliente según el código de su WhatsApp (o la moneda como respaldo). */
 export function countryOf(phone?: string | null, currency?: string | null): Country {
+  const pre = /^([A-Z]{2})\./.exec(String(phone ?? ""))?.[1]; // ID de usuario (BSUID): empieza con el país, p. ej. "CO."
+  if (pre && ["CO", "VE", "EC", "MX"].includes(pre)) return pre as Country;
   const d = String(phone ?? "").replace(/\D/g, "");
   if (d.startsWith("593") || /^57(0?9\d{8})$/.test(d) || (d.length === 9 && d.startsWith("9"))) return "EC"; // incluye Ecuador guardado con +57 por error
   if (/^57(0?4\d{9})$/.test(d)) return "VE";

@@ -812,3 +812,29 @@ test("nunca deja sin respuesta: anuncio de un cliente antiguo y IA que no escrib
   await wait(1800);
   assert.ok(graphCalls.slice(from).some((c) => c.body?.to === "573160000077" && /catálogo/.test(c.body?.text?.body ?? "")), "responde tras el reintento");
 });
+
+test("clientes con @usuario (sin número): se reciben, se responden con su ID de usuario y se unen si luego llega el número", async () => {
+  const send = (b: string) => fetch(base + "/webhook/kapso", { method: "POST", body: b, headers: { "x-webhook-signature": crypto.createHmac("sha256", crypto.createHmac("sha256", "a".repeat(64)).update("kapso-webhook").digest("hex")).update(b).digest("hex") } });
+  const bsuid = "CO.13491208655302741918";
+  const from = graphCalls.length;
+  await send(JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "777" },
+    contacts: [{ user_id: bsuid, profile: { username: "@patriciia101929" } }],
+    messages: [{ id: "wamid.bsuid1", from_user_id: bsuid, username: "@patriciia101929", type: "text", text: { body: "¡Hola! Quiero más información" }, referral: { source_type: "ad", headline: "Hamsashoes" } }] } }] }] }));
+  await wait(1500);
+  const sent = graphCalls.slice(from).filter((c) => c.body?.recipient === bsuid && c.body.type === "text");
+  assert.ok(sent.length, "responde usando el ID de usuario en 'recipient'");
+  assert.ok(sent.every((c) => c.body.to === undefined), "no envía el ID de usuario en 'to'");
+  const list = await (await adminFetch("/tenants/spa-kapso/contacts")).json();
+  const arr = Array.isArray(list) ? list : list.contacts ?? list.items ?? [];
+  const c = arr.find((x: any) => x.wa_id === bsuid);
+  assert.ok(c, "el contacto queda guardado con su ID de usuario");
+  assert.equal(c.profile_name, "@patriciia101929", "se muestra con su @usuario");
+  // Si después llega con su número, sigue siendo el mismo chat
+  await send(JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "777" },
+    contacts: [{ wa_id: "573109990001", user_id: bsuid, profile: { name: "Patricia" } }],
+    messages: [{ id: "wamid.bsuid2", from: "573109990001", from_user_id: bsuid, type: "text", text: { body: "¿Precio?" } }] } }] }] }));
+  await wait(1500);
+  const arr2 = await (await adminFetch("/tenants/spa-kapso/contacts")).json();
+  const all = Array.isArray(arr2) ? arr2 : arr2.contacts ?? arr2.items ?? [];
+  assert.ok(all.some((x: any) => x.wa_id === "573109990001" && x.id === c.id), "mismo chat, ahora con número");
+});

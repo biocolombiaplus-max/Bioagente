@@ -117,7 +117,8 @@ async function alertTeam(tenant: AlertTenant, contact: Contact, label: string, n
   await notifyTeam(tenant, "etiqueta", { etiqueta: label, nombre: name, wa_id: contact.wa_id, detalle: note });
   const phones = parsePhones(tenant.alert_phones ?? "").filter((p) => p !== contact.wa_id);
   if (!phones.length) return;
-  const text = `${def.emoji} *${def.label}*\n👤 ${name} · +${contact.wa_id}${note ? `\n📝 ${note}` : ""}\n\n💬 Abrir chat: https://wa.me/${contact.wa_id}`;
+  const phone = /^\d+$/.test(contact.wa_id);
+  const text = `${def.emoji} *${def.label}*\n👤 ${name}${phone ? ` · +${contact.wa_id}` : " (cliente con @usuario, sin número visible)"}${note ? `\n📝 ${note}` : ""}${phone ? `\n\n💬 Abrir chat: https://wa.me/${contact.wa_id}` : "\n\n💬 Ábrelo desde el panel de Bioagente"}`;
   let problem: string | null = null;
   for (const to of phones) {
     try {

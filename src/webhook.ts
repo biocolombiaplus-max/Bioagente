@@ -144,6 +144,15 @@ export async function replyWithAgent(tenant: Tenant, contact: Contact, attachmen
     if (!db.prepare("SELECT 1 FROM handoffs WHERE contact_id = ? AND resolved_at IS NULL").get(contact.id)) {
       handoffs.create(tenant.id, contact.id, `⚠ El asistente no pudo responder: ${why}`, false);
     }
+    // Chat nuevo: que el cliente no quede en silencio. Se envía una sola vez como mensaje automático (no cuenta como
+    // respuesta), así la revisión automática sigue intentando dar la respuesta completa en los próximos minutos.
+    if (!opts.followupMinutes && !db.prepare("SELECT 1 FROM messages WHERE contact_id = ? AND direction = 'out' LIMIT 1").get(contact.id)) {
+      try {
+        const text = `¡Hola! 👋 Gracias por escribir a ${tenant.name}. Ya recibimos tu mensaje y en unos minutos te respondemos 😊`;
+        const ids = await wa.sendText(tenant, contact.wa_id, text);
+        messages.insert({ tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "system", type: "text", body: text, wa_message_id: ids[0] ?? null });
+      } catch (err) { console.warn(`[${tenant.id}] no se pudo enviar el mensaje de cortesía:`, (err as Error).message); }
+    }
     return false;
   }
 }
@@ -153,13 +162,22 @@ const STALE_MINUTES = Number(process.env.STALE_MINUTES ?? 30);
 
 async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> {
   // Número del equipo que recibe las alertas: escribe para abrir la ventana de 24 h. No es un cliente: no se responde ni se cuenta.
-  if (parsePhones((tenant as Tenant & { alert_phones?: string }).alert_phones ?? "").includes(String(m.from))) {
+  // Clientes con nombre de usuario (@…): Meta puede omitir su número y enviar solo su ID de usuario (BSUID)
+  const from = String(m.from ?? m.from_user_id ?? "");
+  if (!from) { console.warn(`[${tenant.id}] mensaje sin remitente:`, JSON.stringify(m).slice(0, 300)); return; }
+  if (m.from && parsePhones((tenant as Tenant & { alert_phones?: string }).alert_phones ?? "").includes(String(m.from))) {
     db.prepare("UPDATE tenants SET alert_error = NULL WHERE id = ?").run(tenant.id);
     console.log(`[${tenant.id}] mensaje del número de alertas ${m.from}: ventana de 24 h abierta para recibir alertas`);
     return;
   }
-  const profileName = value.contacts?.find((c: any) => c.wa_id === m.from)?.profile?.name;
-  const contact = contacts.upsert(tenant.id, m.from, profileName);
+  const who = value.contacts?.find((c: any) => (m.from && c.wa_id === m.from) || (m.from_user_id && c.user_id === m.from_user_id))?.profile;
+  const profileName = who?.name || who?.username || m.username || undefined;
+  // Si antes llegó solo con su @usuario y ahora llega con su número, se une al mismo chat
+  if (m.from && m.from_user_id) {
+    db.prepare("UPDATE contacts SET wa_id = ? WHERE tenant_id = ? AND wa_id = ? AND NOT EXISTS (SELECT 1 FROM contacts x WHERE x.tenant_id = ? AND x.wa_id = ?)")
+      .run(String(m.from), tenant.id, String(m.from_user_id), tenant.id, String(m.from));
+  }
+  const contact = contacts.upsert(tenant.id, from, profileName);
   if (m.type === "reaction" || m.type === "unsupported") return;
 
   const described = describeInbound(m);
@@ -183,6 +201,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   // Opt-out / opt-in: obligatorio para no recibir reportes ni bloqueos
   if (m.type === "text" && OPT_OUT.test(text)) {
     contacts.update(contact.id, { opted_out_at: new Date().toISOString() });
+    noAutoReply.add(m.id);
     const reply = `Listo, no te enviaremos más mensajes promocionales de ${tenant.name}. Si nos escribes, con gusto te atendemos. Para volver a recibirlos escribe ALTA.`;
     const ids = await wa.sendText(tenant, contact.wa_id, reply);
     messages.insert({ tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "system", type: "text", body: reply, wa_message_id: ids[0] ?? null });
@@ -196,6 +215,7 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   // para no contestar horas tarde ni escribirle a quien ya atendió el equipo.
   const sentAt = Number(m.timestamp) * 1000;
   if (sentAt && Date.now() - sentAt > STALE_MINUTES * 60_000) {
+    noAutoReply.add(m.id);
     console.log(`[${tenant.id}] mensaje de ${contact.wa_id} con ${Math.round((Date.now() - sentAt) / 60_000)} min de atraso: se guarda sin responder`);
     return;
   }
@@ -239,7 +259,7 @@ function isAutomaticEcho(contactId: number): boolean {
  * como respuesta humana y se pausa el asistente en esa conversación para no responder encima.
  */
 function handleEcho(tenant: Tenant, m: any): void {
-  const to = String(m.to ?? m.recipient_id ?? "");
+  const to = String(m.to ?? m.recipient_id ?? m.to_user_id ?? "");
   if (!to) return;
   const contact = contacts.upsert(tenant.id, to);
   const { text, media } = describeInbound(m);
@@ -382,7 +402,7 @@ export async function processWebhook(body: any): Promise<void> {
       for (const st of value.statuses ?? []) {
         messages.updateStatus(st.id, st.status);
         if (st.pricing) recordPricing(st.id, st.pricing);
-        if (st.status === "failed") console.warn(`[${tenant.id}] envío fallido a ${st.recipient_id}:`, JSON.stringify(st.errors));
+        if (st.status === "failed") console.warn(`[${tenant.id}] envío fallido a ${st.recipient_id ?? st.recipient_user_id}:`, JSON.stringify(st.errors));
       }
       for (const m of value.messages ?? []) {
         try {
@@ -413,7 +433,9 @@ export async function flushPending(maxMs = 20_000): Promise<void> {
  * el asistente le responde ahora. Respeta chats en manos del equipo y la opción de solo conversaciones nuevas.
  */
 export const RECOVER_MINUTES = Number(process.env.RECOVER_MINUTES ?? 20);
-export function recoverPending(): number {
+/** Mensajes que a propósito no se responden (atrasados, BAJA): el barrido no los toma. */
+const noAutoReply = new Set<string>();
+export function recoverPending(minAgeMinutes = 0): number {
   const rows = db.prepare(
     `SELECT c.id, c.tenant_id FROM contacts c JOIN tenants t ON t.id = c.tenant_id
      WHERE t.active = 1 AND c.bot_paused = 0 AND EXISTS (SELECT 1 FROM messages m WHERE m.contact_id = c.id AND m.direction = 'in' AND m.created_at >= datetime('now', ?))`,
@@ -424,15 +446,28 @@ export function recoverPending(): number {
     const tenant = tenants.get(tenant_id), contact = contacts.get(id);
     if (!tenant || !contact || isOldConversation(tenant, contact)) continue;
     const last = pendingInbound(id);
-    if (!last || last.hours * 60 > RECOVER_MINUTES) continue;
+    if (!last || last.hours * 60 > RECOVER_MINUTES || last.hours * 60 < minAgeMinutes) continue;
+    if (last.wa_message_id && noAutoReply.has(last.wa_message_id)) continue;
     n++;
     void serial(id, async () => {
       const c = contacts.get(id)!;
       if (c.bot_paused || !pendingInbound(id)) return; // lo tomó una persona o ya se respondió
       if (await skipByScope(tenant, c)) return;
-      if (await replyWithAgent(tenant, c, [])) console.log(`[${tenant.id}] respondido tras reinicio: ${c.wa_id}`);
+      if (await replyWithAgent(tenant, c, [])) console.log(`[${tenant.id}] respondido ${minAgeMinutes ? "por la revisión automática" : "tras reinicio"}: ${c.wa_id}`);
     });
   }
-  if (n) console.log(`[arranque] ${n} cliente(s) esperaban respuesta tras el reinicio: el asistente les responde`);
+  if (n) console.log(minAgeMinutes ? `[revisión] ${n} cliente(s) seguían sin respuesta: el asistente les responde` : `[arranque] ${n} cliente(s) esperaban respuesta tras el reinicio: el asistente les responde`);
   return n;
+}
+
+/**
+ * Red de seguridad: cada pocos minutos busca clientes que escribieron y siguen sin respuesta (la IA falló, se agotó
+ * el cupo un momento, se cayó la conexión…) y el asistente les responde. Respeta chats en manos del equipo.
+ */
+export const SWEEP_MINUTES = Number(process.env.SWEEP_MINUTES ?? 3);
+export function startSweep(): NodeJS.Timeout | null {
+  if (SWEEP_MINUTES <= 0) return null;
+  const t = setInterval(() => { try { recoverPending(Math.max(2, SWEEP_MINUTES)); } catch (e) { console.error("[revisión] error:", e); } }, SWEEP_MINUTES * 60_000);
+  t.unref?.();
+  return t;
 }

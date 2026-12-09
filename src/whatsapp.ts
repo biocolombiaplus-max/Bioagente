@@ -56,7 +56,12 @@ async function graphFetch(tenant: Tenant, path: string, init: RequestInit = {}, 
   throw new WhatsAppError(res.status, body);
 }
 
+/** ¿Es un ID de usuario de WhatsApp (BSUID, p. ej. "CO.1349…") en lugar de un número de teléfono? */
+export const isBsuid = (id: string) => /^[A-Z]{2}\.[\w.]+$/.test(String(id ?? ""));
+
 function post(tenant: Tenant, payload: Record<string, unknown>) {
+  // Clientes con nombre de usuario (@…): Meta no comparte su número; se les escribe con "recipient" (su BSUID)
+  if (typeof payload.to === "string" && isBsuid(payload.to)) { payload = { ...payload, recipient: payload.to }; delete payload.to; }
   return graphFetch(tenant, `/${tenant.phone_number_id}/messages`, {
     method: "POST",
     body: JSON.stringify({ messaging_product: "whatsapp", ...payload }),
