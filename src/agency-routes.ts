@@ -272,7 +272,7 @@ agency.put("/site", (req, res) => {
   const body = req.body ?? {};
   const allowed: (keyof SiteSettings)[] = [
     "agency_name", "agency_legal_name", "agency_nit", "agency_city", "agency_whatsapp", "agency_email",
-    "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live", "sector_images", "section_images", "lab_images", "lab_gallery", "lab_video", "lab_offer", "lab_offer_until", "lab_offer_slots", "meta_pixel_id", "commission_sale", "commission_renewal", "cost_platform", "cost_meta_rate_co", "cost_meta_rate_intl", "cost_meta_free", "cost_meta_rate_marketing",
+    "payment_instructions", "payment_co", "payment_ve", "payment_ec", "payment_mx", "hero_title", "hero_subtitle", "hero_image", "logos", "gallery", "testimonials", "plans", "demo_live", "sector_images", "section_images", "lab_images", "lab_gallery", "lab_video", "lab_offer", "lab_offer_until", "lab_offer_slots", "meta_pixel_id", "lab_demo_live", "commission_sale", "commission_renewal", "cost_platform", "cost_meta_rate_co", "cost_meta_rate_intl", "cost_meta_free", "cost_meta_rate_marketing",
   ];
   const patch: Partial<SiteSettings> = {};
   for (const k of allowed) if (body[k] !== undefined) (patch as any)[k] = body[k];
@@ -294,6 +294,7 @@ agency.put("/site", (req, res) => {
   }
   if (patch.lab_gallery !== undefined) patch.lab_gallery = (Array.isArray(patch.lab_gallery) ? patch.lab_gallery : []).filter(okImg).slice(0, 24);
   if (patch.lab_offer !== undefined) patch.lab_offer = String(patch.lab_offer || "").slice(0, 300);
+  if (patch.lab_demo_live !== undefined) patch.lab_demo_live = !!patch.lab_demo_live;
   if (patch.meta_pixel_id !== undefined) {
     const id = String(patch.meta_pixel_id || "").replace(/\s/g, "");
     if (id && !/^\d{10,20}$/.test(id)) return res.status(400).json({ error: "El ID del Píxel son solo números (10 a 20 dígitos)" });

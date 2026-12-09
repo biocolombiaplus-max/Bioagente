@@ -46,7 +46,7 @@ export default async function handler(req: any, res: any) {
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body ?? {};
   try {
-    const reply = await demoReply(String(body.sector ?? ""), body.messages, process.env.AGENCY_NAME || "BioMarketing");
+    const reply = await demoReply(String(body.sector ?? ""), body.messages, process.env.AGENCY_NAME || "BioMarketing", typeof body.country === "string" ? body.country.slice(0, 20) : undefined);
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).json({ reply });
   } catch (e) {

@@ -41,6 +41,7 @@ export interface SiteSettings {
   lab_offer: string;                   // texto de la oferta (gatillo de urgencia)
   lab_offer_until: string;             // AAAA-MM-DD: hasta qué día va la oferta (vacío = sin cuenta regresiva)
   lab_offer_slots: number;             // cupos de la oferta (0 = no mostrar)
+  lab_demo_live: boolean;              // demo con IA en /laboratorio (el visitante le escribe a "Sofi")
   meta_pixel_id: string;               // ID del Píxel de Meta para las landings (vacío = usa META_PIXEL_ID)
   plans: Plan[];
   demo_live: boolean;
@@ -80,6 +81,7 @@ export const DEFAULT_SITE: SiteSettings = {
   lab_offer: "Precio único de lanzamiento para los primeros laboratorios que se suscriban hoy.",
   lab_offer_until: "",
   lab_offer_slots: 2,
+  lab_demo_live: true,
   meta_pixel_id: "",
   plans: [
     {

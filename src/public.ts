@@ -69,6 +69,7 @@ publicRoutes.get("/api/public/site", (_req, res) => {
     lab_offer: s.lab_offer ?? "",
     lab_offer_until: s.lab_offer_until ?? "",
     lab_offer_slots: s.lab_offer_slots ?? 0,
+    lab_demo_live: s.lab_demo_live !== false && !!process.env.GEMINI_API_KEY,
     demo_live: s.demo_live && !!process.env.GEMINI_API_KEY,
     sectors: publicSectors(),
   });
@@ -97,8 +98,10 @@ publicRoutes.post("/api/public/lead", json, (req, res) => {
 /** Demo en vivo: el visitante le escribe al agente del sector que eligió. */
 publicRoutes.post("/api/public/demo", json, async (req, res) => {
   const s = site.get();
-  if (!s.demo_live || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "Demo en vivo no disponible" });
-  const sector = SECTORS.find((x) => x.id === req.body?.sector);
+  const isLab = req.body?.sector === "laboratorio";
+  const enabled = isLab ? s.lab_demo_live !== false : s.demo_live;
+  if (!enabled || !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "Demo en vivo no disponible" });
+  const sector = isLab ? { id: "laboratorio" } : SECTORS.find((x) => x.id === req.body?.sector);
   const history = Array.isArray(req.body?.messages) ? req.body.messages.slice(-10) : [];
   if (!sector || !history.length) return res.status(400).json({ error: "Solicitud inválida" });
 
@@ -110,7 +113,7 @@ publicRoutes.post("/api/public/demo", json, async (req, res) => {
   demoCount++;
 
   try {
-    res.json({ reply: await demoReply(sector.id, history, s.agency_name) });
+    res.json({ reply: await demoReply(sector.id, history, s.agency_name, typeof req.body?.country === "string" ? req.body.country.slice(0, 20) : undefined) });
   } catch (e) {
     console.warn("[demo] error:", (e as Error).message);
     res.status(503).json({ error: "La demo está muy solicitada en este momento, intenta de nuevo." });

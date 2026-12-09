@@ -772,6 +772,23 @@ test("landing de laboratorios: página, oferta y fotos desde el panel", async ()
   assert.match(await (await fetch(base + "/lab")).text(), /\/uploads\/lab\.png/);
 });
 
+test("demo en vivo de laboratorio: sección, interruptor del panel y validación", async () => {
+  const html = await (await fetch(base + "/laboratorio")).text();
+  assert.match(html, /id="demo"/); assert.match(html, /application\/ld\+json/); assert.match(html, /FAQPage/);
+  assert.equal((await (await fetch(base + "/api/public/site")).json()).lab_demo_live, true);
+  const ask = (body: object) => fetch(base + "/api/public/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await ask({ sector: "laboratorio", messages: [] })).status, 400);
+  const before = geminiCalls.length;
+  const ok = await ask({ sector: "laboratorio", country: "VE", messages: [{ from: "user", text: "¿Cuánto vale el hemograma?" }] });
+  assert.equal(ok.status, 200); assert.ok((await ok.json()).reply);
+  const sys = JSON.stringify(geminiCalls.slice(before).at(-1)?.body.systemInstruction);
+  assert.match(sys, /Laboratorio Vida/); assert.match(sys, /DÓLARES/); assert.match(sys, /Nunca diagnostiques/);
+  await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ lab_demo_live: false }) });
+  assert.equal((await ask({ sector: "laboratorio", messages: [{ from: "user", text: "hola" }] })).status, 503);
+  assert.equal((await (await fetch(base + "/api/public/site")).json()).lab_demo_live, false);
+  await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ lab_demo_live: true }) });
+});
+
 test("píxel de Meta en las landings: se pone desde el panel y se valida", async () => {
   assert.doesNotMatch(await (await fetch(base + "/laboratorio")).text(), /fbq\('init'/, "sin ID no se carga el píxel");
   assert.equal((await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ meta_pixel_id: "abc<script>" }) })).status, 400);
