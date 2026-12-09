@@ -568,13 +568,21 @@ let SITE = { agency_whatsapp: "573505457420", plans: [], lab_images: {}, lab_gal
 
 // ---------- Medición (Píxel de Meta, si está instalado) ----------
 const cookie = (n) => (document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")) || [])[1];
-function track(ev, data) {
+function fbcValue() {
+  const c = cookie("_fbc"); if (c) return c;
+  const id = new URLSearchParams(location.search).get("fbclid");
+  return id ? `fb.1.${Date.now()}.${id}` : undefined;
+}
+function track(ev, data, extra) {
   if (!window.fbq) return;
   const eventID = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, "");
   try { fbq("track", ev, data || {}, { eventID }); } catch {}
-  try { fetch("/api/capi", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event_name: ev, event_id: eventID, url: location.href, fbp: cookie("_fbp"), custom: data || {} }) }).catch(() => {}); } catch {}
+  try { fetch("/api/capi", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event_name: ev, event_id: eventID, url: location.href, fbp: cookie("_fbp"), fbc: fbcValue(), custom: data || {}, ...(extra || {}) }) }).catch(() => {}); } catch {}
 }
 document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="https://wa.me/"]'); if (a) track("Contact", { content_name: "whatsapp_laboratorio", content_category: a.dataset.sec || "general" }); });
+// "ViewContent" cuando ven los planes: sirve para remarketing (vieron precios y no escribieron)
+let plansSeen = false;
+if ("IntersectionObserver" in window) addEventListener("DOMContentLoaded", () => { const el = document.getElementById("planes"); if (el) new IntersectionObserver(([en], ob) => { if (en.isIntersecting && !plansSeen) { plansSeen = true; ob.disconnect(); track("ViewContent", { content_name: "planes_laboratorio", content_category: "laboratorio" }); } }, { threshold: .3 }).observe(el); });
 
 // ---------- Enlaces de WhatsApp ----------
 function waHref(msg) { const n = String(SITE.agency_whatsapp || "").replace(/\D/g, ""); return n ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : "#contacto"; }
@@ -721,7 +729,7 @@ $("#leadForm").onsubmit = async (e) => {
     const r = await fetch(API + "/api/public/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, sector: "laboratorio", message: "Landing de laboratorios" }) });
     ok = r.ok; if (!ok) { const j = await r.json().catch(() => ({})); $("#formMsg").textContent = "⚠️ " + (j.error || "No se pudo enviar. Escríbenos por WhatsApp."); $("#formMsg").hidden = false; }
   } catch {}
-  if (ok) { track("Lead", { content_name: "laboratorio" }); $("#formMsg").textContent = "✅ ¡Listo! Te escribiremos por WhatsApp muy pronto. Si quieres, escríbenos ya 👇"; $("#formMsg").hidden = false; f.reset(); }
+  if (ok) { track("Lead", { content_name: "laboratorio", content_category: "laboratorio" }, { phone: data.phone, first_name: data.name, country: data.country }); $("#formMsg").textContent = "✅ ¡Listo! Te escribiremos por WhatsApp muy pronto. Si quieres, escríbenos ya 👇"; $("#formMsg").hidden = false; f.reset(); }
   else if (STANDALONE) location.href = waHref(msgTxt);
   btn.disabled = false; btn.textContent = "Quiero que me contacten";
 };

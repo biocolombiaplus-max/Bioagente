@@ -5,6 +5,7 @@
  * Variables: META_PIXEL_ID, META_CAPI_TOKEN y (opcional, solo para pruebas) META_TEST_EVENT_CODE.
  */
 import crypto from "node:crypto";
+import { pixelId } from "./pixel.js";
 
 const ALLOWED_EVENTS = new Set(["PageView", "ViewContent", "Contact", "Lead", "InitiateCheckout", "PruebaDemo", "Pais"]);
 const sha = (v: string) => crypto.createHash("sha256").update(v.trim().toLowerCase()).digest("hex");
@@ -34,7 +35,7 @@ export interface CapiInput {
 }
 
 export function capiEnabled(): boolean {
-  return !!(process.env.META_PIXEL_ID && process.env.META_CAPI_TOKEN);
+  return !!(pixelId() && process.env.META_CAPI_TOKEN);
 }
 
 export async function sendCapiEvent(e: CapiInput): Promise<{ ok: boolean; status: number; body?: unknown }> {
@@ -71,7 +72,7 @@ export async function sendCapiEvent(e: CapiInput): Promise<{ ok: boolean; status
   };
   const version = process.env.GRAPH_API_VERSION ?? "v23.0";
   const res = await fetch(
-    `https://graph.facebook.com/${version}/${process.env.META_PIXEL_ID}/events?access_token=${encodeURIComponent(process.env.META_CAPI_TOKEN!)}`,
+    `https://graph.facebook.com/${version}/${pixelId()}/events?access_token=${encodeURIComponent(process.env.META_CAPI_TOKEN!)}`,
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) },
   );
   return { ok: res.ok, status: res.status, body: await res.json().catch(() => undefined) };

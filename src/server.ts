@@ -14,6 +14,7 @@ import { config } from "./config.js";
 import { verifyMetaSignature } from "./crypto.js";
 import { flushPending, processWebhook, recoverPending, startSweep } from "./webhook.js";
 import { kapsoPublic, verifyKapsoSignature } from "./kapso-routes.js";
+import { withPixel } from "./pixel.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -72,13 +73,13 @@ app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d" }));
 app.use("/assets", express.static(path.join(pub, "assets"), { maxAge: "1h" }));
 const landingHtml = () =>
   fs.readFileSync(path.join(pub, "landing.html"), "utf8").replaceAll("__SITE_URL__", config.publicUrl.replace(/\/+$/, ""));
-app.get("/", (_req, res) => res.type("html").send(landingHtml()));
+app.get("/", (_req, res) => res.type("html").send(withPixel(landingHtml())));
 // Landing para laboratorios clínicos (el enlace que se envía a los dueños de laboratorio)
 app.get(["/laboratorio", "/laboratorios", "/lab"], (_req, res) => {
   const base = config.publicUrl.replace(/\/+$/, "");
   const hero = site.get().lab_images?.hero;
   const og = hero && hero.startsWith("/uploads/") ? base + hero : base + "/assets/lab/og.jpg";
-  res.type("html").send(fs.readFileSync(path.join(pub, "laboratorio.html"), "utf8").replaceAll("__SITE_URL__", base).replaceAll("__OG_IMAGE__", og));
+  res.type("html").send(withPixel(fs.readFileSync(path.join(pub, "laboratorio.html"), "utf8").replaceAll("__SITE_URL__", base).replaceAll("__OG_IMAGE__", og)));
 });
 
 // 5) Cobros: suspende agentes con pago vencido (al arrancar y cada hora)

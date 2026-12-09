@@ -772,6 +772,18 @@ test("landing de laboratorios: página, oferta y fotos desde el panel", async ()
   assert.match(await (await fetch(base + "/lab")).text(), /\/uploads\/lab\.png/);
 });
 
+test("píxel de Meta en las landings: se pone desde el panel y se valida", async () => {
+  assert.doesNotMatch(await (await fetch(base + "/laboratorio")).text(), /fbq\('init'/, "sin ID no se carga el píxel");
+  assert.equal((await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ meta_pixel_id: "abc<script>" }) })).status, 400);
+  await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ meta_pixel_id: "1465788748818366" }) });
+  for (const u of ["/laboratorio", "/"]) {
+    const html = await (await fetch(base + u)).text();
+    assert.match(html, /fbq\('init','1465788748818366'\);fbq\('track','PageView'\)/, u);
+    assert.doesNotMatch(html, /<!--META_PIXEL-->/);
+  }
+  await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ meta_pixel_id: "" }) });
+});
+
 test("propuesta según el país: método de pago predeterminado, moneda y documento", async () => {
   await adminFetch("/agency/site", { method: "PUT", body: JSON.stringify({ payment_instructions: "Transferencia o Nequi a nombre de la agencia.", payment_mx: "", payment_ec: "", payment_ve: "" }) });
   const mk = async (phone: string, extra: object = {}) => (await (await adminFetch("/agency/proposals", { method: "POST", body: JSON.stringify({ company: "País " + phone, phone, plan: "Pro", ...extra }) })).json());

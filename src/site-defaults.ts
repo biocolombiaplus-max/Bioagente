@@ -41,6 +41,7 @@ export interface SiteSettings {
   lab_offer: string;                   // texto de la oferta (gatillo de urgencia)
   lab_offer_until: string;             // AAAA-MM-DD: hasta qué día va la oferta (vacío = sin cuenta regresiva)
   lab_offer_slots: number;             // cupos de la oferta (0 = no mostrar)
+  meta_pixel_id: string;               // ID del Píxel de Meta para las landings (vacío = usa META_PIXEL_ID)
   plans: Plan[];
   demo_live: boolean;
   commission_sale: number;    // COP por venta cerrada (primer pago del cliente)
@@ -79,6 +80,7 @@ export const DEFAULT_SITE: SiteSettings = {
   lab_offer: "Precio único de lanzamiento para los primeros laboratorios que se suscriban hoy.",
   lab_offer_until: "",
   lab_offer_slots: 2,
+  meta_pixel_id: "",
   plans: [
     {
       name: "Esencial", price: 80000, setup: 150000, price_usd: 25, setup_usd: 45, conversations: 300, tagline: "Para empezar a automatizar", highlight: false,
