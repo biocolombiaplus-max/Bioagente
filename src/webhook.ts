@@ -294,15 +294,17 @@ function detectLead(t: Tenant, c: Contact, text: string) {
 export function isOldConversation(t: Tenant, c: Contact): boolean {
   const b = t as BehaviorTenant, x = contacts.get(c.id) as ScopeContact ?? (c as ScopeContact);
   if (b.reply_scope === "ads") return !x.from_ad;
-  if (b.reply_scope === "leads" && !x.from_ad && !x.lead_source) return true; // no llegó desde redes/anuncios ni pidió información
   if (b.reply_scope !== "new" && b.reply_scope !== "leads") return false;
+  // Quien toca el botón de WhatsApp de un anuncio pagado siempre se atiende, aunque haya escrito antes al negocio
+  if (x.from_ad) return false;
+  if (b.reply_scope === "leads" && !x.lead_source) return true; // no llegó desde redes/anuncios ni pidió información
   return !!x.known_before || (!!b.new_since && c.created_at < b.new_since);
 }
 /** Igual, pero si el contacto parece nuevo consulta una vez su historial en Kapso (clientes de antes de conectar). */
 export async function skipByScope(t: Tenant, c: Contact): Promise<boolean> {
   if (isOldConversation(t, c)) return true;
   const b = t as BehaviorTenant, x = (contacts.get(c.id) ?? c) as ScopeContact;
-  if ((b.reply_scope !== "new" && b.reply_scope !== "leads") || x.known_checked || !b.new_since) return false;
+  if ((b.reply_scope !== "new" && b.reply_scope !== "leads") || x.from_ad || x.known_checked || !b.new_since) return false;
   const old = await hadConversationBefore(t, c.wa_id, new Date(b.new_since.replace(" ", "T") + "Z").toISOString());
   db.prepare("UPDATE contacts SET known_checked = 1, known_before = ? WHERE id = ?").run(old ? 1 : 0, c.id);
   if (old) console.log(`[${t.id}] ${c.wa_id} ya conversaba con el negocio (historial de Kapso): lo atiende el equipo`);

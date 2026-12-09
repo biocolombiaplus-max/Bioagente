@@ -60,6 +60,8 @@ Reglas:
 - Cálido y sin presión. No digas "no me respondiste", no reclames, no uses mayúsculas ni varios signos de exclamación. No saludes de nuevo como si fuera la primera vez.
 - Máximo 2 líneas. No inventes precios, promociones ni datos.`;
 
+const EMPTY_RETRY_NOTE = "[Indicación del sistema: el cliente está esperando. Escríbele ahora una respuesta corta y útil en texto, siguiendo tus instrucciones (por ejemplo, saluda y haz la pregunta clave o comparte el catálogo si lo pide).]";
+
 export async function runAgent(tenant: Tenant, contact: Contact, attachments: Attachment[] = [], opts: { resume?: boolean; newLead?: string; followupMinutes?: number } = {}): Promise<AgentResult> {
   const history = buildHistory(contact.id);
   if (opts.followupMinutes && history.length) {
@@ -79,15 +81,25 @@ export async function runAgent(tenant: Tenant, contact: Contact, attachments: At
   if (!provider) throw new Error(`Proveedor de IA desconocido: ${providerName}`);
 
   const state: TurnState = { tenant, contact, sentInteractive: false, handedOff: false };
-  const reply = await provider({
+  const ask = (h: ChatTurn[]) => provider({
     tenant,
     contact,
     system: buildSystemPrompt(tenant, tenantCountry(tenant.id)),
     turnContext: buildTurnContext(contact, tenant),
-    history,
+    history: h,
     attachments,
     state,
   });
+  let reply = await ask(history);
+  // A veces el modelo solo "piensa" o usa herramientas y no escribe nada: el cliente quedaría sin respuesta.
+  // Se le pide una vez más que responda; si tampoco, se avisa al equipo (el error lo registra replyWithAgent).
+  if (!reply && !state.sentInteractive && !state.handedOff) {
+    console.warn(`[${tenant.id}] la IA no escribió respuesta para ${contact.wa_id}: se reintenta`);
+    const retry = history.map((t) => ({ ...t }));
+    retry[retry.length - 1].text += "\n\n" + EMPTY_RETRY_NOTE;
+    reply = await ask(retry);
+    if (!reply && !state.sentInteractive && !state.handedOff) throw new Error("La IA no generó una respuesta para este mensaje");
+  }
   // Si ya se enviaron botones (con su texto), no se manda otro mensaje aparte: cada mensaje enviado cuenta para el cobro de Meta
   return { reply: state.sentInteractive ? null : reply, handedOff: state.handedOff, labeled: state.labeled, sentText: state.sentText };
 }

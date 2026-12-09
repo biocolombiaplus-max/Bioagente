@@ -60,6 +60,10 @@ function startMock(): Promise<number> {
           : [{ functionCall: { id: "fc_l", name: "etiquetar_conversacion", args: { etiqueta: "disponibilidad", detalle: "Confirmar tenis negros talla 40" } }, thoughtSignature: "c2ln" }];
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
       }
+      if (convo.includes("prueba sin texto")) {
+        const parts = convo.includes("el cliente está esperando") ? [{ text: "¡Hola! Claro, te comparto el catálogo 👟" }] : [{ text: "Pensando qué responder…", thought: true }];
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
+      }
       if (convo.includes("sandalia dorada")) {
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "¡Qué linda elección! En un momento una de nuestras asesoras te confirma si queda en tu talla ✨" }] }, finishReason: "STOP" }] }));
       }
@@ -789,4 +793,22 @@ test("propuesta según el país: método de pago predeterminado, moneda y docume
   assert.match(await page(mx), /pagos@agencia\.test/);
   const site = await (await adminFetch("/agency/site")).json();
   assert.match(site.payment_defaults.VE, /Binance/);
+});
+
+test("nunca deja sin respuesta: anuncio de un cliente antiguo y IA que no escribe en el primer intento", async () => {
+  const send = (b: string) => fetch(base + "/webhook/kapso", { method: "POST", body: b, headers: { "x-webhook-signature": crypto.createHmac("sha256", crypto.createHmac("sha256", "a".repeat(64)).update("kapso-webhook").digest("hex")).update(b).digest("hex") } });
+  const repliedTo = (n: string, from: number) => graphCalls.slice(from).some((c) => c.body?.to === n && c.body.type === "text");
+  // Con "solo nuevas", alguien que ya conversaba (según Kapso) pero toca el botón de un anuncio SÍ se atiende
+  await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "new" }) });
+  let from = graphCalls.length;
+  await send(JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "777" }, contacts: [{ wa_id: "573160000009", profile: { name: "Antigua" } }],
+    messages: [{ id: "wamid.ad-old", from: "573160000009", type: "text", text: { body: "¡Hola! Quiero más información" }, referral: { source_type: "ad", headline: "Hamsashoes" } }] } }] }] }));
+  await wait(1500);
+  assert.equal(repliedTo("573160000009", from), true, "llegó por un anuncio pagado: se responde");
+  await adminFetch("/tenants/spa-kapso/behavior", { method: "PUT", body: JSON.stringify({ reply_scope: "all" }) });
+  // La IA solo "pensó" y no escribió: se reintenta y el cliente recibe respuesta
+  from = graphCalls.length;
+  await send(inbound("wamid.vacio", "prueba sin texto: me regalan catálogo", "777", "573160000077"));
+  await wait(1800);
+  assert.ok(graphCalls.slice(from).some((c) => c.body?.to === "573160000077" && /catálogo/.test(c.body?.text?.body ?? "")), "responde tras el reintento");
 });
