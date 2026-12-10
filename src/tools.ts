@@ -3,6 +3,7 @@ import { appointments, contacts, handoffs, messages, type Contact, type Tenant }
 import { notifyTeam } from "./notify.js";
 import { wa } from "./whatsapp.js";
 import { addLabel } from "./labels.js";
+import { products } from "./catalog.js";
 
 // ---------- Herramientas ----------
 const schemas = {
@@ -22,6 +23,7 @@ const schemas = {
   registrar_consentimiento: z.object({ acepta: z.boolean() }),
   transferir_a_humano: z.object({ motivo: z.string().min(2), urgente: z.boolean() }),
   enviar_botones: z.object({ texto: z.string().min(1), opciones: z.array(z.string().min(1)).min(2).max(3) }),
+  enviar_producto: z.object({ referencias: z.array(z.string().min(1)).min(1).max(4) }),
   etiquetar_conversacion: z.object({ etiqueta: z.enum(["disponibilidad", "asesora", "duda_pedido", "pedido"]), detalle: z.string().min(2) }),
 };
 type ToolName = keyof typeof schemas;
@@ -105,6 +107,19 @@ export const tools: ToolDef[] = [
     },
   },
   {
+    name: "enviar_producto",
+    description:
+      "Envía al cliente la FOTO de 1 a 4 productos del catálogo del negocio, cada una con su nombre, precio y enlace. Usa las referencias (ref) de la sección 'Catálogo de productos'. Úsala cuando pregunten por un producto, pidan fotos, el catálogo o precios. Si el negocio no tiene catálogo, no la uses.",
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        referencias: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 4, description: "Referencias (ref) de los productos, o su nombre exacto si no tienen referencia" },
+      },
+      required: ["referencias"],
+    },
+  },
+  {
     name: "etiquetar_conversacion",
     description:
       "Marca el chat para que una persona del equipo lo atienda (NO pausa el bot). Úsala SIEMPRE que: (disponibilidad) digas que vas a consultar o verificar talla, modelo, color, referencia o existencias; (asesora) digas que una asesora o alguien del equipo le confirma, le escribe o lo contacta; (duda_pedido) el cliente quiere comprar pero tiene una duda que no puedes resolver con la información que tienes; (pedido) el cliente confirma su pedido o compra (dice que lo quiere, envía datos de envío, pide cómo pagar, envía el comprobante de pago o manda fotos de los modelos que eligió para comprar).",
@@ -127,6 +142,28 @@ export interface TurnState {
   handedOff: boolean;
   labeled?: boolean;
   sentText?: string;
+  /** Modo prueba (app del negocio → "Probar mi asistente"): no envía nada ni guarda datos. */
+  dryRun?: boolean;
+  preview?: { products: { name: string; price: string; image_url: string; url: string; retailer_id: string }[]; buttons?: string[]; events: string[] };
+}
+
+function dryRunTool(name: ToolName, data: any, s: TurnState): string {
+  const pv = (s.preview ??= { products: [], events: [] });
+  switch (name) {
+    case "enviar_producto": {
+      const found = (data.referencias as string[]).map((r) => products.find(s.tenant.id, r)).filter((p): p is NonNullable<typeof p> => !!p);
+      for (const p of found) pv.products.push({ name: p.name, price: p.price, image_url: p.image_url, url: p.url, retailer_id: p.retailer_id });
+      return found.length ? `Fotos enviadas: ${found.map((p) => p.name).join(", ")}. Escribe ahora una frase corta que avance la venta.` : "No se encontraron esas referencias en el catálogo. No inventes: ofrece confirmarlo con el equipo.";
+    }
+    case "enviar_botones":
+      pv.buttons = data.opciones; s.sentInteractive = true; s.sentText = data.texto;
+      return "Botones enviados. No repitas el texto.";
+    case "transferir_a_humano": s.handedOff = true; pv.events.push(`🙋 Pasaría el chat a una persona del equipo (${data.motivo})`); return "Transferido. Despídete brevemente indicando que un asesor escribirá pronto.";
+    case "solicitar_cita": pv.events.push(`📅 Registraría una solicitud de cita: ${data.servicio}${data.fecha_preferida ? " · " + data.fecha_preferida : ""}`); return "Solicitud #0 registrada (prueba). El equipo la confirmará por este medio.";
+    case "etiquetar_conversacion": pv.events.push(`🏷️ Marcaría el chat como «${data.etiqueta}»: ${data.detalle}`); return "Chat marcado para el equipo. Sigue atendiendo con normalidad.";
+    case "guardar_datos_contacto": pv.events.push("📝 Guardaría los datos del cliente"); return "Datos guardados.";
+    case "registrar_consentimiento": pv.events.push(data.acepta ? "✅ Registraría la autorización de datos" : "⛔ El cliente no aceptó el tratamiento de datos"); return data.acepta ? "Consentimiento registrado." : "La persona no aceptó.";
+  }
 }
 
 export async function runTool(name: string, input: unknown, s: TurnState): Promise<string> {
@@ -134,6 +171,7 @@ export async function runTool(name: string, input: unknown, s: TurnState): Promi
   const parsed = schemas[name as ToolName].safeParse(input);
   if (!parsed.success) throw new Error(`Entrada inválida: ${parsed.error.message}`);
   const data = parsed.data as any;
+  if (s.dryRun) return dryRunTool(name as ToolName, data, s);
   const { tenant, contact } = s;
 
   switch (name as ToolName) {
@@ -186,6 +224,28 @@ export async function runTool(name: string, input: unknown, s: TurnState): Promi
       s.sentInteractive = true;
       s.sentText = data.texto;
       return "Botones enviados. No repitas el texto.";
+    }
+    case "enviar_producto": {
+      const sent: string[] = [], missing: string[] = [], noPhoto: string[] = [];
+      for (const ref of data.referencias as string[]) {
+        const p = products.find(tenant.id, ref);
+        if (!p) { missing.push(ref); continue; }
+        const caption = [`*${p.name}*`, p.price, p.available ? "" : "_Agotado por ahora_", p.url].filter(Boolean).join("\n");
+        if (!p.image_url) { noPhoto.push(p.name); continue; }
+        try {
+          const waId = await wa.sendImage(tenant, contact.wa_id, p.image_url, caption);
+          messages.insert({ tenant_id: tenant.id, contact_id: contact.id, direction: "out", sender: "bot", type: "image", body: `🛍️ ${caption.replace(/\*/g, "")}`, wa_message_id: waId });
+          sent.push(p.name);
+        } catch (e) {
+          console.warn(`[${tenant.id}] no se pudo enviar la foto de ${p.retailer_id}:`, (e as Error).message);
+          noPhoto.push(p.name);
+        }
+      }
+      return [
+        sent.length ? `Fotos enviadas: ${sent.join(", ")}. Escribe ahora UNA frase corta que avance la venta (no repitas nombre ni precio).` : "",
+        noPhoto.length ? `Sin foto disponible para: ${noPhoto.join(", ")}: descríbelos tú con nombre y precio del catálogo.` : "",
+        missing.length ? `No están en el catálogo: ${missing.join(", ")}. No inventes: ofrece confirmarlo con el equipo.` : "",
+      ].filter(Boolean).join(" ");
     }
     case "etiquetar_conversacion": {
       addLabel(tenant, contact, data.etiqueta, data.detalle, "ai");

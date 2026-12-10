@@ -103,3 +103,25 @@ export async function runAgent(tenant: Tenant, contact: Contact, attachments: At
   // Si ya se enviaron botones (con su texto), no se manda otro mensaje aparte: cada mensaje enviado cuenta para el cobro de Meta
   return { reply: state.sentInteractive ? null : reply, handedOff: state.handedOff, labeled: state.labeled, sentText: state.sentText };
 }
+
+/**
+ * "Probar mi asistente" (app del negocio): responde con la configuración actual SIN enviar nada por WhatsApp
+ * ni guardar datos. Las herramientas se simulan y se devuelven para mostrarlas (fotos, botones, citas…).
+ */
+export async function testAgent(tenant: Tenant, history: ChatTurn[]) {
+  const providerName = tenant.provider || config.aiProvider;
+  const provider = PROVIDERS[providerName];
+  if (!provider) throw new Error(`Proveedor de IA desconocido: ${providerName}`);
+  const contact: Contact = {
+    id: 0, tenant_id: tenant.id, wa_id: "prueba", profile_name: "Cliente de prueba", full_name: null, email: null, city: null, interest: null,
+    consent_at: null, opted_out_at: null, bot_paused: 0, last_inbound_at: new Date().toISOString(), created_at: new Date().toISOString(),
+  };
+  const state: TurnState = { tenant, contact, sentInteractive: false, handedOff: false, dryRun: true, preview: { products: [], events: [] } };
+  const reply = await provider({
+    tenant, contact,
+    system: buildSystemPrompt(tenant, tenantCountry(tenant.id)),
+    turnContext: buildTurnContext(contact, tenant),
+    history, state,
+  });
+  return { reply: state.sentInteractive ? state.sentText ?? null : reply, ...state.preview! };
+}

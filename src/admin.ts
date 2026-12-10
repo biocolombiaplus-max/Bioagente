@@ -17,6 +17,11 @@ import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.
 import { resumeChat, shouldResume } from "./webhook.js";
 import { kapsoAdmin } from "./kapso-routes.js";
 import { proposalAdmin } from "./proposals.js";
+import { z } from "zod";
+import { fetchPageText, products, syncCatalog } from "./catalog.js";
+import { tenantLinks } from "./prompt.js";
+import { sectorGroup } from "./sector-catalog.js";
+import { testAgent } from "./agent.js";
 
 export const admin = express.Router();
 admin.use(express.json({ limit: "8mb" })); // 8 MB por la subida de imágenes de la landing
@@ -197,6 +202,98 @@ admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
   if (req.body?.crm_auto !== undefined) db.prepare("UPDATE tenants SET crm_auto = ? WHERE id = ?").run(req.body.crm_auto ? 1 : 0, t.id);
   const r = db.prepare("SELECT reply_scope, new_since, mark_read, lead_keywords, followup_enabled, followup_minutes, crm_auto, consent_mode FROM tenants WHERE id = ?").get(t.id);
   res.json(r);
+});
+
+// ---------------- Entrenar al asistente (lo usa el propio negocio desde su app) ----------------
+const trainingSchema = z.object({
+  agent_name: z.string().trim().min(2, "El nombre del asistente es muy corto").max(40).optional(),
+  tone: z.string().trim().max(160).optional(),
+  business_hours: z.string().trim().max(400).optional(),
+  address: z.string().trim().max(400).optional(),
+  website: z.string().trim().max(300).optional(),
+  knowledge: z.string().max(30000, "La información es muy larga (máx. 30.000 caracteres)").optional(),
+  instructions: z.string().max(5000, "Las indicaciones son muy largas (máx. 5.000 caracteres)").optional(),
+  links: z.array(z.object({
+    label: z.string().trim().max(60),
+    url: z.string().trim().max(500).regex(/^https?:\/\/[^\s]+\.[^\s]+$/i, "Revisa los enlaces: deben empezar por https://"),
+  })).max(15, "Máximo 15 enlaces").optional(),
+});
+
+function trainingView(t: Tenant) {
+  const list = products.list(t.id);
+  return {
+    agent_name: t.agent_name, tone: t.tone, business_hours: t.business_hours, address: t.address, website: t.website,
+    knowledge: t.knowledge, instructions: t.instructions ?? "", links: tenantLinks(t), business_type: t.business_type, group: sectorGroup(t.business_type),
+    catalog: { id: t.catalog_id ?? null, synced_at: t.catalog_synced_at ?? null, count: list.length, products: list.slice(0, 400) },
+  };
+}
+
+admin.get("/tenants/:tenantId/training", loadTenant, (_req, res) => res.json(trainingView(res.locals.tenant)));
+
+admin.put("/tenants/:tenantId/training", loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const p = trainingSchema.safeParse(req.body ?? {});
+  if (!p.success) return res.status(400).json({ error: p.error.issues[0]?.message ?? "Datos inválidos" });
+  const d = p.data;
+  const sets: string[] = [], vals: unknown[] = [];
+  for (const k of ["agent_name", "tone", "business_hours", "address", "website", "knowledge", "instructions"] as const) {
+    if (d[k] !== undefined) { sets.push(`${k} = ?`); vals.push(d[k]); }
+  }
+  if (d.links !== undefined) { sets.push("links = ?"); vals.push(JSON.stringify(d.links.filter((l) => l.url))); }
+  if (sets.length) db.prepare(`UPDATE tenants SET ${sets.join(", ")} WHERE id = ?`).run(...vals, t.id);
+  res.json(trainingView(tenants.get(t.id)!));
+});
+
+admin.post("/tenants/:tenantId/training/import-url", loadTenant, async (req, res) => {
+  try { res.json(await fetchPageText(String(req.body?.url ?? ""))); }
+  catch (e) { res.status(400).json({ error: (e as Error).message }); }
+});
+
+admin.post("/tenants/:tenantId/catalog/sync", loadTenant, async (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const id = String(req.body?.catalog_id ?? "").replace(/\D/g, "");
+  try { const r = await syncCatalog(t, id || undefined); res.json({ ...r, ...trainingView(tenants.get(t.id)!).catalog }); }
+  catch (e) { res.status(400).json({ error: (e as Error).message }); }
+});
+
+const productSchema = z.object({
+  name: z.string().trim().min(2, "Escribe el nombre del producto").max(200),
+  price: z.string().trim().max(60).optional(),
+  description: z.string().trim().max(1000).optional(),
+  image_url: z.union([z.literal(""), z.string().trim().max(800).regex(/^https:\/\/\S+$/i, "La foto debe ser un enlace https:// público")]).optional(),
+  url: z.union([z.literal(""), z.string().trim().max(500).regex(/^https?:\/\/\S+$/i, "Enlace inválido")]).optional(),
+  retailer_id: z.string().trim().max(60).optional(),
+});
+
+admin.post("/tenants/:tenantId/catalog/products", loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const p = productSchema.safeParse(req.body ?? {});
+  if (!p.success) return res.status(400).json({ error: p.error.issues[0]?.message ?? "Datos inválidos" });
+  try { products.addManual(t.id, p.data); res.json(trainingView(t).catalog); }
+  catch (e) { res.status(400).json({ error: (e as Error).message }); }
+});
+
+admin.delete("/tenants/:tenantId/catalog/products/:pid", loadTenant, (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  if (!products.remove(t.id, Number(req.params.pid))) return res.status(404).json({ error: "Producto no encontrado" });
+  res.json(trainingView(t).catalog);
+});
+
+/** Chat de prueba: responde con la configuración guardada, sin enviar nada por WhatsApp. Máx. 60 por hora por negocio. */
+const testHits = new Map<string, number[]>();
+admin.post("/tenants/:tenantId/training/test", loadTenant, async (req, res) => {
+  const t = res.locals.tenant as Tenant;
+  const now = Date.now();
+  const hits = (testHits.get(t.id) ?? []).filter((x) => now - x < 3_600_000);
+  if (hits.length >= 60) return res.status(429).json({ error: "Muchas pruebas seguidas: espera unos minutos" });
+  hits.push(now); testHits.set(t.id, hits);
+  const raw = Array.isArray(req.body?.messages) ? req.body.messages : [];
+  const history = raw.slice(-16).map((m: any) => ({ role: m?.role === "assistant" ? "assistant" : "user", text: String(m?.text ?? "").slice(0, 1500) }))
+    .filter((m: { text: string }) => m.text.trim()) as { role: "user" | "assistant"; text: string }[];
+  while (history.length && history[0].role !== "user") history.shift();
+  if (!history.length || history[history.length - 1].role !== "user") return res.status(400).json({ error: "Escribe un mensaje" });
+  try { res.json(await testAgent(t, history)); }
+  catch (e) { res.status(502).json({ error: "El asistente no pudo responder: " + explainError(e as Error) }); }
 });
 
 /**

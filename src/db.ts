@@ -102,6 +102,10 @@ for (const [col, def] of [
   ["consent_mode", "TEXT NOT NULL DEFAULT 'auto'"], // auto · expreso · aviso · no (autorización de datos personales)
   ["mark_read", "INTEGER NOT NULL DEFAULT 1"], // 1 = marca como leído al responder · 0 = deja como no leído
   ["lead_keywords", "TEXT NOT NULL DEFAULT ''"], // frases extra que identifican a un cliente nuevo (una por línea)
+  ["instructions", "TEXT NOT NULL DEFAULT ''"],  // indicaciones del propio negocio: cómo debe responder el asistente
+  ["links", "TEXT NOT NULL DEFAULT '[]'"],       // enlaces que el asistente puede compartir (JSON [{label,url}])
+  ["catalog_id", "TEXT"],                       // catálogo de productos de Meta (Commerce Manager) conectado al WhatsApp
+  ["catalog_synced_at", "TEXT"],
 ] as const) {
   if (!tenantCols.includes(col)) db.exec(`ALTER TABLE tenants ADD COLUMN ${col} ${def}`);
 }
@@ -129,6 +133,10 @@ export interface Tenant {
   agent_name: string;
   tone: string;
   knowledge: string;
+  instructions?: string;
+  links?: string;
+  catalog_id?: string | null;
+  catalog_synced_at?: string | null;
   business_hours: string;
   address: string;
   website: string;

@@ -68,6 +68,11 @@ function startMock(): Promise<number> {
         const parts = convo.includes("el cliente está esperando") ? [{ text: "¡Hola! Claro, te comparto el catálogo 👟" }] : [{ text: "Pensando qué responder…", thought: true }];
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
       }
+      if (convo.includes("muéstrame el hemograma")) {
+        const parts = hadTool ? [{ text: "¿Te lo agendo para mañana? 🩸" }]
+          : [{ functionCall: { id: "fc_p", name: "enviar_producto", args: { referencias: ["HEM-01"] } }, thoughtSignature: "c2ln" }];
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] }));
+      }
       if (convo.includes("sandalia dorada")) {
         return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "¡Qué linda elección! En un momento una de nuestras asesoras te confirma si queda en tu talla ✨" }] }, finishReason: "STOP" }] }));
       }
@@ -101,6 +106,12 @@ function startMock(): Promise<number> {
     if (req.method === "GET" && req.url?.includes("/conversations?phone_number=573160000009")) return res.end(JSON.stringify({ data: [{ id: "cv-old", created_at: "2020-01-01T00:00:00.000Z" }] }));
     if (req.method === "GET" && (req.url?.includes("/conversations?") || req.url?.includes("/messages?conversation_id="))) return res.end(JSON.stringify({ data: [] }));
     graphCalls.push({ url: req.url, body, auth: req.headers.authorization, apiKey: req.headers["x-api-key"], method: req.method });
+    if (req.url?.includes("/product_catalogs")) return res.end(JSON.stringify({ data: [{ id: "98765432101", name: "Catálogo Lab" }] }));
+    if (req.url?.startsWith("/v") && req.url.includes("/98765432101/products")) return res.end(JSON.stringify({ data: [
+      { id: "1", retailer_id: "HEM-01", name: "Hemograma completo", price: "$25.000", image_url: "https://cdn.example.com/hem.jpg", availability: "in stock", visibility: "published" },
+      { id: "2", retailer_id: "LIP-02", name: "Perfil lipídico", price: "$45.000", image_url: "https://cdn.example.com/lip.jpg", availability: "out of stock", visibility: "published" },
+      { id: "3", retailer_id: "OCULTO", name: "Oculto", price: "$1", visibility: "hidden" },
+    ] }));
     if (req.url?.includes("/oauth/access_token")) return res.end(JSON.stringify({ access_token: "EAAI-integration-token", token_type: "bearer" }));
     if (req.url?.includes("/message_templates") && req.method === "GET") return res.end(JSON.stringify({ data: [{ name: "recordatorio_cita", status: "APPROVED", category: "UTILITY", language: "es", components: [{ type: "BODY", text: "Hola {{1}}" }] }] }));
     if (req.url?.includes("/message_templates") && req.method === "POST") return res.end(JSON.stringify({ id: "tpl_1", status: "PENDING", category: "UTILITY" }));
@@ -183,7 +194,7 @@ test("cliente con Gemini (motor predeterminado): herramienta + respuesta + thoug
   assert.equal(geminiCalls[0].key, "gem-test");
   assert.match(geminiCalls[0].url, /gemini-3\.5-flash:generateContent/);
   assert.ok(JSON.stringify(geminiCalls[0].body.systemInstruction).includes("IPS Gemini"));
-  assert.equal(geminiCalls[0].body.tools[0].functionDeclarations.length, 6);
+  assert.equal(geminiCalls[0].body.tools[0].functionDeclarations.length, 7);
   const modelTurn = geminiCalls[1].body.contents.find((c: any) => c.role === "model");
   assert.equal(modelTurn.parts[0].thoughtSignature, "c2ln", "se devuelve la firma de pensamiento intacta");
 
@@ -875,4 +886,45 @@ test("clientes con @usuario (sin número): se reciben, se responden con su ID de
   const arr2 = await (await adminFetch("/tenants/spa-kapso/contacts")).json();
   const all = Array.isArray(arr2) ? arr2 : arr2.contacts ?? arr2.items ?? [];
   assert.ok(all.some((x: any) => x.wa_id === "573109990001" && x.id === c.id), "mismo chat, ahora con número");
+});
+
+test("entrenar al asistente: información, indicaciones, enlaces, catálogo con fotos y chat de prueba", async () => {
+  const cr = await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "lab-cat", name: "Lab Catálogo", phone_number_id: "8995", waba_id: "4455", access_token: "EAAG-cat", provider: "gemini", business_type: "laboratorio", knowledge: "Hemograma $25.000" }) });
+  assert.equal(cr.status, 200, await cr.text());
+  // Validaciones
+  assert.equal((await adminFetch("/tenants/lab-cat/training", { method: "PUT", body: JSON.stringify({ links: [{ label: "x", url: "javascript:alert(1)" }] }) })).status, 400);
+  assert.equal((await adminFetch("/tenants/lab-cat/training", { method: "PUT", body: JSON.stringify({ knowledge: "x".repeat(30001) }) })).status, 400);
+  const tr = await (await adminFetch("/tenants/lab-cat/training", { method: "PUT", body: JSON.stringify({
+    agent_name: "Sofi", instructions: "• Siempre termina invitando a agendar", knowledge: "Hemograma $25.000 · resultado el mismo día",
+    links: [{ label: "Agendar cita", url: "https://lab.example.com/citas" }] }) })).json();
+  assert.equal(tr.agent_name, "Sofi"); assert.equal(tr.links.length, 1); assert.equal(tr.group, "salud");
+  // Leer una página interna está bloqueado (protección SSRF)
+  const imp = await adminFetch("/tenants/lab-cat/training/import-url", { method: "POST", body: JSON.stringify({ url: "http://127.0.0.1:3999/health" }) });
+  assert.equal(imp.status, 400, await imp.text());
+  // Catálogo de Meta: se descubre desde la WABA, omite ocultos y marca agotados
+  const sy = await (await adminFetch("/tenants/lab-cat/catalog/sync", { method: "POST", body: "{}" })).json();
+  assert.equal(sy.count, 2); assert.equal(sy.catalog_id, "98765432101");
+  assert.equal(sy.products.find((p: any) => p.retailer_id === "LIP-02").available, 0);
+  // Producto a mano
+  assert.equal((await adminFetch("/tenants/lab-cat/catalog/products", { method: "POST", body: JSON.stringify({ name: "Glicemia", image_url: "http://inseguro.com/a.jpg" }) })).status, 400, "foto debe ser https");
+  const man = await (await adminFetch("/tenants/lab-cat/catalog/products", { method: "POST", body: JSON.stringify({ name: "Glicemia", price: "$12.000", retailer_id: "GLI-03" }) })).json();
+  assert.equal(man.count, 3);
+  // El prompt lleva indicaciones, enlaces y catálogo
+  const g0 = geminiCalls.length;
+  const t = await (await adminFetch("/tenants/lab-cat/training/test", { method: "POST", body: JSON.stringify({ messages: [{ role: "user", text: "Hola, muéstrame el hemograma" }] }) })).json();
+  const sys = JSON.stringify(geminiCalls[g0].body.systemInstruction);
+  assert.match(sys, /Siempre termina invitando a agendar/); assert.match(sys, /lab\.example\.com\/citas/); assert.match(sys, /ref HEM-01 · Hemograma completo · \$25\.000/); assert.match(sys, /AGOTADO/);
+  // Chat de prueba: simula la foto y no envía nada por WhatsApp
+  const sent0 = graphCalls.filter((c: any) => c.body?.type === "image").length;
+  assert.equal(t.products.length, 1); assert.equal(t.products[0].image_url, "https://cdn.example.com/hem.jpg"); assert.match(t.reply, /agendo/);
+  assert.equal(graphCalls.filter((c: any) => c.body?.type === "image").length, sent0, "la prueba no envía nada");
+  // Conversación real por WhatsApp: envía la foto del producto con nombre y precio
+  const b = inbound("wamid.cat1", "Hola, muéstrame el hemograma", "8995", "573150000041");
+  await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(1800);
+  const img = graphCalls.find((c: any) => c.body?.type === "image" && c.body?.to === "573150000041");
+  assert.ok(img, "envió la foto");
+  assert.equal(img.body.image.link, "https://cdn.example.com/hem.jpg");
+  assert.match(img.body.image.caption, /Hemograma completo[\s\S]*\$25\.000/);
+  assert.ok(graphCalls.some((c: any) => c.body?.to === "573150000041" && c.body?.type === "text" && /agendo/.test(c.body.text.body)), "y luego el texto");
 });

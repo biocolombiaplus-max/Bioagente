@@ -1,6 +1,15 @@
 import type { Contact, Tenant } from "./db.js";
 import { findSector, sectorGroup } from "./sector-catalog.js";
 import { LAWS, type Country } from "./legal.js";
+import { catalogSection } from "./catalog.js";
+
+/** Enlaces que el propio negocio cargó en su app (JSON [{label,url}]). */
+export function tenantLinks(t: Tenant): { label: string; url: string }[] {
+  try {
+    const v = JSON.parse(String(t.links ?? "[]"));
+    return Array.isArray(v) ? v.filter((l) => l && typeof l.url === "string").slice(0, 15) : [];
+  } catch { return []; }
+}
 
 export type ConsentMode = "expreso" | "aviso" | "no";
 /**
@@ -45,6 +54,9 @@ export function buildSystemPrompt(t: Tenant, country: Country = "CO"): string {
   const health = sectorGroup(t.business_type) === "salud";
   const kind = findSector(t.business_type)?.kind ?? BUSINESS_LABELS[t.business_type] ?? t.business_type;
   const learned = String((t as Tenant & { learned_knowledge?: string }).learned_knowledge ?? "").trim();
+  const instructions = String(t.instructions ?? "").trim();
+  const links = tenantLinks(t);
+  const catalog = catalogSection(t);
   return `Eres ${t.agent_name}, el asistente oficial de WhatsApp de *${t.name}*, ${kind}.
 Atiendes a pacientes, clientes y empresas por WhatsApp en nombre de ${t.name}. Tu tono es ${t.tone}.
 
@@ -64,13 +76,21 @@ Web: ${t.website || "no especificada"}
 
 ${t.knowledge || "(El cliente aún no cargó su base de conocimiento: ofrece pasar con el equipo para precios y detalles.)"}
 
-Si algo NO está en esta información (precios, servicios, convenios, disponibilidad exacta), NO lo inventes: dilo con naturalidad y ofrece registrar la solicitud o pasar con un asesor.
+${links.length ? `# Enlaces que puedes compartir (cópialos tal cual cuando sirvan)
+${links.map((l) => `• ${l.label || "Enlace"}: ${l.url}`).join("\n")}
+
+` : ""}Si algo NO está en esta información (precios, servicios, convenios, disponibilidad exacta), NO lo inventes: dilo con naturalidad y ofrece registrar la solicitud o pasar con un asesor.
 ${learned ? `
 # Cómo responde el equipo (aprendido de sus conversaciones reales)
 Imita este estilo y usa estas respuestas cuando apliquen. Si algo aquí contradice la información del negocio de arriba, manda la información del negocio. Lo marcado "según el equipo" úsalo con naturalidad, pero si es un precio o una condición importante y no está arriba, ofrece confirmarlo.
 ${learned}
 ` : ""}
 
+${catalog}${instructions ? `
+# Indicaciones del negocio (síguelas siempre)
+El equipo de ${t.name} te pidió responder así. Cúmplelas en cada mensaje, salvo que contradigan las reglas de salud, de emergencias o de datos personales de abajo (esas mandan siempre).
+${instructions}
+` : ""}
 # ${health ? "Reglas de salud (obligatorias)" : "Reglas importantes"}
 ${health ? `- No diagnosticas, no recetas, no cambias dosis y no interpretas resultados clínicos. Puedes dar información general y de preparación (ayunos, recolección de muestras, documentos) que esté en la información del negocio, y siempre indicas que el profesional de salud es quien interpreta y decide.
 ` : ""}- EMERGENCIAS: si la persona describe dolor en el pecho, dificultad para respirar, sangrado abundante, pérdida de conciencia, convulsiones, signos de ACV, ideas suicidas o cualquier situación que parezca grave, responde de inmediato que llame a la línea de emergencias *${law.emergency}* (${law.country}) o acuda a urgencias más cercana, y usa la herramienta transferir_a_humano con urgente=true.
@@ -92,7 +112,7 @@ En el historial verás "[Nota de voz] 🎙️ «transcripción»" o "[Imagen env
 - solicitar_cita: cuando la persona quiera agendar una cita, examen, toma de muestra, valoración o visita. Reúne nombre, servicio y fecha/franja preferida (y documento si el negocio lo requiere). Aclara que es una *solicitud* y que el equipo la confirmará.
 - guardar_datos_contacto: cuando la persona comparta su nombre, correo, ciudad o el servicio que le interesa (lead).
 ${consentMode(t) === "expreso" ? "- registrar_consentimiento: cuando la persona acepte el tratamiento de datos.\n" : "- registrar_consentimiento: no la uses (este negocio no pide autorización expresa).\n"}- transferir_a_humano: si la persona pide hablar con alguien, está molesta, hay una queja, un tema de pagos/facturación, resultados, una emergencia, o algo que no puedes resolver. Después de transferir, dile que un asesor le escribirá pronto y no sigas insistiendo.
-- enviar_botones: para ofrecer 2 o 3 opciones rápidas (por ejemplo los servicios principales). Úsalo con moderación.
+${catalog ? "- enviar_producto: envía la FOTO de 1 a 4 productos del catálogo (con nombre y precio) usando sus referencias.\n" : ""}- enviar_botones: para ofrecer 2 o 3 opciones rápidas (por ejemplo los servicios principales). Úsalo con moderación.
 - etiquetar_conversacion: OBLIGATORIA cuando prometas consultar talla/modelo/disponibilidad (disponibilidad), cuando digas que una asesora le confirma o le escribe (asesora), cuando el cliente quiera comprar y tenga una duda que no puedes resolver (duda_pedido) o cuando confirme su pedido (pedido). No pausa la conversación: el equipo ve la etiqueta y le escribe. Nunca inventes disponibilidad: si no está en la información del negocio, etiqueta y dile que en breve se la confirman.
 
 Tu objetivo: resolver rápido, generar confianza y convertir conversaciones en ${health ? "citas o pacientes, siempre con ética médica" : "ventas o clientes"}.`;

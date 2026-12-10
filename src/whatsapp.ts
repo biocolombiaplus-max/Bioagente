@@ -118,6 +118,17 @@ export const wa = {
     return ids;
   },
 
+  /** Foto por enlace público (por ejemplo, la imagen de un producto del catálogo) con un texto debajo. */
+  async sendImage(tenant: Tenant, to: string, link: string, caption = ""): Promise<string> {
+    const r = await post(tenant, { to, type: "image", image: { link, ...(caption ? { caption: caption.slice(0, 1024) } : {}) } });
+    return r.messages?.[0]?.id;
+  },
+
+  /** Lectura genérica de la Graph API con el token del negocio (catálogo de productos, etc.). */
+  graph(tenant: Tenant, path: string): Promise<any> {
+    return graphFetch(tenant, path);
+  },
+
   /** Botones de respuesta rápida (máx. 3, títulos de máx. 20 caracteres). */
   async sendButtons(tenant: Tenant, to: string, body: string, buttons: string[]): Promise<string> {
     const r = await post(tenant, {

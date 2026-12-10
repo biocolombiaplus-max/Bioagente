@@ -142,6 +142,63 @@ textarea.inp{min-height:90px;resize:vertical}
 #login{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg2);padding:20px;z-index:100}
 #login .c{width:min(380px,100%);text-align:center;background:var(--panel);border-radius:20px;padding:30px 24px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
 #login img{width:80px}#login h2{margin:.6rem 0 .3rem}#login p{color:var(--muted);margin:0 0 1rem}
+/* ---------- Entrenar al asistente ---------- */
+.card.hl{border:1.5px solid var(--send);background:linear-gradient(135deg,rgba(0,168,132,.09),transparent 60%)}
+.card.hl .t{display:flex;align-items:center;gap:8px}.card.hl .new{font-size:.66rem;background:var(--send);color:#fff;border-radius:8px;padding:2px 7px;font-weight:700}
+.sheet.tr{width:min(760px,100%);height:94vh;max-height:94vh;padding:0;display:flex;flex-direction:column}
+@media (min-width:821px){.sheet.tr{height:88vh}}
+.tr-top{position:sticky;top:0;z-index:2;background:var(--panel);padding:14px 16px 0;border-bottom:1px solid var(--line)}
+.tr-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.tr-h>div{min-width:0;font-size:.85rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr-h b{font-size:1rem;color:var(--ink)}
+.tr-k{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--send)}
+.tr-x{width:34px;height:34px;border-radius:50%;background:var(--bg2);flex:none;font-size:1rem}
+.tr-sc{display:flex;align-items:center;gap:10px;margin-top:10px}.tr-sc span{font-weight:700;font-size:.85rem;color:var(--send)}
+.tr-bar{flex:1;height:8px;border-radius:8px;background:var(--bg2);overflow:hidden}.tr-bar i{display:block;height:100%;background:linear-gradient(90deg,#00a884,#25d366);border-radius:8px;transition:width .5s}
+.tr-nx{font-size:.8rem;color:var(--muted);margin:6px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr-nx a{color:var(--send);font-weight:600}
+.tr-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:6px -16px 0;padding:0 10px}.tr-tabs::-webkit-scrollbar{display:none}
+.tr-tabs button{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 6px 8px;font-size:1rem;border-bottom:3px solid transparent;color:var(--muted)}
+.tr-tabs button span{font-size:.72rem;font-weight:600}.tr-tabs button.on{color:var(--send);border-color:var(--send)}
+.tr-body{flex:1;overflow:auto;padding:12px 16px 18px}
+.tr-save{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+.tr-save span{font-size:.8rem;color:var(--muted)}.tr-save .btn{padding:10px 20px}
+.tr-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media (max-width:560px){.tr-g2{grid-template-columns:1fr}}
+.tr-lbl{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap}.tr-hint{font-weight:400}.tr-cnt{font-size:.74rem;margin-bottom:4px}
+textarea.tr-kb{min-height:300px;line-height:1.45;font-size:.9rem}
+.tr-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tr-guide{background:var(--bg2);border-radius:12px;padding:10px 14px;margin:2px 0 10px;font-size:.86rem}
+.tr-guide summary{cursor:pointer;font-weight:600}.tr-guide ol{margin:8px 0 2px;padding-left:20px}.tr-guide li{margin:5px 0}
+.tr-note{background:rgba(0,168,132,.08);border:1px solid rgba(0,168,132,.25);border-radius:12px;padding:10px 12px;font-size:.85rem;margin-bottom:6px}
+.tr-note.s{background:var(--bg2);border-color:var(--line);color:var(--muted);margin-top:12px}
+.tr-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tr-chips button{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:6px 11px;font-size:.8rem;text-align:left}
+.tr-chips button:hover{border-color:var(--send);color:var(--send)}
+.tr-ex{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;font-size:.8rem}.tr-ex div{background:var(--bg2);border-radius:10px;padding:9px 10px}
+.tr-ex b{display:block;margin-bottom:3px}.tr-ex div:first-child b{color:#dc2626}.tr-ex div:last-child b{color:var(--send)}
+.tr-link{display:grid;grid-template-columns:1fr 1.6fr auto;gap:6px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.tr-la{display:flex;gap:4px}.tr-la .btn{padding:8px 10px}
+@media (max-width:560px){.tr-link{grid-template-columns:1fr auto}.tr-link [data-k=url]{grid-column:1/-1;grid-row:2}.tr-la{grid-row:1;grid-column:2}}
+.tr-cat{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.tr-cat.ok{border-color:var(--send);background:rgba(0,168,132,.06)}
+.tr-cat .s{color:var(--muted);font-size:.83rem;margin-top:2px}.tr-ci{font-size:1.8rem}
+.tr-pf{border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px;margin-top:10px}.tr-pf .s{color:var(--muted);font-size:.78rem}
+.tr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
+.tr-p{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);font-size:.8rem;padding-bottom:8px}.tr-p.off{opacity:.55}
+.tr-p img,.tr-noimg{width:100%;aspect-ratio:1;object-fit:cover;display:grid;place-items:center;background:var(--bg2);font-size:1.8rem}
+.tr-pn{font-weight:600;padding:6px 8px 0;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tr-pp{padding:2px 8px 0;color:var(--send);font-weight:700}.tr-pr{padding:0 8px;color:var(--muted);font-size:.72rem}
+.tr-pd{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:.75rem}
+.tr-chat{background:var(--bg2);border-radius:14px;padding:12px;min-height:170px;max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:6px;
+  background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px);background-size:14px 14px}
+.tr-empty{margin:auto;color:var(--muted);font-size:.88rem}
+.tb{max-width:82%;padding:7px 10px;border-radius:10px;font-size:.88rem;line-height:1.38;box-shadow:0 1px .5px rgba(11,20,26,.13);word-wrap:break-word}
+.tb.me{align-self:flex-end;background:#d9fdd3;color:#111b21;border-top-right-radius:2px}
+.tb.ai{align-self:flex-start;background:var(--panel);border-top-left-radius:2px}.tb a{color:#027eb5}
+.tb.prod{padding:4px 4px 8px;width:210px}.tb.prod img{width:100%;border-radius:8px;display:block;margin-bottom:6px;aspect-ratio:1;object-fit:cover}.tb.prod b{padding:0 6px}
+.tb.ev{align-self:center;background:rgba(255,236,179,.9);color:#5b4500;font-size:.76rem;box-shadow:none;border-radius:8px;max-width:95%;text-align:center}
+.tb-btns{display:flex;flex-direction:column;gap:4px;margin-top:8px}.tb-btns span{border-top:1px solid var(--line);padding-top:5px;text-align:center;color:#027eb5;font-weight:600}
+.tb.typing{display:flex;gap:4px;padding:12px}.tb.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:trd 1s infinite}.tb.typing i:nth-child(2){animation-delay:.15s}.tb.typing i:nth-child(3){animation-delay:.3s}
+@keyframes trd{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+#trSug{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#trSug button{flex:none}
+.tr-in{display:flex;gap:8px;margin-top:10px}.tr-in .btn{border-radius:50%;width:44px;height:44px;justify-content:center;padding:0;flex:none}
+.tr-err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:12px;padding:10px 12px;font-size:.85rem;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -473,6 +530,296 @@ function sheet(html) {
   $(".sheet-bg").onclick = (e) => { if (e.target.classList.contains("sheet-bg") || e.target.closest("[data-close]")) $("#sheet").innerHTML = ""; };
 }
 
+// ---------- Entrenar al asistente ----------
+const TR = { d: null, tab: "info", dirty: false, chat: [] };
+const TR_TPL = {
+  salud: `🏥 QUIÉNES SOMOS
+(Ej: Laboratorio clínico con 15 años en Montería, certificado por la Secretaría de Salud.)
+
+🧪 SERVICIOS Y PRECIOS
+• Hemograma: $25.000 · resultado el mismo día
+• Perfil lipídico: $45.000 · ayuno de 10 a 12 horas
+• (agrega todos: nombre · precio · tiempo de entrega · preparación)
+
+🧾 PREPARACIÓN DE EXÁMENES
+• Ayuno: …
+• Orina: primera orina de la mañana, frasco estéril…
+
+🏠 DOMICILIOS
+(Ej: Toma de muestras a domicilio en la ciudad: +$20.000, de 6 a 9 a.m.)
+
+💳 PAGOS Y CONVENIOS
+(Medios de pago · EPS, prepagadas o empresas con convenio · si se necesita orden médica)
+
+📄 RESULTADOS
+(Cómo y cuándo se entregan: portal, correo, en sede…)
+
+❓ PREGUNTAS FRECUENTES
+• ¿Necesito cita? …
+• ¿Atienden niños? …`,
+  social: `🤝 QUIÉNES SOMOS
+(Misión de la fundación, desde cuándo, a quién ayudamos y en qué ciudades.)
+
+💛 PROGRAMAS Y SERVICIOS
+• Programa 1: para quién es, requisitos, horario, costo (si aplica)
+• Programa 2: …
+
+📝 CÓMO INSCRIBIRSE O PEDIR AYUDA
+(Pasos, documentos que se necesitan, a quién se le escribe.)
+
+🙌 CÓMO AYUDAR
+• Donaciones: cuentas o enlace de pago
+• Voluntariado: requisitos y cómo inscribirse
+• Empresas aliadas: …
+
+📍 SEDES Y HORARIOS
+
+❓ PREGUNTAS FRECUENTES
+• ¿Tiene costo? …
+• ¿Dan certificado de donación? …`,
+  negocio: `🏪 QUIÉNES SOMOS
+(Qué vendes, desde cuándo, en qué ciudad, por qué te eligen.)
+
+🛍️ PRODUCTOS / SERVICIOS Y PRECIOS
+• Producto 1: precio · tallas/colores · detal y por mayor
+• Producto 2: …
+
+🚚 ENVÍOS
+(Ciudades, costo, tiempos, transportadora, contra entrega sí/no.)
+
+💳 FORMAS DE PAGO
+(Nequi, Bancolombia, tarjeta, contra entrega, link de pago…)
+
+🔁 CAMBIOS Y GARANTÍAS
+
+❓ PREGUNTAS FRECUENTES
+• ¿Venden por mayor? Mínimo de compra…
+• ¿Tienen tienda física? …`,
+};
+const TR_RULES = {
+  salud: ["Siempre di el precio y la preparación del examen juntos", "Si preguntan por EPS o convenios, pide el nombre de su EPS antes de responder", "Ofrece la toma a domicilio cuando la persona no pueda ir a la sede", "Termina cada mensaje invitando a agendar"],
+  social: ["Agradece siempre el interés en la fundación", "Si alguien quiere donar, envía el enlace de donaciones", "Si alguien pide ayuda urgente, pásalo con una persona del equipo", "Usa un lenguaje sencillo y cercano"],
+  negocio: ["Antes de dar el valor del envío, pregunta la ciudad", "No ofrezcas descuentos: si los piden, pasa el chat a una asesora", "Cuando pregunten por un producto, envía su foto", "Termina cada mensaje con una pregunta que acerque la compra"],
+};
+const TR_TONES = ["Cálido, cercano y profesional", "Formal y muy respetuoso", "Juvenil y alegre, con emojis", "Directo y breve"];
+const trGroup = () => TR.d?.group === "salud" || TR.d?.group === "social" ? TR.d.group : "negocio";
+
+function trScore(d) {
+  const steps = [
+    [d.knowledge.trim().length >= 400, 30, "Completa la información del negocio (servicios, precios, preguntas frecuentes)", "info"],
+    [d.instructions.trim().length >= 20, 15, "Dale indicaciones de cómo quieres que responda", "rules"],
+    [!!d.business_hours.trim(), 10, "Escribe tu horario de atención", "info"],
+    [!!d.address.trim(), 10, "Escribe tu dirección o ciudad", "info"],
+    [d.links.length > 0 || !!d.website.trim(), 10, "Agrega tus enlaces (web, Instagram, ubicación, pagos)", "links"],
+    [d.catalog.count > 0, 15, "Conecta tu catálogo para que envíe fotos de productos", "cat"],
+    [TR.chat.length > 1, 10, "Pruébalo con una pregunta real de tus clientes", "test"],
+  ];
+  return { pct: steps.reduce((a, s) => a + (s[0] ? s[1] : 0), 0), next: steps.find((s) => !s[0]) };
+}
+
+async function openTraining(tab) {
+  if (tab) TR.tab = tab;
+  try { TR.d = await api(`/tenants/${TENANT.id}/training`); }
+  catch (e) { return toast("✖ " + e.message); }
+  TR.dirty = false;
+  $("#sheet").innerHTML = `<div class="sheet-bg"><div class="sheet tr" id="trS"></div></div>`;
+  $(".sheet-bg").onclick = (e) => { if (e.target.classList.contains("sheet-bg")) trClose(); };
+  trRender();
+}
+function trClose() {
+  if (TR.dirty && !confirm("Tienes cambios sin guardar. ¿Salir sin guardar?")) return;
+  $("#sheet").innerHTML = "";
+}
+function trHeader() {
+  const s = trScore(TR.d);
+  const tabs = [["info", "📋", "Información"], ["rules", "🎯", "Indicaciones"], ["links", "🔗", "Enlaces"], ["cat", "🛍️", "Catálogo"], ["test", "💬", "Probar"]];
+  return `<div class="tr-top">
+    <div class="tr-h"><div><div class="tr-k">Entrena a tu asistente</div><b>${esc(TR.d.agent_name)}</b> · ${esc(TENANT.name)}</div><button class="tr-x" id="trX" aria-label="Cerrar">✕</button></div>
+    <div class="tr-sc"><div class="tr-bar"><i style="width:${s.pct}%"></i></div><span>${s.pct}%</span></div>
+    <div class="tr-nx">${s.next ? `👉 <a href="#" data-go="${s.next[3]}">${esc(s.next[2])}</a>` : "🏆 ¡Tu asistente está listo para atender como un experto!"}</div>
+    <div class="tr-tabs">${tabs.map(([k, i, l]) => `<button data-tab="${k}" class="${TR.tab === k ? "on" : ""}">${i}<span>${l}</span></button>`).join("")}</div>
+  </div>`;
+}
+function trRender() {
+  const d = TR.d, g = trGroup();
+  let body = "";
+  if (TR.tab === "info") body = `
+    <details class="tr-guide"><summary>✅ 5 claves para que responda perfecto</summary><ol>
+      <li><b>Escribe como si le explicaras a una persona nueva</b> en tu equipo: qué vendes, precios, horarios, cómo se paga, cómo se agenda.</li>
+      <li><b>Precios y condiciones exactos.</b> El asistente NUNCA inventa: si algo no está aquí, ofrece pasar con tu equipo.</li>
+      <li><b>Agrega las preguntas que más te hacen</b> con su respuesta (ej: “¿Hacen domicilios?”, “¿Necesito cita?”).</li>
+      <li><b>Mantenlo al día:</b> si cambian precios o promociones, cámbialos aquí y guarda. Se aplica al instante.</li>
+      <li><b>Pruébalo</b> en la pestaña 💬 Probar con preguntas reales de tus clientes.</li></ol></details>
+    <div class="tr-g2">
+      <div><label class="f">Nombre del asistente</label><input class="inp" id="tf_agent_name" maxlength="40" value="${esc(d.agent_name)}" placeholder="Ej: Sofi"></div>
+      <div><label class="f">Horario de atención</label><input class="inp" id="tf_business_hours" maxlength="400" value="${esc(d.business_hours)}" placeholder="Lun a vie 7 a.m. – 5 p.m. · Sáb 7 a.m. – 12 m."></div>
+      <div><label class="f">Dirección / ciudad</label><input class="inp" id="tf_address" maxlength="400" value="${esc(d.address)}" placeholder="Cra 5 #20-30, Montería"></div>
+      <div><label class="f">Página web</label><input class="inp" id="tf_website" maxlength="300" value="${esc(d.website)}" placeholder="https://…"></div>
+    </div>
+    <div class="tr-lbl"><label class="f">Información del negocio <span class="tr-hint">(la fuente de verdad del asistente)</span></label><span class="tr-cnt" id="trCnt"></span></div>
+    <textarea class="inp tr-kb" id="tf_knowledge" maxlength="30000" placeholder="Servicios, precios, preparación, envíos, formas de pago, preguntas frecuentes…">${esc(d.knowledge)}</textarea>
+    <div class="tr-acts"><button class="btn ghost" id="trTpl">📄 Usar plantilla guía</button>${d.website ? `<button class="btn ghost" id="trWeb">📥 Traer información de mi web</button>` : ""}</div>`;
+  else if (TR.tab === "rules") body = `
+    <div class="tr-note">🎯 Aquí le dices <b>cómo</b> debe responder, como se lo dirías a un empleado nuevo. Escribe una indicación por línea. Se aplican en <b>todos</b> los chats apenas guardas.</div>
+    <label class="f">Tono de las respuestas</label><input class="inp" id="tf_tone" maxlength="160" value="${esc(d.tone)}">
+    <div class="tr-chips">${TR_TONES.map((x) => `<button data-tone="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+    <label class="f">Indicaciones del negocio</label>
+    <textarea class="inp tr-kb" id="tf_instructions" maxlength="5000" style="min-height:170px" placeholder="Ej:\n• Saluda diciendo el nombre del negocio\n• Si preguntan por precio, pregunta primero qué servicio necesitan\n• Nunca ofrezcas descuentos">${esc(d.instructions)}</textarea>
+    <div class="f" style="margin-top:8px">Ideas rápidas (toca para agregar):</div>
+    <div class="tr-chips">${TR_RULES[g].map((x) => `<button data-rule="${esc(x)}">+ ${esc(x)}</button>`).join("")}</div>
+    <div class="tr-ex"><div><b>✖ Evita</b>“Responde bien”, “Sé amable”. Es muy general.</div><div><b>✔ Mejor</b>“Si preguntan por el domicilio, di que cuesta $20.000 y pregunta el barrio”.</div></div>
+    <div class="tr-note s">🛡️ Por seguridad, el asistente siempre cumple las reglas de salud, emergencias y datos personales, aunque una indicación diga otra cosa.</div>`;
+  else if (TR.tab === "links") body = `
+    <div class="tr-note">🔗 El asistente comparte estos enlaces cuando sirvan (agendar, pagar, ubicación, redes). Con <b>📥 Leer</b> trae el texto de la página a la información del negocio para que también aprenda de ella.</div>
+    <div id="trLinks">${d.links.map((l, i) => trLinkRow(l, i)).join("") || `<div class="empty" style="padding:16px">Aún no tienes enlaces</div>`}</div>
+    <div class="tr-acts"><button class="btn" id="trAddL">+ Agregar enlace</button></div>
+    <div class="f" style="margin-top:10px">Sugeridos:</div>
+    <div class="tr-chips">${["📍 Ubicación en Google Maps", "📅 Agendar cita", "💳 Pagos", "📸 Instagram", "🛍️ Catálogo / tienda", "🔐 Política de datos"].map((x) => `<button data-lsug="${esc(x)}">+ ${esc(x)}</button>`).join("")}</div>`;
+  else if (TR.tab === "cat") body = trCatalog();
+  else body = trTest();
+  $("#trS").innerHTML = trHeader() + `<div class="tr-body">${body}</div>` +
+    (["info", "rules", "links"].includes(TR.tab) ? `<div class="tr-save"><span id="trDirty">${TR.dirty ? "● Cambios sin guardar" : "✓ Todo guardado"}</span><button class="btn" id="trSave">Guardar cambios</button></div>` : "");
+  trBind();
+}
+function trLinkRow(l, i) {
+  return `<div class="tr-link" data-i="${i}"><input class="inp" data-k="label" maxlength="60" placeholder="Nombre (ej: Agendar cita)" value="${esc(l.label)}"><input class="inp" data-k="url" maxlength="500" inputmode="url" placeholder="https://…" value="${esc(l.url)}"><div class="tr-la"><button class="btn ghost" data-read="${i}" title="Leer la página y aprender de ella">📥 Leer</button><button class="btn ghost" data-del="${i}" title="Quitar">✕</button></div></div>`;
+}
+function trCatalog() {
+  const c = TR.d.catalog;
+  return `<div class="tr-cat ${c.count ? "ok" : ""}"><div class="tr-ci">🛍️</div><div><b>${c.count ? `${c.count} producto${c.count === 1 ? "" : "s"} en tu catálogo` : "Tu asistente aún no tiene catálogo"}</b>
+      <div class="s">${c.synced_at ? `Sincronizado con WhatsApp: ${esc(new Date(c.synced_at.replace(" ", "T") + "Z").toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }))}` : "Cuando un cliente pregunte por un producto, el asistente le envía la FOTO con nombre y precio."}</div></div></div>
+    <div class="tr-acts"><button class="btn" id="trSync">🔄 ${c.synced_at ? "Actualizar" : "Traer"} mi catálogo de WhatsApp</button><button class="btn ghost" id="trAddP">+ Agregar producto a mano</button></div>
+    <div id="trPForm"></div>
+    <details class="tr-guide"><summary>📘 Cómo conectar tu catálogo (2 minutos)</summary><ol>
+      <li>En la app <b>WhatsApp Business</b>: <b>Herramientas → Catálogo</b> (o en Commerce Manager de Meta).</li>
+      <li>Sube cada producto con <b>foto, nombre, precio</b> y, en “Código del artículo”, una <b>referencia</b> (ej: REF-102).</li>
+      <li>Vuelve aquí y toca <b>🔄 Traer mi catálogo</b>. Cada vez que cambies precios o fotos, vuelve a tocarlo.</li>
+      <li>Pruébalo en 💬 Probar: “muéstrame los productos” o “¿cuánto vale la ref. 102?”.</li></ol>
+      <label class="f">¿No lo encuentra? Escribe el ID del catálogo (Commerce Manager → Configuración del catálogo)</label>
+      <div style="display:flex;gap:8px"><input class="inp" id="trCid" inputmode="numeric" placeholder="Ej: 1234567890123456" value="${esc(c.id || "")}"><button class="btn ghost" id="trSyncId">Usar</button></div></details>
+    <div class="tr-grid">${c.products.map((p) => `<div class="tr-p ${p.available ? "" : "off"}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'tr-noimg',textContent:'📦'}))">` : `<div class="tr-noimg">📦</div>`}
+      <div class="tr-pn">${esc(p.name)}</div><div class="tr-pp">${esc(p.price || "—")}</div><div class="tr-pr">ref ${esc(p.retailer_id)}${p.available ? "" : " · agotado"}</div>
+      ${p.source === "manual" ? `<button class="tr-pd" data-pdel="${p.id}" title="Eliminar">✕</button>` : ""}</div>`).join("")}</div>`;
+}
+function trTest() {
+  const sug = trGroup() === "salud" ? ["Hola, ¿qué exámenes hacen y cuánto valen?", "¿Necesito ayuno para el perfil lipídico?", "¿Hacen toma a domicilio?", "Quiero agendar una cita"]
+    : trGroup() === "social" ? ["Hola, ¿cómo puedo donar?", "¿Qué programas tienen?", "Necesito ayuda, ¿cómo me inscribo?", "¿Dónde están ubicados?"]
+    : ["Hola, ¿qué precios manejan?", "Muéstrame el catálogo", "¿Hacen envíos a Cali?", "¿Cómo puedo pagar?"];
+  return `<div class="tr-note">💬 Escríbele como si fueras un cliente. Responde con lo que tienes <b>guardado</b>, igual que en WhatsApp, pero <b>no envía nada</b> a nadie.</div>
+    <div class="tr-chat" id="trChat">${TR.chat.length ? TR.chat.map(trBubble).join("") : `<div class="tr-empty">👋 Haz una pregunta que te hagan tus clientes</div>`}</div>
+    <div class="tr-chips" id="trSug">${sug.map((x) => `<button data-ask="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+    <form class="tr-in" id="trForm"><input class="inp" id="trQ" maxlength="800" placeholder="Escribe un mensaje…" autocomplete="off"><button class="btn" aria-label="Enviar">➤</button></form>
+    ${TR.chat.length ? `<div class="tr-acts"><button class="btn ghost" id="trReset">↺ Nueva prueba</button></div>` : ""}`;
+}
+const trFmt = (t) => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/_([^_\n]+)_/g, "<i>$1</i>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>");
+function trBubble(m) {
+  if (m.role === "user") return `<div class="tb me">${esc(m.text)}</div>`;
+  if (m.typing) return `<div class="tb ai typing"><i></i><i></i><i></i></div>`;
+  return `${(m.products || []).map((p) => `<div class="tb ai prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" referrerpolicy="no-referrer">` : ""}<b>${esc(p.name)}</b>${p.price ? `<br>${esc(p.price)}` : ""}</div>`).join("")}
+    ${m.text ? `<div class="tb ai">${trFmt(m.text)}${m.buttons ? `<div class="tb-btns">${m.buttons.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</div>` : ""}
+    ${(m.events || []).map((e) => `<div class="tb ev">${esc(e)}</div>`).join("")}`;
+}
+function trCollect() {
+  const v = (k) => $("#tf_" + k)?.value;
+  for (const k of ["agent_name", "business_hours", "address", "website", "knowledge", "tone", "instructions"]) if (v(k) !== undefined) TR.d[k] = v(k);
+  const rows = document.querySelectorAll(".tr-link");
+  if (rows.length || TR.tab === "links") TR.d.links = [...rows].map((r) => ({ label: r.querySelector('[data-k="label"]').value.trim(), url: r.querySelector('[data-k="url"]').value.trim() }));
+}
+function trMark() { TR.dirty = true; const x = $("#trDirty"); if (x) x.textContent = "● Cambios sin guardar"; }
+async function trSave(silent) {
+  trCollect();
+  const d = TR.d;
+  const links = d.links.filter((l) => l.url).map((l) => ({ label: l.label, url: /^https?:\/\//i.test(l.url) ? l.url : "https://" + l.url }));
+  try {
+    const r = await post(`/tenants/${TENANT.id}/training`, { agent_name: d.agent_name, tone: d.tone, business_hours: d.business_hours, address: d.address, website: d.website, knowledge: d.knowledge, instructions: d.instructions, links }, "PUT");
+    TR.d = r; TR.dirty = false; Object.assign(TENANT, { agent_name: r.agent_name, tone: r.tone, knowledge: r.knowledge, instructions: r.instructions });
+    if (!silent) { toast("✓ Guardado: tu asistente ya responde con estos cambios"); trRender(); }
+    return true;
+  } catch (e) { toast("✖ " + e.message); return false; }
+}
+async function trImport(url, btn) {
+  if (!url) return toast("Escribe primero el enlace");
+  if (btn) { btn.disabled = true; btn.textContent = "Leyendo…"; }
+  try {
+    const r = await post(`/tenants/${TENANT.id}/training/import-url`, { url: /^https?:\/\//i.test(url) ? url : "https://" + url });
+    if (!r.text || r.text.length < 40) throw new Error("La página casi no tiene texto (puede estar hecha solo con imágenes). Copia la información y pégala.");
+    trCollect();
+    TR.d.knowledge = (TR.d.knowledge.trim() ? TR.d.knowledge.trim() + "\n\n" : "") + `📥 DE ${r.title.toUpperCase()} (${url})\n${r.text}`;
+    TR.tab = "info"; TR.dirty = true; trRender();
+    const ta = $("#tf_knowledge"); ta.scrollTop = ta.scrollHeight;
+    toast("✓ Texto agregado al final: revísalo, borra lo que no sirva y guarda");
+  } catch (e) { toast("✖ " + e.message); if (btn) { btn.disabled = false; btn.textContent = "📥 Leer"; } }
+}
+function trBind() {
+  const S = $("#trS");
+  $("#trX").onclick = trClose;
+  S.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { trCollect(); TR.tab = b.dataset.tab; trRender(); $("#trS").scrollTop = 0; });
+  S.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => { e.preventDefault(); trCollect(); TR.tab = a.dataset.go; trRender(); });
+  S.querySelectorAll(".tr-body input, .tr-body textarea").forEach((el) => { if (!el.closest("#trForm") && el.id !== "trCid" && !el.closest("#trPForm")) el.addEventListener("input", trMark); });
+  if ($("#trSave")) $("#trSave").onclick = () => trSave();
+  const kb = $("#tf_knowledge");
+  if (kb) { const cnt = () => { const n = kb.value.trim().length; $("#trCnt").innerHTML = n < 400 ? `<span style="color:#d97706">${n} caracteres · escribe más detalles</span>` : `<span style="color:var(--send)">${n.toLocaleString("es-CO")} caracteres ✓</span>`; }; kb.addEventListener("input", cnt); cnt(); }
+  if ($("#trTpl")) $("#trTpl").onclick = () => { const ta = $("#tf_knowledge"); if (ta.value.trim() && !confirm("Se agregará la plantilla al final de tu información. ¿Continuar?")) return; ta.value = (ta.value.trim() ? ta.value.trim() + "\n\n" : "") + TR_TPL[trGroup()]; ta.dispatchEvent(new Event("input")); ta.focus(); toast("Reemplaza los textos de ejemplo con los datos reales"); };
+  if ($("#trWeb")) $("#trWeb").onclick = (e) => trImport($("#tf_website").value.trim(), e.target);
+  S.querySelectorAll("[data-tone]").forEach((b) => b.onclick = () => { $("#tf_tone").value = b.dataset.tone; trMark(); });
+  S.querySelectorAll("[data-rule]").forEach((b) => b.onclick = () => { const ta = $("#tf_instructions"); ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + "• " + b.dataset.rule; b.remove(); trMark(); });
+  // Enlaces
+  const addLink = (label = "") => { trCollect(); TR.d.links.push({ label, url: "" }); TR.dirty = true; trRender(); const r = [...document.querySelectorAll(".tr-link")].pop(); r?.querySelector(label ? '[data-k="url"]' : '[data-k="label"]').focus(); };
+  if ($("#trAddL")) $("#trAddL").onclick = () => TR.d.links.length >= 15 ? toast("Máximo 15 enlaces") : addLink();
+  S.querySelectorAll("[data-lsug]").forEach((b) => b.onclick = () => addLink(b.dataset.lsug.replace(/^\S+\s/, "")));
+  S.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { trCollect(); TR.d.links.splice(Number(b.dataset.del), 1); TR.dirty = true; trRender(); });
+  S.querySelectorAll("[data-read]").forEach((b) => b.onclick = () => trImport(b.closest(".tr-link").querySelector('[data-k="url"]').value.trim(), b));
+  // Catálogo
+  const sync = async (btn, id) => {
+    btn.disabled = true; const t0 = btn.textContent; btn.textContent = "Conectando con WhatsApp…";
+    try { const r = await post(`/tenants/${TENANT.id}/catalog/sync`, id ? { catalog_id: id } : {}); TR.d.catalog = { id: r.id, synced_at: r.synced_at, count: r.count, products: r.products }; toast(`✓ ${r.count} producto${r.count === 1 ? "" : "s"} listos: tu asistente ya puede enviar sus fotos`); trRender(); }
+    catch (e) { btn.disabled = false; btn.textContent = t0; sheetMsg(e.message); }
+  };
+  if ($("#trSync")) $("#trSync").onclick = (e) => sync(e.target);
+  if ($("#trSyncId")) $("#trSyncId").onclick = (e) => { const id = $("#trCid").value.replace(/\D/g, ""); if (!id) return toast("Escribe el ID del catálogo"); sync(e.target, id); };
+  if ($("#trAddP")) $("#trAddP").onclick = () => {
+    $("#trPForm").innerHTML = `<div class="tr-pf"><div class="tr-g2"><div><label class="f">Nombre *</label><input class="inp" id="pN" maxlength="200" placeholder="Ej: Perfil lipídico"></div><div><label class="f">Precio</label><input class="inp" id="pP" maxlength="60" placeholder="$45.000"></div>
+      <div><label class="f">Referencia</label><input class="inp" id="pR" maxlength="60" placeholder="REF-102 (opcional)"></div><div><label class="f">Enlace de la foto (https://)</label><input class="inp" id="pI" maxlength="800" inputmode="url" placeholder="https://…/foto.jpg"></div></div>
+      <label class="f">Descripción corta</label><input class="inp" id="pD" maxlength="1000" placeholder="Para qué sirve, tallas, colores, preparación…">
+      <div class="s" style="margin-top:6px">💡 Para la foto: ábrela en tu web o Instagram → clic derecho / mantener presionado → “Copiar dirección de la imagen”.</div>
+      <div class="tr-acts"><button class="btn" id="pSave">Guardar producto</button><button class="btn ghost" id="pCancel">Cancelar</button></div></div>`;
+    $("#pN").focus();
+    $("#pCancel").onclick = () => $("#trPForm").innerHTML = "";
+    $("#pSave").onclick = async () => {
+      try { TR.d.catalog = await post(`/tenants/${TENANT.id}/catalog/products`, { name: $("#pN").value, price: $("#pP").value, retailer_id: $("#pR").value, image_url: $("#pI").value.trim(), description: $("#pD").value }); toast("✓ Producto agregado"); trRender(); }
+      catch (e) { toast("✖ " + e.message); }
+    };
+  };
+  S.querySelectorAll("[data-pdel]").forEach((b) => b.onclick = async () => {
+    if (!confirm("¿Eliminar este producto?")) return;
+    try { TR.d.catalog = await api(`/tenants/${TENANT.id}/catalog/products/${b.dataset.pdel}`, { method: "DELETE" }); trRender(); } catch (e) { toast("✖ " + e.message); }
+  });
+  // Probar
+  if ($("#trForm")) {
+    const box = $("#trChat"); box.scrollTop = box.scrollHeight;
+    $("#trForm").onsubmit = (e) => { e.preventDefault(); trAsk($("#trQ").value); };
+    S.querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => trAsk(b.dataset.ask));
+    if ($("#trReset")) $("#trReset").onclick = () => { TR.chat = []; trRender(); };
+  }
+}
+function sheetMsg(msg) { const box = document.createElement("div"); box.className = "tr-err"; box.textContent = "⚠️ " + msg; $(".tr-body").prepend(box); $("#trS").scrollTop = 0; }
+let trBusy = false;
+async function trAsk(q) {
+  q = String(q || "").trim(); if (!q || trBusy) return;
+  if (TR.dirty && !(await trSave(true))) return;
+  trBusy = true;
+  TR.chat.push({ role: "user", text: q });
+  const render = (typing) => { const box = $("#trChat"); if (!box) return; box.innerHTML = TR.chat.map(trBubble).join("") + (typing ? trBubble({ typing: true }) : ""); box.scrollTop = box.scrollHeight; };
+  render(true); $("#trQ").value = "";
+  try {
+    const hist = TR.chat.filter((m) => m.text).map((m) => ({ role: m.role, text: m.text }));
+    const r = await post(`/tenants/${TENANT.id}/training/test`, { messages: hist });
+    TR.chat.push({ role: "assistant", text: r.reply || "", products: r.products, buttons: r.buttons, events: r.events });
+  } catch (e) { TR.chat.push({ role: "assistant", text: "", events: ["⚠️ " + e.message] }); }
+  trBusy = false;
+  const sc = $("#trS").scrollTop; trRender(); $("#trS").scrollTop = sc; render(false); $("#trQ")?.focus();
+}
+
 // ---------- Plantillas ----------
 let TEMPLATES = null;
 async function loadTemplates() {
@@ -605,6 +952,7 @@ $("#notifBtn").onclick = async () => {
   toast(p === "granted" ? "🔔 Alertas activadas" : "Las alertas quedaron bloqueadas en este navegador");
 };
 $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
+  <div class="card hl" style="cursor:pointer" id="mTrain"><div class="t">🧠 Entrena a tu asistente <span class="new">NUEVO</span></div><div class="s">Información, indicaciones, enlaces y catálogo con fotos. Pruébalo antes de que hable con tus clientes</div></div>
   <div class="card" style="cursor:pointer" id="mQR"><div class="t">⚡ Respuestas rápidas</div><div class="s">Atajos con "/" para responder más rápido</div></div>
   <div class="card" style="cursor:pointer" id="mBehavior"><div class="t">⚙️ Ajustes del asistente</div><div class="s">A quién responde y si deja los mensajes como leídos</div></div>
   <div class="card" style="cursor:pointer" id="mResume"><div class="t">🤖 Devolver todos los chats al asistente</div><div class="s">El asistente vuelve a responder en todos los chats que estaban en pausa</div></div>
@@ -612,6 +960,7 @@ $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
   <div class="card" style="cursor:pointer" id="mOut"><div class="t" style="color:var(--danger)">Salir</div></div>
   <p><button class="btn ghost" data-close>Cerrar</button></p>`) || (() => {
   $("#mQR").onclick = () => manageQR();
+  $("#mTrain").onclick = () => openTraining();
   $("#mBehavior").onclick = () => {
     const t = TENANT;
     sheet(`<h3>Ajustes del asistente</h3>
