@@ -7,7 +7,7 @@
  */
 import { ThinkingLevel } from "@google/genai";
 import { aiUsage, db, type Tenant } from "./db.js";
-import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
 
 const MODELS = [...new Set([...(process.env.GEMINI_MEDIA_MODELS ?? "gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-3.1-flash-lite").split(","), ...modelChain()].map((s) => s.trim()).filter(Boolean))];
 
@@ -30,7 +30,7 @@ export async function understandMedia(t: Tenant, file: { data: Buffer; mimeType:
       model,
       contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime === "audio/mp3" ? "audio/mpeg" : mime, data: file.data.toString("base64") } }, { text: PROMPTS[kind] }] }],
       config: { temperature: 0.1, maxOutputTokens: 700, ...(/gemini-([3-9]|\d{2})/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }) },
-    }), tenantGeminiKey(t));
+    }), tenantGeminiKeys(t));
     const um = res.usageMetadata;
     if (um) aiUsage.add(t.id, "gemini", um.promptTokenCount ?? 0, (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0));
     const out = (res.text ?? "").trim().replace(/\s+\n/g, "\n").slice(0, 1500);

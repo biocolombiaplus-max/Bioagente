@@ -9,6 +9,7 @@ import { onClientPayment } from "./sellers.js";
 import { config } from "./config.js";
 import { clientCountry, contractDataClause, countryOf, E_SIGNATURE } from "./legal.js";
 import { sectorGroup } from "./sector-catalog.js";
+import { tenantGeminiKeys } from "./llm/gemini.js";
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS billing (
@@ -463,7 +464,7 @@ export function clientsOverview() {
     const contract = db
       .prepare("SELECT token, accepted_at FROM contracts WHERE tenant_id = ? ORDER BY id DESC LIMIT 1")
       .get(t.id);
-    const { access_token_enc, portal_key_hash, wa_pin_enc, kapso_key_enc, gemini_key_enc, portal_key_enc, ...pub } = t as typeof t & { kapso_key_enc?: string | null; gemini_key_enc?: string | null; portal_key_enc?: string | null };
+    const { access_token_enc, portal_key_hash, wa_pin_enc, kapso_key_enc, gemini_key_enc, gemini_backup_enc, portal_key_enc, ...pub } = t as typeof t & { kapso_key_enc?: string | null; gemini_key_enc?: string | null; gemini_backup_enc?: string | null; portal_key_enc?: string | null };
     const u = aiUsage.thisMonth(t.id);
     const ai_cost_cop = Math.round(
       ((u.input_tokens / 1e6) * config.aiPriceInUsdPerM + (u.output_tokens / 1e6) * config.aiPriceOutUsdPerM) * config.usdToCop,
@@ -502,6 +503,8 @@ export function clientsOverview() {
       has_portal_key: !!portal_key_hash,
       has_own_kapso_key: !!kapso_key_enc,
       has_own_gemini_key: !!gemini_key_enc,
+      // Claves de respaldo: solo los 4 últimos caracteres para reconocerlas
+      gemini_backups: tenantGeminiKeys({ gemini_backup_enc }).map((k) => "…" + k.slice(-4)),
       billing: { ...b, price_now: priceNow(b) },
       billing_status: billingStatus(b, t),
       last_payment: last ?? null,

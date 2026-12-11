@@ -14,7 +14,7 @@ import { explainError } from "./health.js";
 import { LEARN_EVERY_HOURS, runLearning } from "./learning.js";
 import { whatsappUsage } from "./usage.js";
 import { aiUsage } from "./db.js";
-import { generateWithFallback, modelChain } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { invites, signupEnabled } from "./signup.js";
 
@@ -154,10 +154,41 @@ agency.post("/clients/:id/app-link", (req, res) => {
 });
 
 /** Clave de Gemini propia del negocio: se prueba antes de guardarla. Vacía = usar la de la agencia. */
+/** Claves de respaldo: cuentas o proyectos de Google distintos que entran si la principal se queda sin cupo o falla. */
+const backupKeys = (t: object) => tenantGeminiKeys({ gemini_backup_enc: (t as { gemini_backup_enc?: string | null }).gemini_backup_enc });
+const saveBackups = (id: string, keys: string[]) =>
+  db.prepare("UPDATE tenants SET gemini_backup_enc = ? WHERE id = ?").run(keys.length ? encrypt(JSON.stringify(keys)) : null, id);
+
+agency.delete("/clients/:id/gemini-backup/:idx", (req, res) => {
+  const t = tenants.get(req.params.id);
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  const keys = backupKeys(t);
+  const i = Number(req.params.idx);
+  if (!(i >= 0 && i < keys.length)) return res.status(404).json({ error: "Clave de respaldo no encontrada" });
+  keys.splice(i, 1);
+  saveBackups(t.id, keys);
+  res.json({ ok: true, backups: keys.map((k) => "…" + k.slice(-4)) });
+});
+
 agency.put("/clients/:id/gemini-key", async (req, res) => {
   const t = tenants.get(req.params.id);
   if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
   const key = String(req.body?.key ?? "").trim();
+  if (req.body?.backup) {
+    if (!/^[\w-]{30,60}$/.test(key)) return res.status(400).json({ error: "Pega la clave completa de Gemini (empieza por AIza…)" });
+    const keys = backupKeys(t);
+    if (keys.includes(key) || tenantGeminiKey(t) === key) return res.status(400).json({ error: "Esa clave ya está guardada" });
+    if (keys.length >= 4) return res.status(400).json({ error: "Máximo 4 claves de respaldo: borra una antes de agregar otra" });
+    try {
+      await generateWithFallback(modelChain(t.model), (model) => ({ model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }), key);
+    } catch (e) {
+      const msg = explainError(e);
+      if (!/saturado|sin cupo/.test(msg)) return res.status(400).json({ error: msg });
+    }
+    keys.push(key);
+    saveBackups(t.id, keys);
+    return res.json({ ok: true, backups: keys.map((k) => "…" + k.slice(-4)) });
+  }
   if (!key) {
     db.prepare("UPDATE tenants SET gemini_key_enc = NULL WHERE id = ?").run(t.id);
     return res.json({ ok: true, own: false });

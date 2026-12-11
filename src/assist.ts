@@ -6,7 +6,7 @@ import { ThinkingLevel } from "@google/genai";
 import { config } from "./config.js";
 import { aiUsage, db, messages, type Contact, type Tenant } from "./db.js";
 import { clientCountry } from "./legal.js";
-import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
 import { buildSystemPrompt } from "./prompt.js";
 
 export type AssistMode = "suggest" | "improve";
@@ -49,7 +49,7 @@ Responde SOLO con JSON: {"respuestas": ["...", "..."]}`;
       maxOutputTokens: 900,
       ...(/gemini-([3-9]|\d{2})/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
     },
-  }), tenantGeminiKey(t));
+  }), tenantGeminiKeys(t));
   const um = res.usageMetadata;
   if (um) aiUsage.add(t.id, "gemini", um.promptTokenCount ?? 0, (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0));
   let list: unknown = [];

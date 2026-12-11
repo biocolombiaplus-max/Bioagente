@@ -96,7 +96,8 @@ for (const [col, def] of [
   ["coexistence", "INTEGER NOT NULL DEFAULT 0"], // 1 = el número también se usa en la app WhatsApp Business del celular
   ["connected_via", "TEXT"],                   // manual | embedded_signup
   ["portal_key_enc", "TEXT"],                  // llave del portal cifrada, para reenviar siempre el mismo enlace
-  ["gemini_key_enc", "TEXT"],                  // clave de Gemini propia del negocio (cifrada): su propio cupo
+  ["gemini_key_enc", "TEXT"],
+  ["gemini_backup_enc", "TEXT"],               // claves de Gemini de respaldo del negocio (JSON cifrado, en orden)                  // clave de Gemini propia del negocio (cifrada): su propio cupo
   ["reply_scope", "TEXT NOT NULL DEFAULT 'all'"], // all = responde a todos · new = solo conversaciones nuevas
   ["new_since", "TEXT"],                       // desde cuándo cuenta una conversación como "nueva"
   ["consent_mode", "TEXT NOT NULL DEFAULT 'auto'"], // auto · expreso · aviso · no (autorización de datos personales)

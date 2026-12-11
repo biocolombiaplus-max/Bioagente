@@ -5,7 +5,7 @@
  */
 import { ThinkingLevel } from "@google/genai";
 import { aiUsage, db, tenants, type Tenant } from "./db.js";
-import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
 import { sectorGroup } from "./sector-catalog.js";
 
 const cols = (db.prepare("PRAGMA table_info(tenants)").all() as { name: string }[]).map((c) => c.name);
@@ -77,7 +77,7 @@ Responde SOLO con JSON:
     model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 2500, ...(/gemini-([3-9]|\d{2})/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }) },
-  }), tenantGeminiKey(t));
+  }), tenantGeminiKeys(t));
   const um = res.usageMetadata;
   if (um) aiUsage.add(t.id, "gemini", um.promptTokenCount ?? 0, (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0));
   let out: { aprendizajes?: string; resumen?: string } = {};

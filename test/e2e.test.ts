@@ -38,6 +38,8 @@ function startMock(): Promise<number> {
     }
     if (req.url?.includes(":generateContent")) {
       geminiCalls.push({ url: req.url, body, key: req.headers["x-goog-api-key"] });
+      if (req.headers["x-goog-api-key"] === "AIzaSinCupo000000000000000000000000000") { res.statusCode = 429; return res.end(JSON.stringify({ error: { code: 429, message: "You exceeded your current quota", status: "RESOURCE_EXHAUSTED" } })); }
+      if (req.headers["x-goog-api-key"] === "AIzaRespaldo0000000000000000000000000") return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "OK" }] }, finishReason: "STOP" }] }));
       if (JSON.stringify(body.contents ?? "").includes("Responde solo: OK")) { res.statusCode = 429; return res.end(JSON.stringify({ error: { code: 429, message: "Resource has been exhausted (e.g. check quota).", status: "RESOURCE_EXHAUSTED" } })); }
       // Transcripción / descripción de archivos (sin herramientas ni JSON)
       if (!body.tools && body.generationConfig?.responseMimeType !== "application/json" && body.contents?.[0]?.parts?.some((p: any) => p.inlineData)) {
@@ -927,4 +929,27 @@ test("entrenar al asistente: información, indicaciones, enlaces, catálogo con 
   assert.equal(img.body.image.link, "https://cdn.example.com/hem.jpg");
   assert.match(img.body.image.caption, /Hemograma completo[\s\S]*\$25\.000/);
   assert.ok(graphCalls.some((c: any) => c.body?.to === "573150000041" && c.body?.type === "text" && /agendo/.test(c.body.text.body)), "y luego el texto");
+});
+
+test("claves de Gemini de respaldo: si la principal se queda sin cupo, responde con la siguiente", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "resp", name: "Tienda R", phone_number_id: "8996", access_token: "EAAG-r", provider: "gemini", knowledge: "Tenis $100.000" }) });
+  const main = "AIzaSinCupo000000000000000000000000000", backup = "AIzaRespaldo0000000000000000000000000";
+  const r1 = await (await adminFetch("/agency/clients/resp/gemini-key", { method: "PUT", body: JSON.stringify({ key: main }) })).json();
+  assert.ok(r1.ok, "la principal se guarda aunque esté sin cupo");
+  assert.equal((await adminFetch("/agency/clients/resp/gemini-key", { method: "PUT", body: JSON.stringify({ key: "corta", backup: true }) })).status, 400);
+  assert.equal((await adminFetch("/agency/clients/resp/gemini-key", { method: "PUT", body: JSON.stringify({ key: main, backup: true }) })).status, 400, "no repite la principal");
+  const r2 = await (await adminFetch("/agency/clients/resp/gemini-key", { method: "PUT", body: JSON.stringify({ key: backup, backup: true }) })).json();
+  assert.deepEqual(r2.backups, ["…0000"]);
+  const pub = await (await adminFetch("/tenants/resp")).json();
+  assert.equal(pub.gemini_backup_enc, undefined, "nunca expone las claves");
+  const g0 = geminiCalls.length;
+  const t = await (await adminFetch("/tenants/resp/ai-test", { method: "POST", body: "{}" })).json();
+  assert.ok(t.ok, JSON.stringify(t));
+  const used = geminiCalls.slice(g0).map((c: any) => c.key);
+  assert.ok(used.includes(main) && used[used.length - 1] === backup, "probó la principal y respondió con el respaldo");
+  // La principal queda "enfriando": la siguiente vez arranca directo con el respaldo
+  const g1 = geminiCalls.length;
+  assert.ok((await (await adminFetch("/tenants/resp/ai-test", { method: "POST", body: "{}" })).json()).ok);
+  assert.equal(geminiCalls[g1].key, backup);
+  assert.deepEqual((await (await adminFetch("/agency/clients/resp/gemini-backup/0", { method: "DELETE" })).json()).backups, []);
 });

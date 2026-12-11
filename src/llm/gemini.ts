@@ -24,7 +24,20 @@ function gemini(apiKey?: string): GoogleGenAI {
   return c;
 }
 
-/** Clave de Gemini propia del negocio (si la tiene); si no, se usa la de la agencia. */
+/**
+ * Claves propias del negocio en orden: la principal y luego las de respaldo (cuentas o proyectos de Google distintos).
+ * Si no tiene ninguna, la lista queda vacía y se usa la de la agencia (GEMINI_API_KEY).
+ */
+export function tenantGeminiKeys(t: { gemini_key_enc?: string | null; gemini_backup_enc?: string | null } | Tenant | undefined): string[] {
+  const out: string[] = [];
+  const main = tenantGeminiKey(t);
+  if (main) out.push(main);
+  const enc = (t as { gemini_backup_enc?: string | null } | undefined)?.gemini_backup_enc;
+  if (enc) { try { for (const k of JSON.parse(decrypt(enc))) if (typeof k === "string" && k && !out.includes(k)) out.push(k); } catch { /* clave maestra cambió */ } }
+  return out;
+}
+
+/** Clave de Gemini propia principal del negocio (si la tiene); si no, se usa la de la agencia. */
 export function tenantGeminiKey(t: { gemini_key_enc?: string | null } | Tenant | undefined): string | undefined {
   const enc = (t as { gemini_key_enc?: string | null } | undefined)?.gemini_key_enc;
   if (!enc) return undefined;
@@ -61,7 +74,35 @@ const badKey = (e: unknown) => (e as { status?: number }).status === 401 || /API
 // Modelos que Google ya no ofrece a esta clave (404): se saltan por 1 hora para responder más rápido
 const dead = new Map<string, number>();
 
-export async function generateWithFallback(models: string[], build: (model: string) => any, apiKey?: string) {
+// Claves que se quedaron sin cupo, sin facturación o inválidas: se dejan de últimas por un rato
+const cooling = new Map<string, number>();
+const keyLevel = (e: unknown) => { const st = (e as { status?: number }).status; return badKey(e) || st === 429 || st === 403; };
+
+/**
+ * Genera con la primera clave que funcione: si una clave falla en todos los modelos (sin cupo, sin facturación, inválida),
+ * pasa a la siguiente clave de respaldo. Un string o undefined se comporta como antes (una sola clave).
+ */
+export async function generateWithFallback(models: string[], build: (model: string) => any, apiKey?: string | string[]) {
+  const keys = Array.isArray(apiKey) ? (apiKey.length ? apiKey : [undefined]) : [apiKey];
+  if (keys.length === 1) return generateWithKey(models, build, keys[0]);
+  const now = Date.now();
+  const ordered = [...keys.filter((k) => (cooling.get(k!) ?? 0) <= now), ...keys.filter((k) => (cooling.get(k!) ?? 0) > now)];
+  let lastErr: unknown;
+  for (const [i, key] of ordered.entries()) {
+    try {
+      const res = await generateWithKey(models, build, key);
+      cooling.delete(key!);
+      return res;
+    } catch (e) {
+      lastErr = e;
+      if (keyLevel(e)) cooling.set(key!, Date.now() + 15 * 60_000);
+      if (i < ordered.length - 1) console.warn(`[gemini] la clave …${String(key).slice(-4)} falló (${(e as { status?: number }).status ?? (e as Error).message}); usando la clave de respaldo`);
+    }
+  }
+  throw lastErr;
+}
+
+async function generateWithKey(models: string[], build: (model: string) => any, apiKey?: string) {
   let lastErr: unknown;
   const keyTag = (apiKey || process.env.GEMINI_API_KEY || "").slice(-6);
   for (const model of [...new Set(models)]) {
@@ -95,7 +136,7 @@ import { toWhatsAppFormat } from "../format.js";
 export const geminiProvider: Provider = async ({ tenant, system, turnContext, history, attachments = [], state }) => {
   const model = tenant.model || config.geminiModel;
   const models = modelChain(tenant.model);
-  const apiKey = tenantGeminiKey(tenant);
+  const apiKey = tenantGeminiKeys(tenant);
 
   const contents: Content[] = history.map((h) => ({
     role: h.role === "user" ? "user" : "model",

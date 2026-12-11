@@ -6,7 +6,7 @@
  */
 import { ThinkingLevel } from "@google/genai";
 import { aiUsage, contacts, db, tenants, type Contact, type Tenant } from "./db.js";
-import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
 import { addLabel, resolveLabels } from "./labels.js";
 import { isOldConversation, replyWithAgent, serial, skipByScope } from "./webhook.js";
 
@@ -111,7 +111,7 @@ No incluyas teléfonos, documentos ni datos clínicos. Si el cliente lleva más 
     model,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 600, ...(/gemini-([3-9]|\d{2})/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }) },
-  }), tenantGeminiKey(t));
+  }), tenantGeminiKeys(t));
   const um = res.usageMetadata;
   if (um) aiUsage.add(t.id, "gemini", um.promptTokenCount ?? 0, (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0));
   let out: { etapa?: string; puntaje?: number; temperatura?: string; resumen?: string; siguiente_paso?: string; valor?: number | null } = {};

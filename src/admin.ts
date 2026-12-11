@@ -13,7 +13,7 @@ import { clientCountry } from "./legal.js";
 import { aiStatus, explainError, recordAiError, recordAiOk } from "./health.js";
 import { activeLabels, addLabel, ensureAlertTemplate, humanReplied, LABELS, labeledChats, parsePhones, resolveLabels } from "./labels.js";
 import { followupCandidates, pipeline, runFollowups, scoreContact, setStage, STAGES } from "./crm.js";
-import { generateWithFallback, modelChain, tenantGeminiKey } from "./llm/gemini.js";
+import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
 import { resumeChat, shouldResume } from "./webhook.js";
 import { kapsoAdmin } from "./kapso-routes.js";
 import { proposalAdmin } from "./proposals.js";
@@ -105,8 +105,8 @@ function loadTenant(req: Request, res: Response, next: NextFunction) {
 
 function publicTenant(t: Tenant) {
   // Nunca se devuelven credenciales, ni siquiera cifradas
-  const { access_token_enc, portal_key_hash, wa_pin_enc, kapso_key_enc, gemini_key_enc, portal_key_enc, ...rest } =
-    t as Tenant & { kapso_key_enc?: string | null; gemini_key_enc?: string | null; portal_key_enc?: string | null };
+  const { access_token_enc, portal_key_hash, wa_pin_enc, kapso_key_enc, gemini_key_enc, gemini_backup_enc, portal_key_enc, ...rest } =
+    t as Tenant & { kapso_key_enc?: string | null; gemini_key_enc?: string | null; gemini_backup_enc?: string | null; portal_key_enc?: string | null };
   return { ...rest, has_portal_key: !!portal_key_hash, has_own_gemini_key: !!gemini_key_enc };
 }
 
@@ -333,7 +333,7 @@ admin.post("/tenants/:tenantId/ai-test", loadTenant, async (_req, res) => {
   try {
     if ((t.provider || config.aiProvider) === "claude") return res.json({ ok: true, note: "Este cliente usa Claude" });
     let used = "";
-    const r = await generateWithFallback(modelChain(t.model), (model) => ((used = model), { model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }), tenantGeminiKey(t));
+    const r = await generateWithFallback(modelChain(t.model), (model) => ((used = model), { model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }), tenantGeminiKeys(t));
     recordAiOk(t.id);
     res.json({ ok: true, ms: Date.now() - t0, model: used, own_key: !!tenantGeminiKey(t), reply: (r.text ?? "").trim().slice(0, 40) });
   } catch (e) {
