@@ -6,7 +6,7 @@ import { recordAiError, recordAiOk } from "./health.js";
 import { wa } from "./whatsapp.js";
 import { saveUnderstanding, understandMedia } from "./media-ai.js";
 import { hadConversationBefore } from "./kapso.js";
-import { activeLabels, addLabel, humanReplied, labelsFromReply, parsePhones } from "./labels.js";
+import { activeLabels, addLabel, alertFailed, humanReplied, labelsFromReply, parsePhones, teamInbound } from "./labels.js";
 
 const OPT_OUT = /^\s*(baja|stop|parar|no m[aá]s mensajes|cancelar suscripci[oó]n|unsubscribe)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(alta|start|suscribir(me)?)\s*[.!]*\s*$/i;
@@ -166,8 +166,8 @@ async function handleMessage(tenant: Tenant, value: any, m: any): Promise<void> 
   const from = String(m.from ?? m.from_user_id ?? "");
   if (!from) { console.warn(`[${tenant.id}] mensaje sin remitente:`, JSON.stringify(m).slice(0, 300)); return; }
   if (m.from && parsePhones((tenant as Tenant & { alert_phones?: string }).alert_phones ?? "").includes(String(m.from))) {
-    db.prepare("UPDATE tenants SET alert_error = NULL WHERE id = ?").run(tenant.id);
     console.log(`[${tenant.id}] mensaje del número de alertas ${m.from}: ventana de 24 h abierta para recibir alertas`);
+    await teamInbound(tenant, String(m.from));
     return;
   }
   const who = value.contacts?.find((c: any) => (m.from && c.wa_id === m.from) || (m.from_user_id && c.user_id === m.from_user_id))?.profile;
@@ -402,7 +402,10 @@ export async function processWebhook(body: any): Promise<void> {
       for (const st of value.statuses ?? []) {
         messages.updateStatus(st.id, st.status);
         if (st.pricing) recordPricing(st.id, st.pricing);
-        if (st.status === "failed") console.warn(`[${tenant.id}] envío fallido a ${st.recipient_id ?? st.recipient_user_id}:`, JSON.stringify(st.errors));
+        if (st.status === "failed") {
+          console.warn(`[${tenant.id}] envío fallido a ${st.recipient_id ?? st.recipient_user_id}:`, JSON.stringify(st.errors));
+          await alertFailed(tenant, st.id, st.errors).catch((e) => console.warn(`[${tenant.id}] reintento de alerta falló:`, (e as Error).message));
+        }
       }
       for (const m of value.messages ?? []) {
         try {

@@ -108,6 +108,7 @@ function startMock(): Promise<number> {
     if (req.method === "GET" && req.url?.includes("/conversations?phone_number=573160000009")) return res.end(JSON.stringify({ data: [{ id: "cv-old", created_at: "2020-01-01T00:00:00.000Z" }] }));
     if (req.method === "GET" && (req.url?.includes("/conversations?") || req.url?.includes("/messages?conversation_id="))) return res.end(JSON.stringify({ data: [] }));
     graphCalls.push({ url: req.url, body, auth: req.headers.authorization, apiKey: req.headers["x-api-key"], method: req.method });
+    if (body?.type === "template" && body?.to === "593999000777") { res.statusCode = 400; return res.end(JSON.stringify({ error: { code: 132001, message: "Template name does not exist in the translation" } })); }
     if (req.url?.includes("/product_catalogs")) return res.end(JSON.stringify({ data: [{ id: "98765432101", name: "Catálogo Lab" }] }));
     if (req.url?.startsWith("/v") && req.url.includes("/98765432101/products")) return res.end(JSON.stringify({ data: [
       { id: "1", retailer_id: "HEM-01", name: "Hemograma completo", price: "$25.000", image_url: "https://cdn.example.com/hem.jpg", availability: "in stock", visibility: "published" },
@@ -508,6 +509,11 @@ test("etiquetas de atención: la IA y la red de seguridad etiquetan, se alerta a
   await adminFetch("/tenants/etiq/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "300 111 2233, +57 315 444 5566" }) });
   const msg = (id: string, from: string, body: string) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: {
     metadata: { phone_number_id: "8894" }, contacts: [{ wa_id: from, profile: { name: "Lu" } }], messages: [{ id, from, type: "text", text: { body } }] } }] }] });
+  // Los números del equipo escribieron hace poco: su ventana de 24 h está abierta → las alertas van como texto
+  for (const [id, from] of [["wamid.team0a", "573001112233"], ["wamid.team0b", "573154445566"]]) {
+    const h = msg(id, from, "hola"); await fetch(base + "/webhook", { method: "POST", body: h, headers: { "x-hub-signature-256": sign(h) } });
+  }
+  await wait(300);
   const g0 = graphCalls.length;
   for (const b of [msg("wamid.lab1", "573150000031", "Tienen los negros en talla 40?"), msg("wamid.lab2", "573150000032", "Me gusta la sandalia dorada")]) {
     await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
@@ -952,4 +958,41 @@ test("claves de Gemini de respaldo: si la principal se queda sin cupo, responde 
   assert.ok((await (await adminFetch("/tenants/resp/ai-test", { method: "POST", body: "{}" })).json()).ok);
   assert.equal(geminiCalls[g1].key, backup);
   assert.deepEqual((await (await adminFetch("/agency/clients/resp/gemini-backup/0", { method: "DELETE" })).json()).backups, []);
+});
+
+test("alertas al equipo: con la ventana cerrada usan plantilla, si no está lista quedan en cola y llegan al escribir", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "alertas2", name: "Fundación A", phone_number_id: "8997", waba_id: "7788", access_token: "EAAG-al", provider: "gemini", knowledge: "Tenis $100.000" }) });
+  // Guardar los números pide la plantilla a Meta automáticamente
+  const g0 = graphCalls.length;
+  await adminFetch("/tenants/alertas2/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "+593 99 936 4618" }) });
+  await wait(400);
+  assert.ok(graphCalls.slice(g0).some((c: any) => c.url.includes("/7788/message_templates") && c.method === "POST" && c.body.name === "alerta_equipo_bioagente"), "creó la plantilla sola");
+  // Llega un cliente nuevo que necesita asesora: el número del equipo nunca escribió → va por plantilla
+  const g1 = graphCalls.length;
+  const b = inbound("wamid.al1", "Tienen los negros en talla 40?", "8997", "593990000001");
+  await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(1800);
+  const tpl = graphCalls.slice(g1).find((c: any) => c.body?.to === "593999364618");
+  assert.ok(tpl, "envió la alerta");
+  assert.equal(tpl.body.type, "template");
+  assert.equal(tpl.body.template.name, "alerta_equipo_bioagente");
+  assert.ok(tpl.body.template.components[0].parameters.every((p: any) => !/\n/.test(p.text)), "parámetros sin saltos de línea");
+  // Si Meta rechaza un texto después por ventana cerrada (131047), se reintenta con la plantilla
+  const st = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "8997" },
+    statuses: [{ id: "wamid.noexiste", status: "failed", recipient_id: "593999364618", errors: [{ code: 131047 }] }] } }] }] });
+  assert.equal((await fetch(base + "/webhook", { method: "POST", body: st, headers: { "x-hub-signature-256": sign(st) } })).status, 200);
+  // Plantilla aún no aprobada: la alerta queda en cola y le llega apenas ese número escribe al negocio
+  await adminFetch("/tenants/alertas2/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "+593 99 900 0777" }) });
+  const b2 = inbound("wamid.al2", "Tienen los negros en talla 40?", "8997", "593990000002");
+  await fetch(base + "/webhook", { method: "POST", body: b2, headers: { "x-hub-signature-256": sign(b2) } });
+  await wait(1800);
+  const lab = await (await adminFetch("/tenants/alertas2/labels")).json();
+  assert.match(lab.alert_error ?? "", /revisión de Meta|guardada/);
+  const g2 = graphCalls.length;
+  const hi = inbound("wamid.al3", "hola", "8997", "593999000777");
+  await fetch(base + "/webhook", { method: "POST", body: hi, headers: { "x-hub-signature-256": sign(hi) } });
+  await wait(600);
+  const q = graphCalls.slice(g2).find((c: any) => c.body?.to === "593999000777" && c.body?.type === "text");
+  assert.ok(q && /alerta pendiente/.test(q.body.text.body) && q.body.text.body.includes("593990000002"), "entregó la alerta en cola");
+  assert.equal((await (await adminFetch("/tenants/alertas2/labels")).json()).alert_error, null);
 });

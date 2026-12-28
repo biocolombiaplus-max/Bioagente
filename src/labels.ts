@@ -111,6 +111,74 @@ export function parsePhones(raw: string, cc = "57"): string[] {
 }
 
 const ALERT_TEMPLATE = "alerta_equipo_bioagente";
+
+/*
+ * Entrega confiable de alertas al equipo. WhatsApp solo deja escribir texto libre a un número que le escribió al negocio
+ * en las últimas 24 h; fuera de esa ventana hace falta una plantilla aprobada. Por eso:
+ *  1. Se lleva la cuenta de cuándo escribió por última vez cada número del equipo (team_inbound).
+ *  2. Ventana abierta → texto. Cerrada → plantilla (se crea sola si falta).
+ *  3. Si la plantilla aún no está aprobada, la alerta queda en cola y se entrega apenas el número escriba al negocio.
+ *  4. Antes de que se cierre la ventana se le pide al número del equipo que responda 👍, para mantenerla abierta.
+ *  5. Si Meta rechaza el texto después (estado "failed" por ventana cerrada), se reintenta con la plantilla.
+ */
+db.exec(`CREATE TABLE IF NOT EXISTS team_inbound (
+  tenant_id TEXT NOT NULL, phone TEXT NOT NULL, last_at TEXT NOT NULL, pinged_at TEXT,
+  PRIMARY KEY (tenant_id, phone)
+);
+CREATE TABLE IF NOT EXISTS pending_alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id TEXT NOT NULL, phone TEXT NOT NULL, text TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);`);
+
+const WINDOW_MS = 23.5 * 3_600_000;
+const parseDb = (v: string) => Date.parse(v.includes("T") ? v : v.replace(" ", "T") + "Z");
+function windowOpen(tenantId: string, phone: string): boolean {
+  const r = db.prepare("SELECT last_at FROM team_inbound WHERE tenant_id = ? AND phone = ?").get(tenantId, phone) as { last_at: string } | undefined;
+  return !!r && Date.now() - parseDb(r.last_at) < WINDOW_MS;
+}
+/** Los parámetros de plantilla no admiten saltos de línea, tabulaciones ni más de 4 espacios seguidos. */
+const param = (v: string, max = 200) => String(v || "-").replace(/[\n\r\t]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, max) || "-";
+
+const templateTried = new Map<string, number>();
+async function templateName(tenant: AlertTenant): Promise<string | null> {
+  if (tenant.alert_template) return tenant.alert_template;
+  // Se crea sola la primera vez que hace falta (máx. un intento por hora)
+  if ((templateTried.get(tenant.id) ?? 0) > Date.now() - 3_600_000) return null;
+  templateTried.set(tenant.id, Date.now());
+  try { const r = await ensureAlertTemplate(tenant); console.log(`[${tenant.id}] plantilla de alertas creada (${r.status})`); return r.name; }
+  catch (e) { console.warn(`[${tenant.id}] no se pudo crear la plantilla de alertas:`, (e as Error).message); return null; }
+}
+
+// Textos enviados recientemente a números del equipo: si Meta los rechaza después por ventana cerrada, se reintenta con plantilla
+const sentAlerts = new Map<string, { tenantId: string; to: string; text: string; params: string[]; at: number }>();
+
+async function deliverAlert(tenant: AlertTenant, to: string, text: string, params: string[]): Promise<string | null> {
+  if (windowOpen(tenant.id, to)) {
+    try {
+      const ids = await wa.sendText(tenant, to, text);
+      for (const id of ids) if (id) sentAlerts.set(id, { tenantId: tenant.id, to, text, params, at: Date.now() });
+      return null;
+    } catch (e) { console.warn(`[${tenant.id}] alerta por texto a ${to} falló, se intenta con plantilla:`, (e as Error).message); }
+  }
+  return viaTemplate(tenant, to, text, params);
+}
+
+async function viaTemplate(tenant: AlertTenant, to: string, text: string, params: string[]): Promise<string | null> {
+  const tpl = await templateName(tenant);
+  if (tpl) {
+    try { await wa.sendTemplate(tenant, to, tpl, "es", params.map((p) => param(p))); return null; }
+    catch (e) {
+      const msg = (e as Error).message;
+      db.prepare("INSERT INTO pending_alerts (tenant_id, phone, text) VALUES (?, ?, ?)").run(tenant.id, to, text);
+      return /132001|not exist|does not exist|PENDING|pending|132000|paused|132015/i.test(msg)
+        ? `La plantilla de alertas aún está en revisión de Meta (suele tardar minutos). La alerta quedó guardada y le llega a +${to} apenas escriba un "hola" al WhatsApp del negocio.`
+        : `No se pudo alertar a +${to} con la plantilla (${msg.slice(0, 120)}). La alerta quedó guardada y le llega apenas escriba al WhatsApp del negocio.`;
+    }
+  }
+  db.prepare("INSERT INTO pending_alerts (tenant_id, phone, text) VALUES (?, ?, ?)").run(tenant.id, to, text);
+  return `+${to} no le ha escrito al negocio en las últimas 24 h y la plantilla de alertas no está lista. La alerta quedó guardada: le llega apenas envíe un "hola" al WhatsApp del negocio. Toca 📄 Plantilla de alertas para que siempre lleguen.`;
+}
+
 async function alertTeam(tenant: AlertTenant, contact: Contact, label: string, note: string | null) {
   const def = LABELS.find((l) => l.id === label)!;
   const name = contact.full_name || contact.profile_name || "Cliente";
@@ -119,21 +187,62 @@ async function alertTeam(tenant: AlertTenant, contact: Contact, label: string, n
   if (!phones.length) return;
   const phone = /^\d+$/.test(contact.wa_id);
   const text = `${def.emoji} *${def.label}*\n👤 ${name}${phone ? ` · +${contact.wa_id}` : " (cliente con @usuario, sin número visible)"}${note ? `\n📝 ${note}` : ""}${phone ? `\n\n💬 Abrir chat: https://wa.me/${contact.wa_id}` : "\n\n💬 Ábrelo desde el panel de Bioagente"}`;
+  const params = [`${def.emoji} ${def.label}`, `${name}${phone ? ` +${contact.wa_id}` : ""}`, note || "Revisa el chat"];
   let problem: string | null = null;
   for (const to of phones) {
-    try {
-      await wa.sendText(tenant, to, text);
-    } catch (e) {
-      // Fuera de la ventana de 24 h solo se puede escribir con una plantilla aprobada
-      if (tenant.alert_template) {
-        try { await wa.sendTemplate(tenant, to, tenant.alert_template, "es", [`${def.emoji} ${def.label}`, `${name} +${contact.wa_id}`, (note || "Revisa el chat").slice(0, 200)]); continue; }
-        catch (e2) { problem = `No se pudo alertar a +${to}: ${(e2 as Error).message.slice(0, 160)}`; }
-      } else {
-        problem = `No llegó la alerta a +${to}: WhatsApp solo deja escribirle si ese número le escribió al negocio en las últimas 24 h. Desde +${to} envía un "hola" al WhatsApp del negocio (el asistente no le responde), o toca 📄 Plantilla de alertas para que llegue siempre.`;
-      }
-    }
+    try { problem = (await deliverAlert(tenant, to, text, params)) ?? problem; }
+    catch (e) { problem = `No se pudo alertar a +${to}: ${(e as Error).message.slice(0, 160)}`; }
   }
   db.prepare("UPDATE tenants SET alert_error = ? WHERE id = ?").run(problem, tenant.id);
+}
+
+/** Un número del equipo le escribió al negocio: se abre su ventana de 24 h y se entregan las alertas que estaban en cola. */
+export async function teamInbound(tenant: Tenant, phone: string) {
+  db.prepare(`INSERT INTO team_inbound (tenant_id, phone, last_at, pinged_at) VALUES (?, ?, datetime('now'), NULL)
+    ON CONFLICT(tenant_id, phone) DO UPDATE SET last_at = datetime('now'), pinged_at = NULL`).run(tenant.id, phone);
+  const pending = db.prepare("SELECT id, text FROM pending_alerts WHERE tenant_id = ? AND phone = ? ORDER BY id").all(tenant.id, phone) as { id: number; text: string }[];
+  if (!pending.length) { db.prepare("UPDATE tenants SET alert_error = NULL WHERE id = ?").run(tenant.id); return; }
+  const recent = pending.slice(-10);
+  const body = `🔔 *Tienes ${pending.length} alerta${pending.length === 1 ? "" : "s"} pendiente${pending.length === 1 ? "" : "s"}*\n\n${recent.map((p) => p.text).join("\n\n— — —\n\n")}${pending.length > recent.length ? `\n\n…y ${pending.length - recent.length} más en el panel de Bioagente.` : ""}`;
+  try {
+    await wa.sendText(tenant, phone, body);
+    db.prepare(`DELETE FROM pending_alerts WHERE tenant_id = ? AND phone = ? AND id <= ?`).run(tenant.id, phone, pending[pending.length - 1].id);
+    db.prepare("UPDATE tenants SET alert_error = NULL WHERE id = ?").run(tenant.id);
+    console.log(`[${tenant.id}] ${pending.length} alerta(s) en cola entregadas a ${phone}`);
+  } catch (e) { console.warn(`[${tenant.id}] no se pudieron entregar las alertas en cola a ${phone}:`, (e as Error).message); }
+}
+
+/** Estado "failed" de un mensaje: si era una alerta al equipo rechazada por ventana cerrada, se reintenta con plantilla. */
+export async function alertFailed(tenant: Tenant, messageId: string, errors: any[] | undefined) {
+  const a = sentAlerts.get(messageId);
+  if (!a) return;
+  sentAlerts.delete(messageId);
+  const codes = (errors ?? []).map((e) => Number(e?.code));
+  if (!codes.some((c) => c === 131047 || c === 131026 || c === 470)) return;
+  db.prepare("UPDATE team_inbound SET last_at = '2000-01-01 00:00:00' WHERE tenant_id = ? AND phone = ?").run(tenant.id, a.to);
+  const problem = await viaTemplate(tenant as AlertTenant, a.to, a.text, a.params);
+  db.prepare("UPDATE tenants SET alert_error = ? WHERE id = ?").run(problem, tenant.id);
+}
+
+/**
+ * Mantiene abierta la ventana de 24 h de los números del equipo: unas horas antes de que se cierre les pide responder 👍
+ * (es un mensaje dentro de la ventana, permitido y sin costo). Así las alertas siguen llegando aunque no haya plantilla.
+ */
+export async function keepTeamWindows() {
+  for (const [k, v] of sentAlerts) if (Date.now() - v.at > 3_600_000) sentAlerts.delete(k);
+  const rows = db.prepare(`SELECT ti.tenant_id, ti.phone FROM team_inbound ti JOIN tenants t ON t.id = ti.tenant_id
+    WHERE t.active = 1 AND ti.pinged_at IS NULL AND ti.last_at < datetime('now', '-20 hours') AND ti.last_at > datetime('now', '-23 hours')`).all() as { tenant_id: string; phone: string }[];
+  for (const r of rows) {
+    const t = db.prepare("SELECT * FROM tenants WHERE id = ?").get(r.tenant_id) as AlertTenant | undefined;
+    if (!t || !parsePhones(t.alert_phones ?? "").includes(r.phone)) continue;
+    try {
+      await wa.sendText(t, r.phone, "🔔 *Bioagente:* para seguir recibiendo aquí las alertas de clientes que necesitan atención, responde con un 👍 a este mensaje.");
+      db.prepare("UPDATE team_inbound SET pinged_at = datetime('now') WHERE tenant_id = ? AND phone = ?").run(r.tenant_id, r.phone);
+    } catch (e) { console.warn(`[${r.tenant_id}] no se pudo recordar al número de alertas ${r.phone}:`, (e as Error).message); }
+  }
+}
+export function startAlertScheduler() {
+  setInterval(() => void keepTeamWindows().catch((e) => console.warn("[alertas] error:", (e as Error).message)), 15 * 60_000).unref();
 }
 
 /** Crea (o reutiliza) la plantilla de utilidad para alertar al equipo fuera de la ventana de 24 h. */

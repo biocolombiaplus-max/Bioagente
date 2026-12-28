@@ -386,6 +386,9 @@ admin.put("/tenants/:tenantId/alerts", loadTenant, (req, res) => {
   if (bad) return res.status(400).json({ error: `El número +${bad} no parece completo. Elige el país y escribe el celular.` });
   if (phones.includes(String(t.phone_number_id))) return res.status(400).json({ error: "Usa números distintos al del negocio" });
   db.prepare("UPDATE tenants SET alert_phones = ?, alert_error = NULL WHERE id = ?").run(phones.join(", "), t.id);
+  // La plantilla de alertas se pide sola a Meta: así las alertas llegan aunque el número del equipo no haya escrito en 24 h
+  const tt = t as Tenant & { alert_template?: string | null };
+  if (phones.length && !tt.alert_template && t.waba_id) void ensureAlertTemplate(t).catch((e) => console.warn(`[${t.id}] plantilla de alertas:`, (e as Error).message));
   res.json({ alert_phones: phones.join(", ") });
 });
 admin.post("/tenants/:tenantId/alert-template", loadTenant, async (_req, res) => {
