@@ -1015,3 +1015,20 @@ test("cuando la IA vuelve a funcionar (clave nueva), responde a quienes quedaron
   const hs = await (await adminFetch("/tenants/fabi/handoffs")).json();
   assert.ok(!(Array.isArray(hs) ? hs : hs.handoffs ?? []).some((h: any) => h.contact_id === c.id), "ya no está en Requieren humano");
 });
+
+test("conexión de WhatsApp: detecta que dejaron de llegar mensajes y el diagnóstico vuelve a suscribir la app", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "silencio", name: "Lab Silencio", phone_number_id: "8999", waba_id: "9911", access_token: "EAAG-s", provider: "gemini", knowledge: "x" }) });
+  for (let i = 0; i < 16; i++) {
+    const b = inbound(`wamid.sil${i}`, "hola", "8999", `5731100001${String(i).padStart(2, "0")}`);
+    await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  }
+  await wait(1500);
+  assert.equal((await (await adminFetch("/tenants/silencio/stats")).json()).inbound.stalled, false, "recibe mensajes: todo normal");
+  { const { default: Database } = await import("better-sqlite3"); const db = new Database(DB); db.prepare("UPDATE messages SET created_at = datetime('now','-3 days') WHERE tenant_id = 'silencio'").run(); db.close(); }
+  const st = (await (await adminFetch("/tenants/silencio/stats")).json()).inbound;
+  assert.equal(st.stalled, true, "3 días sin mensajes en un número activo");
+  const g0 = graphCalls.length;
+  const r = await (await adminFetch("/tenants/silencio/whatsapp-check", { method: "POST", body: "{}" })).json();
+  assert.equal(r.ok, true); assert.equal(r.fixed, true);
+  assert.ok(graphCalls.slice(g0).some((c: any) => c.url.includes("/9911/subscribed_apps") && c.method === "POST"), "volvió a suscribir la app");
+});

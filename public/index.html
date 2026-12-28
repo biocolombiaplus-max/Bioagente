@@ -390,6 +390,13 @@ async function aiTest() {
   } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = "🧪 Probar IA"; }
 }
 
+async function waCheck() {
+  const b = $("#waFix"); if (b) { b.disabled = true; b.textContent = "Revisando…"; }
+  try { const r = await api(`/tenants/${TENANT.id}/whatsapp-check`, { method: "POST", body: "{}" });
+    alert(`${r.status}\n\nQué hacer:\n• ${r.steps.join("\n• ")}`); }
+  catch (e) { alert(e.message); } finally { if (b) { b.disabled = false; b.textContent = "🔌 Revisar y reparar"; } }
+}
+
 async function refresh() {
   if (!TENANT) return;
   const id = TENANT.id;
@@ -400,6 +407,9 @@ async function refresh() {
   const ai = s.ai || {};
   $("#aiAlert").innerHTML = !ai.active ? `<div class="aialert"><span>⏸️ <b>El asistente de ${esc(TENANT.name)} está suspendido</b> (pago vencido o pausado desde el panel de agencia). Mientras tanto no responde.</span></div>`
     : ai.failing ? `<div class="aialert"><span>⚠️ <b>El asistente no está pudiendo responder.</b> ${esc(ai.error)}<br><small>Último fallo: ${esc(hb(ai.error_at))} · Los chats afectados aparecen en “Requieren humano”.</small></span><button id="aiTest2">🧪 Probar de nuevo</button></div>` : "";
+  const inb = s.inbound || {};
+  if (ai.active && inb.stalled) $("#aiAlert").innerHTML += `<div class="aialert"><span>📵 <b>No están llegando los mensajes de WhatsApp</b> desde ${esc(hb(inb.last_inbound_at))}. Si en el celular sí llegan, se perdió la conexión con Meta.<br><small>Toca “Revisar y reparar”: se vuelve a conectar y te dice qué hacer si falta algo.</small></span><button id="waFix">🔌 Revisar y reparar</button></div>`;
+  if ($("#waFix")) $("#waFix").onclick = waCheck;
   $("#aiOk").textContent = ai.ok_at && !ai.failing ? `✅ IA funcionando · última respuesta ${hb(ai.ok_at)}` : "";
   if ($("#aiTest2")) $("#aiTest2").onclick = aiTest;
   CL = cl; renderList();

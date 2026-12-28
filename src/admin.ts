@@ -22,6 +22,7 @@ import { fetchPageText, products, syncCatalog } from "./catalog.js";
 import { tenantLinks } from "./prompt.js";
 import { sectorGroup } from "./sector-catalog.js";
 import { testAgent } from "./agent.js";
+import { checkWhatsApp, inboundStatus } from "./wa-health.js";
 
 export const admin = express.Router();
 admin.use(express.json({ limit: "8mb" })); // 8 MB por la subida de imágenes de la landing
@@ -176,7 +177,11 @@ admin.post("/tenants/:tenantId/portal-key", onlyAdmin, loadTenant, (_req, res) =
 });
 
 admin.get("/tenants/:tenantId", loadTenant, (_req, res) => res.json(publicTenant(res.locals.tenant)));
-admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...stats(res.locals.tenant.id), ai: aiStatus(res.locals.tenant.id) }));
+admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...stats(res.locals.tenant.id), ai: aiStatus(res.locals.tenant.id), inbound: inboundStatus(res.locals.tenant.id) }));
+/** Diagnóstico de la conexión de WhatsApp (y reparación: vuelve a suscribir la app). Lo puede usar la agencia o el negocio. */
+admin.post("/tenants/:tenantId/whatsapp-check", loadTenant, async (_req, res) => {
+  try { res.json(await checkWhatsApp(res.locals.tenant)); } catch (e) { res.status(502).json({ error: (e as Error).message }); }
+});
 
 /** Comportamiento del asistente (lo puede cambiar la agencia o el propio negocio desde su app). */
 admin.put("/tenants/:tenantId/behavior", loadTenant, (req, res) => {
