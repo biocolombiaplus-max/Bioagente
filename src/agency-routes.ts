@@ -15,6 +15,7 @@ import { LEARN_EVERY_HOURS, runLearning } from "./learning.js";
 import { whatsappUsage } from "./usage.js";
 import { aiUsage } from "./db.js";
 import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
+import { recoverAiFailures } from "./webhook.js";
 import { wa, WhatsAppError } from "./whatsapp.js";
 import { invites, signupEnabled } from "./signup.js";
 
@@ -196,7 +197,9 @@ agency.put("/clients/:id/gemini-key", async (req, res) => {
   try {
     const r = await generateWithFallback(modelChain(t.model), (model) => ({ model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }), key);
     db.prepare("UPDATE tenants SET gemini_key_enc = ? WHERE id = ?").run(encrypt(key), t.id);
-    res.json({ ok: true, own: true, reply: (r.text ?? "").trim().slice(0, 20) });
+    // Clave nueva y funcionando: se responde ya a los clientes que quedaron esperando por la falla de la IA
+    const retried = recoverAiFailures(t.id);
+    res.json({ ok: true, own: true, reply: (r.text ?? "").trim().slice(0, 20), retried });
   } catch (e) {
     const msg = explainError(e);
     // Si la clave es válida pero Google está saturado, se guarda igual (no es culpa de la clave)

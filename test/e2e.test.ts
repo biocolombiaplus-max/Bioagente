@@ -996,3 +996,22 @@ test("alertas al equipo: con la ventana cerrada usan plantilla, si no está list
   assert.ok(q && /alerta pendiente/.test(q.body.text.body) && q.body.text.body.includes("593990000002"), "entregó la alerta en cola");
   assert.equal((await (await adminFetch("/tenants/alertas2/labels")).json()).alert_error, null);
 });
+
+test("cuando la IA vuelve a funcionar (clave nueva), responde a quienes quedaron con el mensaje de cortesía", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "fabi", name: "Lab Fabi", phone_number_id: "8998", access_token: "EAAG-f", provider: "gemini", knowledge: "Hemograma $25.000" }) });
+  await adminFetch("/agency/clients/fabi/gemini-key", { method: "PUT", body: JSON.stringify({ key: "AIzaSinCupo000000000000000000000000000" }) });
+  const b = inbound("wamid.fab1", "Hola Dra buenas noches", "8998", "573110000099");
+  await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(9000);
+  const c = (await (await adminFetch("/tenants/fabi/contacts")).json()).find((x: any) => x.wa_id === "573110000099");
+  let msgs = (await (await adminFetch(`/tenants/fabi/contacts/${c.id}/messages`)).json()).messages;
+  assert.equal(msgs.filter((m: any) => m.direction === "out").map((m: any) => m.sender).join(), "system", "solo el mensaje de cortesía");
+  // Se guarda una clave que funciona: responde de inmediato al que esperaba
+  const r = await (await adminFetch("/agency/clients/fabi/gemini-key", { method: "PUT", body: JSON.stringify({ key: "AIzaRespaldo0000000000000000000000000" }) })).json();
+  assert.equal(r.retried, 1);
+  await wait(1500);
+  msgs = (await (await adminFetch(`/tenants/fabi/contacts/${c.id}/messages`)).json()).messages;
+  assert.ok(msgs.some((m: any) => m.direction === "out" && m.sender === "bot"), "el asistente respondió");
+  const hs = await (await adminFetch("/tenants/fabi/handoffs")).json();
+  assert.ok(!(Array.isArray(hs) ? hs : hs.handoffs ?? []).some((h: any) => h.contact_id === c.id), "ya no está en Requieren humano");
+});

@@ -464,13 +464,47 @@ export function recoverPending(minAgeMinutes = 0): number {
 }
 
 /**
+ * Clientes que se quedaron solo con el mensaje de cortesía porque la IA falló (sin cupo, clave vencida…): apenas la IA
+ * vuelve a funcionar (o se guarda una clave nueva), el asistente les responde, si siguen dentro de la ventana de 24 h.
+ * Cada chat se reintenta como mucho cada 15 minutos para no gastar cupo mientras la IA siga caída.
+ */
+const failedTry = new Map<number, number>();
+export function recoverAiFailures(tenantId?: string): number {
+  const rows = db.prepare(
+    `SELECT DISTINCT h.contact_id id, h.tenant_id FROM handoffs h JOIN tenants t ON t.id = h.tenant_id JOIN contacts c ON c.id = h.contact_id
+     WHERE h.resolved_at IS NULL AND h.reason LIKE '⚠ El asistente no pudo responder%' AND t.active = 1 AND c.bot_paused = 0
+       AND h.created_at >= datetime('now', '-24 hours')${tenantId ? " AND h.tenant_id = ?" : ""}`,
+  ).all(...(tenantId ? [tenantId] : [])) as { id: number; tenant_id: string }[];
+  let n = 0;
+  for (const { id, tenant_id } of rows) {
+    if (pending.has(id) || locks.has(id) || (!tenantId && (failedTry.get(id) ?? 0) > Date.now() - 15 * 60_000)) continue;
+    const tenant = tenants.get(tenant_id), contact = contacts.get(id);
+    if (!tenant || !contact || isOldConversation(tenant, contact)) continue;
+    if (!pendingInbound(id)) { handoffs.resolveForContact(id); continue; } // ya se respondió o la ventana se cerró
+    failedTry.set(id, Date.now());
+    n++;
+    void serial(id, async () => {
+      const c = contacts.get(id)!;
+      if (c.bot_paused || !pendingInbound(id)) return;
+      if (await skipByScope(tenant, c)) return;
+      if (await replyWithAgent(tenant, c, [], { resume: true })) {
+        handoffs.resolveForContact(id);
+        failedTry.delete(id);
+        console.log(`[${tenant.id}] la IA volvió a funcionar: respondido ${c.wa_id}, que había quedado con el mensaje de cortesía`);
+      }
+    });
+  }
+  return n;
+}
+
+/**
  * Red de seguridad: cada pocos minutos busca clientes que escribieron y siguen sin respuesta (la IA falló, se agotó
  * el cupo un momento, se cayó la conexión…) y el asistente les responde. Respeta chats en manos del equipo.
  */
 export const SWEEP_MINUTES = Number(process.env.SWEEP_MINUTES ?? 3);
 export function startSweep(): NodeJS.Timeout | null {
   if (SWEEP_MINUTES <= 0) return null;
-  const t = setInterval(() => { try { recoverPending(Math.max(2, SWEEP_MINUTES)); } catch (e) { console.error("[revisión] error:", e); } }, SWEEP_MINUTES * 60_000);
+  const t = setInterval(() => { try { recoverPending(Math.max(2, SWEEP_MINUTES)); recoverAiFailures(); } catch (e) { console.error("[revisión] error:", e); } }, SWEEP_MINUTES * 60_000);
   t.unref?.();
   return t;
 }

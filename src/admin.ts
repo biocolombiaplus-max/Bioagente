@@ -14,7 +14,7 @@ import { aiStatus, explainError, recordAiError, recordAiOk } from "./health.js";
 import { activeLabels, addLabel, ensureAlertTemplate, humanReplied, LABELS, labeledChats, parsePhones, resolveLabels } from "./labels.js";
 import { followupCandidates, pipeline, runFollowups, scoreContact, setStage, STAGES } from "./crm.js";
 import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
-import { resumeChat, shouldResume } from "./webhook.js";
+import { recoverAiFailures, resumeChat, shouldResume } from "./webhook.js";
 import { kapsoAdmin } from "./kapso-routes.js";
 import { proposalAdmin } from "./proposals.js";
 import { z } from "zod";
@@ -335,7 +335,9 @@ admin.post("/tenants/:tenantId/ai-test", loadTenant, async (_req, res) => {
     let used = "";
     const r = await generateWithFallback(modelChain(t.model), (model) => ((used = model), { model, contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }], config: { maxOutputTokens: 20 } }), tenantGeminiKeys(t));
     recordAiOk(t.id);
-    res.json({ ok: true, ms: Date.now() - t0, model: used, own_key: !!tenantGeminiKey(t), reply: (r.text ?? "").trim().slice(0, 40) });
+    // La IA responde: los clientes que quedaron esperando por una falla reciben ya su respuesta
+    const retried = recoverAiFailures(t.id);
+    res.json({ ok: true, ms: Date.now() - t0, model: used, own_key: !!tenantGeminiKey(t), reply: (r.text ?? "").trim().slice(0, 40), retried });
   } catch (e) {
     res.json({ ok: false, error: recordAiError(t.id, e) });
   }
