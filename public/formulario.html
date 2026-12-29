@@ -119,7 +119,7 @@ textarea{min-height:100px;resize:vertical}
 
   <form id="f" class="card" novalidate autocomplete="on">
     <!-- Trampa anti-bots -->
-    <input name="company_site" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+    <input name="hp_note" tabindex="-1" autocomplete="new-password" aria-hidden="true" data-lpignore="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
 
     <!-- 1. Empresa -->
     <section class="step" data-name="Tu negocio">
@@ -368,7 +368,7 @@ let saveT;
 function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ form: Object.fromEntries(new FormData($("#f"))), S, cur })); $("#saved").textContent = "💾 Guardado " + new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({ form: (({ hp_note, company_site, ...f }) => f)(Object.fromEntries(new FormData($("#f")))), S, cur })); $("#saved").textContent = "💾 Guardado " + new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }); } catch {}
   }, 400);
 }
 function load() {

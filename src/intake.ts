@@ -196,13 +196,16 @@ intakePublic.get("/api/public/intake/config", (_req, res) => {
   });
 });
 intakePublic.post("/api/public/intake", express.json({ limit: "96kb" }), (req, res) => {
-  if (req.body?.company_site) return res.json({ ok: true }); // trampa anti-bots
+  // Trampa anti-bots: un campo oculto que las personas no llenan. OJO: el autocompletar del navegador a veces lo llena,
+  // así que si el resto del formulario es válido se guarda igual (marcado para revisar) en vez de perderlo.
+  const trap = !!(req.body?.company_site || req.body?.hp_note);
   const key = ipOf(req), now = Date.now();
   const list = (hits.get(key) ?? []).filter((t) => now - t < 3_600_000);
   const d0 = new Date().toISOString().slice(0, 10);
   if (d0 !== day) (day = d0), (dayCount = 0);
   if (list.length >= 4 || dayCount >= DAILY) return res.status(429).json({ error: "Recibimos muchos formularios. Escríbenos por WhatsApp y te ayudamos." });
   const parsed = intakeSchema.safeParse(req.body ?? {});
+  if (!parsed.success && trap) return res.json({ ok: true });
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Revisa los datos", field: parsed.error.issues[0]?.path[0] });
   if (!parsed.data.services.some((s) => s.name) && !parsed.data.price_list) {
     return res.status(400).json({ error: "Agrega al menos un producto o servicio", field: "services" });
@@ -210,7 +213,11 @@ intakePublic.post("/api/public/intake", express.json({ limit: "96kb" }), (req, r
   hits.set(key, [...list, now]);
   dayCount++;
   try {
-    createFromIntake(parsed.data);
+    const id = createFromIntake(parsed.data);
+    if (trap) {
+      db.prepare("UPDATE billing SET notes = notes || ? WHERE tenant_id = ?").run("\n⚠️ Revisar: el campo anti-spam venía lleno (suele ser el autocompletar del navegador).", id);
+      console.warn(`[formulario] ${id}: campo anti-spam lleno, se guardó igual para revisar`);
+    }
     res.json({ ok: true, agency: site.get().agency_name, whatsapp: site.get().agency_whatsapp });
   } catch (e) {
     console.error("[formulario] error:", (e as Error).message);
