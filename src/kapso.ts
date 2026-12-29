@@ -193,8 +193,15 @@ export async function checkConnection(tenantId: string) {
   if (!t) throw new Error("Cliente no encontrado");
   if (!t.kapso_customer_id) return null;
   const r = await platform(t, `/whatsapp/phone_numbers?customer_id=${encodeURIComponent(t.kapso_customer_id)}&per_page=10`);
-  const n = (r.data ?? [])[0];
-  return n ? linkNumber(t.id, String(n.phone_number_id)) : null;
+  const list: any[] = r.data ?? [];
+  if (!list.length) return null;
+  // Tras una reconexión puede quedar el registro viejo (sin acceso en Meta) junto al nuevo: se usa el que Meta sí reconoce
+  for (const n of list) {
+    const ok = await fetch(`${KAPSO_BASE()}/meta/whatsapp/v24.0/${encodeURIComponent(n.phone_number_id)}?fields=display_phone_number`,
+      { headers: { "X-API-Key": kapsoKey(t), Accept: "application/json" } }).then((x) => x.ok).catch(() => false);
+    if (ok) return linkNumber(t.id, String(n.phone_number_id));
+  }
+  return linkNumber(t.id, String(list[0].phone_number_id));
 }
 
 /**
