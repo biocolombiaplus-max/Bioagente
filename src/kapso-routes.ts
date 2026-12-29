@@ -81,6 +81,8 @@ kapsoAdmin.post("/clients/:id/kapso/check", async (req, res) => {
     let infoError: string | undefined;
     const info = await wa.phoneInfo(t).catch((e) => { infoError = (e as Error).message.slice(0, 200); return null; });
     const diag = await diagnoseKapso(t).catch(() => ({ notes: [] as string[], deliveries: null }));
+    const sw = (n as { switched_from?: string }).switched_from;
+    if (sw) diag.notes.unshift(`🔧 El número tenía un registro viejo en Kapso (${sw}) que ya no funciona. Se cambió al registro nuevo (${t.phone_number_id}), que Meta sí reconoce.`);
     if (infoError) diag.notes.unshift(/does not exist|missing permissions|\(#100\)|code":100/i.test(infoError)
       ? "❌ Meta ya no le da acceso a Kapso sobre este número: la conexión quedó a medias o se perdió (otra conexión tomó el número, se quitó la app de Kapso en Meta o el registro no terminó). Así Meta no le entrega los mensajes. Solución: «Enviar enlace nuevo (reconectar)» y que el cliente lo haga desde un COMPUTADOR, escaneando el código QR con WhatsApp Business."
       : "❌ Kapso no deja consultar el número en Meta: " + infoError);

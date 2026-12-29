@@ -101,6 +101,12 @@ function startMock(): Promise<number> {
       if (req.url.startsWith("/platform/v1/webhook_deliveries")) return res.end(JSON.stringify({ data: [{ phone_number_id: "777", status: "failed", response_status: 401, created_at: "2026-12-29T18:03:00Z" }] }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks") return res.end(JSON.stringify({ data: { id: "wh-1" } }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/777") return res.end(JSON.stringify({ data: { phone_number_id: "777", customer_id: "cus-1", business_account_id: "waba-7", is_coexistence: true, display_phone_number: "+57 310 777 0000" } }));
+      // Reconexión: el registro viejo (777) perdió el acceso en Meta y Kapso creó otro (779) sin asociarlo al cliente
+      if (req.url === "/platform/v1/whatsapp/phone_numbers?per_page=100") return res.end(JSON.stringify({ data: kapsoReconnected
+        ? [{ phone_number_id: "777", display_phone_number: "+57 310 777 0000", created_at: "2026-12-01T00:00:00Z" }, { phone_number_id: "779", display_phone_number: "+57 310 777 0000", created_at: "2026-12-29T19:00:00Z" }]
+        : [{ phone_number_id: "777", display_phone_number: "+57 310 777 0000" }] }));
+      if (req.url === "/platform/v1/whatsapp/phone_numbers/779") return res.end(JSON.stringify({ data: { phone_number_id: "779", customer_id: null, business_account_id: "waba-9", is_coexistence: true, display_phone_number: "+57 310 777 0000" } }));
+      if (req.url?.startsWith("/platform/v1/whatsapp/phone_numbers/779/webhooks")) return res.end(JSON.stringify({ data: req.method === "GET" ? [] : { id: "wh-9" } }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/888") return res.end(JSON.stringify({ data: { phone_number_id: "888", customer_id: "otro-cliente" } }));
       res.statusCode = 404; return res.end("{}");
     }
@@ -114,6 +120,7 @@ function startMock(): Promise<number> {
     if (req.method === "GET" && req.url?.includes("/conversations?phone_number=573160000009")) return res.end(JSON.stringify({ data: [{ id: "cv-old", created_at: "2020-01-01T00:00:00.000Z" }] }));
     if (req.method === "GET" && (req.url?.includes("/conversations?") || req.url?.includes("/messages?conversation_id="))) return res.end(JSON.stringify({ data: [] }));
     graphCalls.push({ url: req.url, body, auth: req.headers.authorization, apiKey: req.headers["x-api-key"], method: req.method });
+    if (kapsoReconnected && req.url?.startsWith("/meta/whatsapp/v24.0/777?")) { res.statusCode = 400; return res.end(JSON.stringify({ error: { code: 100, message: "Unsupported get request. Object with ID '777' does not exist, cannot be loaded due to missing permissions" } })); }
     if (body?.type === "template" && body?.to === "593999000777") { res.statusCode = 400; return res.end(JSON.stringify({ error: { code: 132001, message: "Template name does not exist in the translation" } })); }
     if (req.url?.includes("/product_catalogs")) return res.end(JSON.stringify({ data: [{ id: "98765432101", name: "Catálogo Lab" }] }));
     if (req.url?.startsWith("/v") && req.url.includes("/98765432101/products")) return res.end(JSON.stringify({ data: [
@@ -130,6 +137,7 @@ function startMock(): Promise<number> {
   return new Promise((r) => mock.listen(0, () => r((mock.address() as any).port)));
 }
 
+let kapsoReconnected = false;
 const PORT = 3999;
 const base = `http://127.0.0.1:${PORT}`;
 const sign = (s: string) => "sha256=" + crypto.createHmac("sha256", APP_SECRET).update(s).digest("hex");
@@ -333,6 +341,15 @@ test("Kapso: enlace de conexión, vínculo seguro del número, recepción firmad
   const patch = kapsoCalls.find((x) => x.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks/wh-1" && x.method === "PATCH").body.whatsapp_webhook;
   assert.equal(patch.active, true); assert.ok(patch.secret_key, "renueva la clave de firma");
   assert.equal(kapsoCalls.find((x) => x.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks/wh-2").body.whatsapp_webhook.active, false, "apaga el webhook de formato kapso");
+
+  // Reconectó: Verificar conexión cambia al registro nuevo que Meta sí reconoce y le activa el reenvío
+  kapsoReconnected = true;
+  const chk2 = await (await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: "{}" })).json();
+  assert.equal((await (await adminFetch("/tenants/spa-kapso")).json()).phone_number_id, "779");
+  assert.ok(chk2.notes.some((n: string) => /registro viejo.*777.*779/.test(n)), JSON.stringify(chk2.notes));
+  assert.ok(kapsoCalls.some((x) => x.url === "/platform/v1/whatsapp/phone_numbers/779/webhooks" && x.method === "POST"));
+  kapsoReconnected = false;
+  await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: JSON.stringify({ phone_number_id: "777" }) }); // deja todo como estaba
 });
 
 test("coexistencia: el saludo automático de la app no pausa al asistente; el copiloto sugiere respuestas", async () => {

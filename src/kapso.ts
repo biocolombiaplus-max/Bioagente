@@ -187,21 +187,45 @@ export async function diagnoseKapso(t: Tenant) {
   return { notes, deliveries: d };
 }
 
-/** Busca si el cliente ya conectó un número (por si cerró la página antes de volver). */
+/** ¿Meta le deja a Kapso usar este Phone Number ID? */
+async function metaReachable(t: Tenant, pid: string) {
+  return fetch(`${KAPSO_BASE()}/meta/whatsapp/v24.0/${encodeURIComponent(pid)}?fields=display_phone_number`,
+    { headers: { "X-API-Key": kapsoKey(t), Accept: "application/json" } }).then((x) => x.ok).catch(() => false);
+}
+const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+
+/**
+ * Busca si el cliente ya conectó un número (por si cerró la página antes de volver).
+ * Tras una reconexión Kapso puede tener el registro viejo (sin acceso en Meta) y uno nuevo, a veces sin asociar al
+ * cliente (cuando el registro terminó en Meta y no volvió). Se revisan todos los del mismo teléfono y se usa el que Meta reconoce.
+ */
 export async function checkConnection(tenantId: string) {
   const t = tenants.get(tenantId) as KTenant | undefined;
   if (!t) throw new Error("Cliente no encontrado");
-  if (!t.kapso_customer_id) return null;
-  const r = await platform(t, `/whatsapp/phone_numbers?customer_id=${encodeURIComponent(t.kapso_customer_id)}&per_page=10`);
-  const list: any[] = r.data ?? [];
-  if (!list.length) return null;
-  // Tras una reconexión puede quedar el registro viejo (sin acceso en Meta) junto al nuevo: se usa el que Meta sí reconoce
-  for (const n of list) {
-    const ok = await fetch(`${KAPSO_BASE()}/meta/whatsapp/v24.0/${encodeURIComponent(n.phone_number_id)}?fields=display_phone_number`,
-      { headers: { "X-API-Key": kapsoKey(t), Accept: "application/json" } }).then((x) => x.ok).catch(() => false);
-    if (ok) return linkNumber(t.id, String(n.phone_number_id));
+  const own: any[] = t.kapso_customer_id
+    ? ((await platform(t, `/whatsapp/phone_numbers?customer_id=${encodeURIComponent(t.kapso_customer_id)}&per_page=20`)).data ?? [])
+    : [];
+  const phones = new Set(own.map((n) => digits(n.display_phone_number)).filter(Boolean));
+  let currentPhone = "";
+  if (t.phone_number_id) {
+    const cur = await platform(t, `/whatsapp/phone_numbers/${encodeURIComponent(t.phone_number_id)}`).catch(() => null);
+    currentPhone = digits(cur?.data?.display_phone_number);
+    if (currentPhone) phones.add(currentPhone);
   }
-  return linkNumber(t.id, String(list[0].phone_number_id));
+  let all: any[] = [];
+  if (phones.size) all = ((await platform(t, `/whatsapp/phone_numbers?per_page=100`).catch(() => ({ data: [] }))).data ?? [])
+    .filter((n: any) => phones.has(digits(n.display_phone_number)));
+  const candidates = [...own, ...all.filter((n) => !own.some((o) => String(o.phone_number_id) === String(n.phone_number_id)))]
+    .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
+  if (!candidates.length) return null;
+  const tried: { id: string; ok: boolean; created_at?: string }[] = [];
+  for (const n of candidates) {
+    const ok = await metaReachable(t, String(n.phone_number_id));
+    tried.push({ id: String(n.phone_number_id), ok, created_at: n.created_at });
+    if (ok) return { ...(await linkNumber(t.id, String(n.phone_number_id), true)), records: tried,
+      switched_from: t.phone_number_id && t.phone_number_id !== String(n.phone_number_id) ? t.phone_number_id : undefined };
+  }
+  return { ...(await linkNumber(t.id, String(candidates[0].phone_number_id), true)), records: tried };
 }
 
 /**
