@@ -164,7 +164,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 
   <!-- CLIENTES -->
   <section id="t-clients" class="hide">
-    <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2 style="margin:0">Clientes</h2><div class="row"><button class="ghost" id="intakeLink">📋 Formulario de alta</button><button id="newClient">+ Nuevo cliente</button></div></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:.8rem"><h2 style="margin:0">Clientes</h2><div class="row"><button class="ghost" id="archivedBtn">🗄️ Archivados</button><button class="ghost" id="intakeLink">📋 Formulario de alta</button><button id="newClient">+ Nuevo cliente</button></div></div>
     <div class="card scroll"><table><thead><tr><th>Cliente</th><th>Agente</th><th>Plan</th><th>Próximo cobro</th><th>Uso y ganancia del mes</th><th>WhatsApp</th><th>Contrato</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
   </section>
 
@@ -467,7 +467,10 @@ async function renderTab(c, tab) {
       ${field("platform_cost", `Costo de su número en la plataforma · COP/mes (vacío = ${cop(SITE.cost_platform ?? 40000)}; 0 = cuenta gratis del cliente)`, b.platform_cost ?? "", "number", 'min="0" step="any"')}
       ${field("notes", "Notas internas", b.notes, "area", 'style="min-height:70px"')}
     </div><p class="row"><button>${isNew ? "Crear cliente" : "Guardar"}</button>
-    ${isNew ? "" : `<button type="button" class="${c.active ? "danger" : ""} sm" id="toggleActive">${c.active ? "Suspender agente" : "Activar agente"}</button>`}</p></form>`;
+    ${isNew ? "" : `<button type="button" class="${c.active ? "danger" : ""} sm" id="toggleActive">${c.active ? "Suspender agente" : "Activar agente"}</button>`}</p></form>
+    ${isNew ? "" : `<div class="card" style="margin-top:1.4rem;border-color:#fecaca"><h3 style="margin:0 0 .3rem">🧹 Quitar este cliente</h3>
+      <p class="muted" style="margin:0 0 .7rem;font-size:.88rem"><b>Archivar</b>: desaparece de la lista, el agente se apaga, su app deja de entrar y el número queda libre para conectarlo de nuevo. Se guardan chats, pagos y contrato (puedes restaurarlo).<br><b>Eliminar</b>: borra el cliente y todo lo suyo para siempre.</p>
+      <div class="row"><button type="button" class="ghost" id="archiveBtn">🗄️ Archivar cliente</button><button type="button" class="danger" id="deleteBtn">🗑️ Eliminar para siempre</button></div></div>`}`;
     const fillPrice = () => {
       const f = $("#fData"), p = SITE.plans.find((x) => x.name === f.plan.value); if (!p) return;
       const usd = f.currency.value === "USD";
@@ -476,6 +479,13 @@ async function renderTab(c, tab) {
     $("#fData").plan.onchange = fillPrice; $("#fData").currency.onchange = fillPrice;
     // Al cambiar el país: moneda sugerida y código del WhatsApp (si aún no tiene número)
     $("#fData").country.onchange = () => { const f = $("#fData"), cc = f.country.value; f.currency.value = cc === "CO" ? "COP" : "USD"; fillPrice(); f.contact_phone._ccCountry?.(cc); };
+    if ($("#archiveBtn")) $("#archiveBtn").onclick = async () => {
+      if (!confirm(`¿Archivar a ${c.name}?\n\nSe apaga el agente, su app deja de entrar y el número queda libre para conectarlo de nuevo. Podrás restaurarlo desde “🗄️ Archivados”.`)) return;
+      try { await post(`/agency/clients/${c.id}/archive`); toast("✓ Cliente archivado"); $("#drawer").innerHTML = ""; await refresh(); } catch (err) { toast("✖ " + err.message); } };
+    if ($("#deleteBtn")) $("#deleteBtn").onclick = async () => {
+      const name = prompt(`⚠️ Esto borra para siempre a ${c.name}: chats, contactos, citas, pagos y contrato.\n\nPara confirmar, escribe el nombre exacto:\n${c.name}`);
+      if (name == null) return;
+      try { await post(`/agency/clients/${c.id}`, { confirm: name }, "DELETE"); toast("✓ Cliente eliminado"); $("#drawer").innerHTML = ""; await refresh(); } catch (err) { toast("✖ " + err.message); } };
     $("#fData").onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
       const billing = { ...f }; delete billing.id; delete billing.name;
@@ -756,6 +766,21 @@ async function loadUsage(c) {
     ${u.tips.length ? `<div style="margin-top:.9rem;background:#fff8e6;border-radius:12px;padding:.7rem .9rem;font-size:.86rem"><b>💡 Para pagar menos</b><ul style="margin:.3rem 0 0;padding-left:1.1rem">${u.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}`;
 }
 $("#newClient").onclick = () => openClient(null);
+$("#archivedBtn").onclick = openArchived;
+async function openArchived() {
+  const list = await api("/agency/clients-archived");
+  const d = $("#drawer");
+  d.innerHTML = `<div class="overlay"><div class="drawer"><div class="top"><div class="row" style="justify-content:space-between"><h3>🗄️ Clientes archivados</h3><button class="ghost sm" style="color:#fff;border-color:rgba(255,255,255,.25)" id="aClose">Cerrar</button></div></div>
+    <div class="body"><p class="muted" style="margin-top:0">Están apagados y ocultos. <b>Restaurar</b> lo devuelve a la lista (apagado, para que lo revises antes de encenderlo).</p>
+    ${list.map((c) => `<div class="card" style="margin-bottom:.6rem"><div class="row" style="justify-content:space-between;align-items:center"><div><b>${esc(c.name)}</b><br><small class="muted">${esc(c.business_type)} · archivado ${fdate((c.archived_at || "").slice(0, 10))}</small></div>
+      <div class="row"><button class="sm" data-restore="${esc(c.id)}">↩️ Restaurar</button><button class="danger sm" data-del="${esc(c.id)}" data-name="${esc(c.name)}">🗑️ Eliminar</button></div></div></div>`).join("") || '<p class="muted">No hay clientes archivados.</p>'}</div></div></div>`;
+  $("#aClose").onclick = () => (d.innerHTML = "");
+  d.querySelectorAll("[data-restore]").forEach((b) => b.onclick = async () => { try { const r = await post(`/agency/clients/${b.dataset.restore}/restore`); toast(r.note ? "✓ Restaurado. " + r.note : "✓ Restaurado"); await refresh(); openArchived(); } catch (err) { toast("✖ " + err.message); } });
+  d.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    const name = prompt(`⚠️ Borra para siempre a ${b.dataset.name} y todo lo suyo.\n\nEscribe el nombre exacto para confirmar:\n${b.dataset.name}`);
+    if (name == null) return;
+    try { await post(`/agency/clients/${b.dataset.del}`, { confirm: name }, "DELETE"); toast("✓ Eliminado"); openArchived(); } catch (err) { toast("✖ " + err.message); } });
+}
 $("#intakeLink").onclick = async () => {
   const { url } = await api("/agency/intake/link");
   shareSheet({ icon: "📋", title: "Formulario de alta para clientes", link: url,

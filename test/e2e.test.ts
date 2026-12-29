@@ -1032,3 +1032,26 @@ test("conexión de WhatsApp: detecta que dejaron de llegar mensajes y el diagnó
   assert.equal(r.ok, true); assert.equal(r.fixed, true);
   assert.ok(graphCalls.slice(g0).some((c: any) => c.url.includes("/9911/subscribed_apps") && c.method === "POST"), "volvió a suscribir la app");
 });
+
+test("clientes: archivar libera el número y lo oculta, restaurar lo devuelve, eliminar borra todo", async () => {
+  await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "dup-a", name: "Lab Duplicado", phone_number_id: "7001", access_token: "EAAG-d", provider: "gemini", knowledge: "x" }) });
+  const b = inbound("wamid.dup1", "hola", "7001", "573120000001");
+  await fetch(base + "/webhook", { method: "POST", body: b, headers: { "x-hub-signature-256": sign(b) } });
+  await wait(1200);
+  assert.equal((await adminFetch("/agency/clients/dup-a/archive", { method: "POST", body: "{}" })).status, 200);
+  const list = await (await adminFetch("/agency/clients")).json();
+  assert.ok(!list.some((c: any) => c.id === "dup-a"), "ya no aparece en la lista");
+  assert.ok((await (await adminFetch("/agency/clients-archived")).json()).some((c: any) => c.id === "dup-a"));
+  // El número quedó libre: otro cliente lo puede usar
+  const r2 = await adminFetch("/tenants", { method: "POST", body: JSON.stringify({ id: "dup-b", name: "Lab Nuevo", phone_number_id: "7001", access_token: "EAAG-d2", provider: "gemini", knowledge: "x" }) });
+  assert.equal(r2.status, 200, await r2.text());
+  // Restaurar: el número ya lo usa otro cliente, así que vuelve sin número
+  const rs = await (await adminFetch("/agency/clients/dup-a/restore", { method: "POST", body: "{}" })).json();
+  assert.equal(rs.phone_restored, false);
+  // Eliminar: exige el nombre exacto y borra contactos y mensajes
+  assert.equal((await adminFetch("/agency/clients/dup-a", { method: "DELETE", body: JSON.stringify({ confirm: "otro" }) })).status, 400);
+  assert.equal((await adminFetch("/agency/clients/dup-a", { method: "DELETE", body: JSON.stringify({ confirm: "lab duplicado" }) })).status, 200);
+  assert.equal((await adminFetch("/tenants/dup-a")).status, 404);
+  const { default: Database } = await import("better-sqlite3"); const db = new Database(DB);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM contacts WHERE tenant_id = 'dup-a'").get() as any).n, 0); db.close();
+});

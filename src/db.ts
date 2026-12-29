@@ -103,6 +103,8 @@ for (const [col, def] of [
   ["consent_mode", "TEXT NOT NULL DEFAULT 'auto'"], // auto · expreso · aviso · no (autorización de datos personales)
   ["mark_read", "INTEGER NOT NULL DEFAULT 1"], // 1 = marca como leído al responder · 0 = deja como no leído
   ["lead_keywords", "TEXT NOT NULL DEFAULT ''"], // frases extra que identifican a un cliente nuevo (una por línea)
+  ["archived_at", "TEXT"],                      // cliente archivado: oculto, apagado y con el número liberado
+  ["archived_phone", "TEXT"],                   // Phone Number ID que tenía al archivarlo (para restaurarlo)
   ["instructions", "TEXT NOT NULL DEFAULT ''"],  // indicaciones del propio negocio: cómo debe responder el asistente
   ["links", "TEXT NOT NULL DEFAULT '[]'"],       // enlaces que el asistente puede compartir (JSON [{label,url}])
   ["catalog_id", "TEXT"],                       // catálogo de productos de Meta (Commerce Manager) conectado al WhatsApp
@@ -196,8 +198,12 @@ export const tenants = {
   byPortalKeyHash(hash: string): Tenant | undefined {
     return db.prepare("SELECT * FROM tenants WHERE portal_key_hash = ?").get(hash) as Tenant | undefined;
   },
+  /** Clientes vigentes (sin los archivados). */
   list(): Tenant[] {
-    return db.prepare("SELECT * FROM tenants ORDER BY created_at DESC").all() as Tenant[];
+    return db.prepare("SELECT * FROM tenants WHERE archived_at IS NULL ORDER BY created_at DESC").all() as Tenant[];
+  },
+  listArchived(): Tenant[] {
+    return db.prepare("SELECT * FROM tenants WHERE archived_at IS NOT NULL ORDER BY archived_at DESC").all() as Tenant[];
   },
   accessToken(t: Tenant): string {
     if (!t.access_token_enc) throw new Error(`El cliente ${t.id} no tiene token de WhatsApp configurado`);

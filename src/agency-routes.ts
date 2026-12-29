@@ -414,3 +414,54 @@ agency.post("/uploads", (req, res) => {
   fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
   res.json({ url: `/uploads/${name}` });
 });
+
+// ---------- Archivar / restaurar / eliminar clientes ----------
+/**
+ * Archivar: el cliente desaparece de la lista, el agente se apaga, su app deja de entrar y su número queda libre para
+ * conectarlo de nuevo (en otro cliente o en este mismo). Se guarda todo (chats, pagos, contrato) por si se restaura.
+ */
+agency.post("/clients/:id/archive", (req, res) => {
+  const t = tenants.get(req.params.id);
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  db.prepare(`UPDATE tenants SET archived_at = datetime('now'), archived_phone = COALESCE(phone_number_id, archived_phone), phone_number_id = NULL,
+    active = 0, portal_key_hash = NULL, portal_key_enc = NULL WHERE id = ?`).run(t.id);
+  res.json({ ok: true });
+});
+
+agency.get("/clients-archived", (_req, res) =>
+  res.json(tenants.listArchived().map((t) => ({ id: t.id, name: t.name, business_type: t.business_type, archived_at: (t as { archived_at?: string }).archived_at, created_at: t.created_at }))));
+
+agency.post("/clients/:id/restore", (req, res) => {
+  const t = tenants.get(req.params.id) as (ReturnType<typeof tenants.get> & { archived_phone?: string | null }) | undefined;
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  // El número se devuelve solo si nadie más lo está usando; el agente queda apagado hasta que lo enciendas
+  const phone = t.archived_phone && !tenants.byPhoneNumberId(t.archived_phone) ? t.archived_phone : null;
+  db.prepare("UPDATE tenants SET archived_at = NULL, archived_phone = NULL, phone_number_id = ? WHERE id = ?").run(phone, t.id);
+  res.json({ ok: true, phone_restored: !!phone, note: phone ? undefined : "El número ya está conectado en otro cliente (o no tenía): conéctalo de nuevo si lo necesitas." });
+});
+
+/** Eliminar para siempre: borra el cliente y todo lo suyo. Pide escribir el nombre exacto para confirmar. */
+agency.delete("/clients/:id", (req, res) => {
+  const t = tenants.get(req.params.id);
+  if (!t) return res.status(404).json({ error: "Cliente no encontrado" });
+  if (String(req.body?.confirm ?? "").trim().toLowerCase() !== t.name.trim().toLowerCase())
+    return res.status(400).json({ error: "Escribe el nombre exacto del cliente para confirmar" });
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'tenants' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[])
+    .map((r) => r.name)
+    .filter((n) => (db.prepare(`PRAGMA table_info("${n}")`).all() as { name: string }[]).some((c) => c.name === "tenant_id"));
+  db.transaction(() => {
+    // Varias pasadas: primero lo que depende de otras tablas, luego el resto (respeta las llaves foráneas)
+    let left = tables;
+    for (let pass = 0; pass < 5 && left.length; pass++) {
+      const failed: string[] = [];
+      for (const n of left) {
+        try { db.prepare(`DELETE FROM "${n}" WHERE tenant_id = ?`).run(t.id); } catch { failed.push(n); }
+      }
+      left = failed;
+    }
+    if (left.length) throw new Error("No se pudo borrar: " + left.join(", "));
+    db.prepare("DELETE FROM tenants WHERE id = ?").run(t.id);
+  })();
+  console.log(`[agencia] cliente eliminado: ${t.id} (${t.name})`);
+  res.json({ ok: true });
+});
