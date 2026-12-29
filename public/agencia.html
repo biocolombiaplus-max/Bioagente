@@ -565,8 +565,10 @@ async function renderTab(c, tab) {
         if (!r.connected) return kShow("Aún no aparece un número conectado. Si el cliente ya terminó, espera un minuto y vuelve a verificar.", false);
         const i = r.info || {};
         kShow(`<b style="color:var(--ok)">✓ WhatsApp conectado</b> · ${esc(i.display_phone_number || r.phone || "")} ${i.verified_name ? "· " + esc(i.verified_name) : ""}<br>
-          <span class="muted">Calidad: ${esc(i.quality_rating || "—")} · ${r.coexistence ? "📱 Coexistencia" : "⚙️ Solo API"} · los mensajes ya llegan al asistente.</span>`);
-        await refresh(); setTimeout(() => openClient(c.id, "wa"), 1800);
+          <span class="muted">Calidad: ${esc(i.quality_rating || "—")} · ${r.coexistence ? "📱 Coexistencia" : "⚙️ Solo API"}</span>
+          ${(r.notes || []).length ? `<div style="margin-top:.6rem;font-size:.88rem;line-height:1.45">${r.notes.map((n) => `<div style="margin:.25rem 0">${esc(n)}</div>`).join("")}</div>` : ""}
+          <div class="muted" style="font-size:.85rem;margin-top:.5rem">Prueba: escribe “hola” al número desde otro celular y debe aparecer en la app de Bioagente en menos de un minuto.</div>`);
+        await refresh();
       } catch (err) { kShow("✖ " + esc(err.message), false); }
     };
     $("#kCheck").onclick = () => kVerify();

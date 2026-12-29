@@ -131,19 +131,60 @@ export async function linkNumber(tenantId: string, phoneNumberId: string, fromAd
   return { phone: n.display_phone_number as string | undefined, name: (n.display_name ?? n.name) as string | undefined, coexistence: !!n.is_coexistence };
 }
 
-/** Kapso reenvía a nuestro servidor los eventos de Meta de ese número (solo se permite uno por número). */
+/**
+ * Kapso reenvía a nuestro servidor los eventos de Meta de ese número (solo se permite uno por número).
+ * Siempre se reescribe con nuestra URL, nuestra clave de firma y activo: si Kapso lo pausó por fallos, o alguien lo
+ * creó desde el panel de Kapso con otra clave (firma inválida → Kapso reintenta, falla y lo pausa), queda reparado.
+ * Un webhook tipo "kapso" que apunte a Bioagente se apaga: manda otro formato y no sirve aquí.
+ */
 export async function ensureWebhook(t: Tenant) {
   const url = `${config.publicUrl}/webhook/kapso`;
   const list = await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks`).catch(() => ({ data: [] }));
-  const existing = (list.data ?? []).find((w: any) => w.kind === "meta");
+  const hooks: any[] = list.data ?? [];
+  for (const w of hooks.filter((w) => w.kind !== "meta" && w.active !== false && String(w.url ?? "").startsWith(config.publicUrl))) {
+    await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks/${w.id}`, { method: "PATCH", body: JSON.stringify({ whatsapp_webhook: { active: false } }) }).catch(() => {});
+  }
+  const existing = hooks.find((w) => w.kind === "meta");
   const body = JSON.stringify({ whatsapp_webhook: { kind: "meta", url, secret_key: webhookSecret(), active: true } });
   if (existing) {
-    if (existing.url !== url || existing.active === false) {
-      await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks/${existing.id}`, { method: "PATCH", body });
-    }
-    return;
+    await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks/${existing.id}`, { method: "PATCH", body });
+    return { repaired: existing.url !== url || existing.active === false, was_paused: existing.active === false, other_url: existing.url !== url ? existing.url : undefined };
   }
   await platform(t, `/whatsapp/phone_numbers/${t.phone_number_id}/webhooks`, { method: "POST", body });
+  return { repaired: true, created: true };
+}
+
+/** Últimos envíos de Kapso hacia Bioagente para este número (¿llegan?, ¿fallan?, ¿con qué código?). */
+export async function webhookDeliveries(t: Tenant) {
+  const r = await platform(t, `/webhook_deliveries?period=7d&limit=50`).catch(() => null);
+  if (!r) return null;
+  const mine = (r.data ?? []).filter((d: any) => String(d.phone_number_id ?? "") === String(t.phone_number_id));
+  const failed = mine.filter((d: any) => d.status === "failed");
+  return {
+    total: mine.length, failed: failed.length,
+    last_at: mine[0]?.created_at ?? null,
+    last_status: mine[0] ? `${mine[0].status}${mine[0].response_status ? " (" + mine[0].response_status + ")" : ""}` : null,
+    last_failed_code: failed[0]?.response_status ?? null,
+  };
+}
+
+/** Diagnóstico completo de un número conectado por Kapso, en palabras sencillas, reparando lo que se pueda. */
+export async function diagnoseKapso(t: Tenant) {
+  const notes: string[] = [];
+  let hook: Awaited<ReturnType<typeof ensureWebhook>> | null = null;
+  try { hook = await ensureWebhook(t); }
+  catch (e) { notes.push("❌ No se pudo configurar el reenvío de mensajes en Kapso: " + (e as Error).message.slice(0, 160)); }
+  if (hook?.was_paused) notes.push("🔧 Kapso había PAUSADO el reenvío de mensajes a Bioagente (por fallos). Ya se reactivó.");
+  else if (hook?.other_url) notes.push(`🔧 Los mensajes se estaban enviando a otra dirección (${hook.other_url}). Ya apuntan a Bioagente.`);
+  else if (hook?.created) notes.push("🔧 El número no tenía configurado el reenvío de mensajes a Bioagente. Ya se creó.");
+  else if (hook) notes.push("✅ Reenvío de mensajes de Kapso → Bioagente activo (se renovó su clave de firma).");
+  const d = await webhookDeliveries(t);
+  if (d) {
+    if (!d.total) notes.push("⚠️ En los últimos 7 días Kapso no ha intentado enviar ningún mensaje de este número a Bioagente. Si te escriben y no aparece nada, Meta no le está entregando los mensajes a Kapso: revisa el enrutamiento de conversaciones en Meta Business Suite (que la app principal sea Kapso) y que no haya otro proveedor o el agente de IA de Meta conectado al número.");
+    else if (d.failed) notes.push(`⚠️ ${d.failed} de ${d.total} envíos recientes de Kapso a Bioagente fallaron${d.last_failed_code ? ` (código ${d.last_failed_code})` : ""}. Último: ${d.last_status}. Si el código es 401 era la clave de firma: ya se renovó.`);
+    else notes.push(`✅ Kapso entregó ${d.total} eventos recientes a Bioagente sin errores.`);
+  }
+  return { notes, deliveries: d };
 }
 
 /** Busca si el cliente ya conectó un número (por si cerró la página antes de volver). */

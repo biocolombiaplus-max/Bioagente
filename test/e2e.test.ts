@@ -92,7 +92,13 @@ function startMock(): Promise<number> {
       if (req.url === "/platform/v1/customers") return res.end(JSON.stringify({ data: { id: "cus-1", name: body.customer.name } }));
       if (req.url === "/platform/v1/customers/cus-1/setup_links") return res.end(JSON.stringify({ data: { url: "https://setup.kapso.ai/s/abc", expires_at: "2027-01-01T00:00:00Z" } }));
       if (req.url.startsWith("/platform/v1/whatsapp/phone_numbers?customer_id=cus-1")) return res.end(JSON.stringify({ data: [{ phone_number_id: "777" }] }));
-      if (req.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks" && req.method === "GET") return res.end(JSON.stringify({ data: [] }));
+      if (req.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks" && req.method === "GET") {
+        // Tras crearlo, Kapso lo "pausa" (simula fallos de entrega) para probar que el diagnóstico lo reactiva
+        const made = kapsoCalls.some((x) => x.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks" && x.method === "POST");
+        return res.end(JSON.stringify({ data: made ? [{ id: "wh-1", kind: "meta", url: "http://localhost:3000/webhook/kapso", active: false }, { id: "wh-2", kind: "kapso", url: "http://localhost:3000/webhook/kapso", active: true }] : [] }));
+      }
+      if (req.url.startsWith("/platform/v1/whatsapp/phone_numbers/777/webhooks/")) return res.end(JSON.stringify({ data: { id: "wh-1" } }));
+      if (req.url.startsWith("/platform/v1/webhook_deliveries")) return res.end(JSON.stringify({ data: [{ phone_number_id: "777", status: "failed", response_status: 401, created_at: "2026-12-29T18:03:00Z" }] }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks") return res.end(JSON.stringify({ data: { id: "wh-1" } }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/777") return res.end(JSON.stringify({ data: { phone_number_id: "777", customer_id: "cus-1", business_account_id: "waba-7", is_coexistence: true, display_phone_number: "+57 310 777 0000" } }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/888") return res.end(JSON.stringify({ data: { phone_number_id: "888", customer_id: "otro-cliente" } }));
@@ -322,6 +328,11 @@ test("Kapso: enlace de conexión, vínculo seguro del número, recepción firmad
   // Verificar conexión desde el panel
   const chk = await (await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: "{}" })).json();
   assert.equal(chk.connected, true);
+  assert.ok(chk.notes.some((n: string) => /PAUSADO/.test(n)), JSON.stringify(chk.notes));
+  assert.ok(chk.notes.some((n: string) => /fallaron.*401/.test(n)));
+  const patch = kapsoCalls.find((x) => x.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks/wh-1" && x.method === "PATCH").body.whatsapp_webhook;
+  assert.equal(patch.active, true); assert.ok(patch.secret_key, "renueva la clave de firma");
+  assert.equal(kapsoCalls.find((x) => x.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks/wh-2").body.whatsapp_webhook.active, false, "apaga el webhook de formato kapso");
 });
 
 test("coexistencia: el saludo automático de la app no pausa al asistente; el copiloto sugiere respuestas", async () => {

@@ -9,7 +9,7 @@
  *  - y un diagnóstico explica, en palabras sencillas, qué falló y qué hacer.
  */
 import { db, tenants, type Tenant } from "./db.js";
-import { isKapso } from "./kapso.js";
+import { diagnoseKapso, ensureWebhook, isKapso } from "./kapso.js";
 import { wa } from "./whatsapp.js";
 
 const parseDb = (v: string) => Date.parse(v.includes("T") ? v : v.replace(" ", "T") + "Z");
@@ -46,7 +46,8 @@ export async function checkWhatsApp(t: Tenant): Promise<{ ok: boolean; status: s
   const steps: string[] = [];
   let fixed = false;
   if (isKapso(t)) {
-    steps.push("Este número está conectado por Kapso: revisa en Kapso que el número siga conectado y que su webhook apunte a Bioagente (Verificar conexión en la pestaña WhatsApp).");
+    const d = await diagnoseKapso(t).catch(() => null);
+    if (d) { steps.push(...d.notes); fixed = d.notes.some((n) => n.startsWith("🔧")); }
   } else if (t.waba_id) {
     try { await wa.subscribeApp(t); fixed = true; }
     catch (e) { steps.push("No se pudo volver a suscribir la app a la cuenta de WhatsApp: " + String((e as Error).message).slice(0, 160)); }
@@ -62,11 +63,11 @@ export async function checkWhatsApp(t: Tenant): Promise<{ ok: boolean; status: s
 const lastFix = new Map<string, number>();
 export async function watchConnections() {
   for (const t of tenants.list()) {
-    if (!t.active || !t.phone_number_id || !t.waba_id || isKapso(t)) continue;
+    if (!t.active || !t.phone_number_id || (!t.waba_id && !isKapso(t))) continue;
     if (!inboundStatus(t.id).stalled) continue;
     if ((lastFix.get(t.id) ?? 0) > Date.now() - 6 * 3_600_000) continue;
     lastFix.set(t.id, Date.now());
-    try { await wa.subscribeApp(t); console.log(`[${t.id}] sin mensajes entrantes hace días: se volvió a suscribir la app a su WhatsApp`); }
+    try { if (isKapso(t)) await ensureWebhook(t); else await wa.subscribeApp(t); console.log(`[${t.id}] sin mensajes entrantes hace días: se volvió a suscribir la app a su WhatsApp`); }
     catch (e) { console.warn(`[${t.id}] sin mensajes entrantes y no se pudo volver a suscribir:`, (e as Error).message); }
   }
 }

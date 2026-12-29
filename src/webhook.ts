@@ -393,6 +393,18 @@ export async function processWebhook(body: any): Promise<void> {
         if (tenant) { const n = markKnownContacts(tenant, value); if (n) console.log(`[${tenant.id}] ${n} contactos antiguos sincronizados desde la app`); }
         continue;
       }
+      // Enrutamiento de Meta: otra app (otro proveedor o el agente de IA de Meta) controla la conversación y a nosotros
+      // solo nos llega una copia ("standby"). No se puede responder: se avisa en el panel con la solución.
+      if (change.field === "standby") {
+        const tenant = tenants.byPhoneNumberId(value?.metadata?.phone_number_id);
+        if (tenant) {
+          db.prepare("UPDATE tenants SET ai_error = ?, ai_error_at = datetime('now') WHERE id = ?").run(
+            "Meta le está entregando los chats de este número a OTRA app (otro proveedor o el agente de IA de Meta) y Bioagente solo recibe copias, así que no puede responder. En Meta Business Suite → Configuración de WhatsApp → Enrutamiento de conversaciones, deja a Kapso/Bioagente como app principal y desconecta el otro servicio.",
+            tenant.id);
+          console.warn(`[${tenant.id}] llegan mensajes en "standby": otra app controla las conversaciones`);
+        }
+        continue;
+      }
       if (change.field !== "messages") continue;
       const tenant = tenants.byPhoneNumberId(value?.metadata?.phone_number_id);
       if (!tenant) {

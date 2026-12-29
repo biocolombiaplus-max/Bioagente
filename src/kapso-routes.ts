@@ -2,7 +2,7 @@ import express from "express";
 import { site } from "./agency.js";
 import { tenants } from "./db.js";
 import {
-  checkConnection, checkReturn, createSetupLink, isKapso, KapsoError, kapsoEnabled, linkNumber, setOwnKey, type ConnectionMode,
+  checkConnection, checkReturn, diagnoseKapso, createSetupLink, isKapso, KapsoError, kapsoEnabled, linkNumber, setOwnKey, type ConnectionMode,
 } from "./kapso.js";
 import { wa } from "./whatsapp.js";
 
@@ -77,8 +77,12 @@ kapsoAdmin.post("/clients/:id/kapso/check", async (req, res) => {
     const pid = String(req.body?.phone_number_id ?? "").replace(/\D/g, "");
     const n = pid ? await linkNumber(req.params.id, pid, true) : await checkConnection(req.params.id);
     if (!n) return res.json({ connected: false });
-    const info = await wa.phoneInfo(tenants.get(req.params.id)!).catch(() => null);
-    res.json({ connected: true, ...n, info });
+    const t = tenants.get(req.params.id)!;
+    let infoError: string | undefined;
+    const info = await wa.phoneInfo(t).catch((e) => { infoError = (e as Error).message.slice(0, 200); return null; });
+    const diag = await diagnoseKapso(t).catch(() => ({ notes: [] as string[], deliveries: null }));
+    if (infoError) diag.notes.unshift("❌ Kapso no deja consultar el número en Meta: " + infoError);
+    res.json({ connected: true, ...n, info, notes: diag.notes, deliveries: diag.deliveries });
   } catch (e) {
     fail(res, e);
   }
