@@ -9,6 +9,7 @@ import {
 } from "./agency.js";
 import { config } from "./config.js";
 import { db, tenants, TENANT_EDITABLE_FIELDS } from "./db.js";
+import { kapsoPaused } from "./wa-health.js";
 import { decrypt, encrypt } from "./crypto.js";
 import { explainError } from "./health.js";
 import { LEARN_EVERY_HOURS, runLearning } from "./learning.js";
@@ -46,6 +47,7 @@ agency.get("/overview", (_req, res) => {
     new_leads: (webLeads.list() as { status: string }[]).filter((l) => l.status === "nuevo").length,
     // En Railway sin volumen la base de datos se borra en cada despliegue
     storage_warning: !!process.env.RAILWAY_PROJECT_ID && !process.env.RAILWAY_VOLUME_MOUNT_PATH,
+    kapso_paused: kapsoPaused(),
   });
 });
 

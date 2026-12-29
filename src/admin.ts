@@ -177,7 +177,8 @@ admin.post("/tenants/:tenantId/portal-key", onlyAdmin, loadTenant, (_req, res) =
 });
 
 admin.get("/tenants/:tenantId", loadTenant, (_req, res) => res.json(publicTenant(res.locals.tenant)));
-admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...stats(res.locals.tenant.id), ai: aiStatus(res.locals.tenant.id), inbound: inboundStatus(res.locals.tenant.id) }));
+admin.get("/tenants/:tenantId/stats", loadTenant, (_req, res) => res.json({ ...stats(res.locals.tenant.id), ai: aiStatus(res.locals.tenant.id), inbound: inboundStatus(res.locals.tenant.id),
+  kapso_pause: (db.prepare("SELECT kapso_pause FROM tenants WHERE id = ?").get(res.locals.tenant.id) as { kapso_pause: string | null })?.kapso_pause ?? null }));
 /** Diagnóstico de la conexión de WhatsApp (y reparación: vuelve a suscribir la app). Lo puede usar la agencia o el negocio. */
 admin.post("/tenants/:tenantId/whatsapp-check", loadTenant, async (_req, res) => {
   try { res.json(await checkWhatsApp(res.locals.tenant)); } catch (e) { res.status(502).json({ error: (e as Error).message }); }

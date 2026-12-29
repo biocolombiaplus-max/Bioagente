@@ -9,7 +9,7 @@
  *  - y un diagnóstico explica, en palabras sencillas, qué falló y qué hacer.
  */
 import { db, tenants, type Tenant } from "./db.js";
-import { diagnoseKapso, ensureWebhook, isKapso } from "./kapso.js";
+import { checkFunding, diagnoseKapso, ensureWebhook, isKapso } from "./kapso.js";
 import { wa } from "./whatsapp.js";
 
 const parseDb = (v: string) => Date.parse(v.includes("T") ? v : v.replace(" ", "T") + "Z");
@@ -62,6 +62,14 @@ export async function checkWhatsApp(t: Tenant): Promise<{ ok: boolean; status: s
 /** Cada hora: a los números que dejaron de recibir mensajes se les vuelve a suscribir la app (máx. cada 6 h por negocio). */
 const lastFix = new Map<string, number>();
 export async function watchConnections() {
+  // Créditos de Kapso: una consulta por cuenta de WhatsApp (varias marcas pueden compartirla)
+  const seen = new Set<string>();
+  for (const t of tenants.list()) {
+    if (!t.active || !isKapso(t) || !t.waba_id || seen.has(t.waba_id)) continue;
+    seen.add(t.waba_id);
+    const p = await checkFunding(t).catch(() => null);
+    if (p) console.warn(`[${t.id}] Kapso tiene pausados los envíos: ${p}`);
+  }
   for (const t of tenants.list()) {
     if (!t.active || !t.phone_number_id || (!t.waba_id && !isKapso(t))) continue;
     if (!inboundStatus(t.id).stalled) continue;
@@ -74,4 +82,10 @@ export async function watchConnections() {
 export function startConnectionWatch() {
   setInterval(() => void watchConnections().catch((e) => console.warn("[conexión] error:", (e as Error).message)), 60 * 60_000).unref();
   setTimeout(() => void watchConnections().catch(() => {}), 3 * 60_000).unref();
+}
+
+/** Clientes con los envíos pausados por Kapso (para el aviso del panel de agencia). */
+export function kapsoPaused() {
+  return (db.prepare("SELECT id, name, kapso_pause, kapso_pause_at FROM tenants WHERE kapso_pause IS NOT NULL AND archived_at IS NULL").all() as
+    { id: string; name: string; kapso_pause: string; kapso_pause_at: string }[]);
 }

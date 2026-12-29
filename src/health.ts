@@ -20,6 +20,10 @@ export function explainError(e: unknown): string {
   if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg) || (err?.status === 403 && /generativelanguage|gemini/i.test(msg)))
     return "La clave de Gemini no es válida o no tiene permiso. Revisa GEMINI_API_KEY en Railway.";
   if (/Kapso rechazó la clave/.test(msg)) return msg;
+  if (err?.status === 402 || /service_credits_exhausted|insufficient_credits|spending_limit_reached|402/.test(msg + JSON.stringify(err?.body ?? "")))
+    return /spending_limit/.test(msg + JSON.stringify(err?.body ?? ""))
+      ? "Kapso frenó el envío porque se llegó al tope de gasto del mes. Súbelo en app.kapso.ai → Billing → Limits."
+      : "Kapso pausó los mensajes de WhatsApp porque se acabaron los créditos. Agrega créditos en app.kapso.ai → Billing → Add credits y activa la recarga automática.";
   if (metaCode === 131047 || /131047|re-engagement/i.test(msg)) return "WhatsApp no deja escribir libremente: pasaron más de 24 horas desde el último mensaje del cliente.";
   if (metaCode === 131056 || /131056/.test(msg)) return "WhatsApp frenó los envíos a este cliente por enviar muchos mensajes seguidos. Se normaliza en unos minutos.";
   if (metaCode === 131042 || /131042|payment/i.test(msg)) return "WhatsApp rechazó el envío por un problema de pago de la cuenta de Meta. Agrega un método de pago en el Administrador de WhatsApp.";
@@ -31,6 +35,7 @@ export function explainError(e: unknown): string {
 
 export function recordAiError(tenantId: string, e: unknown): string {
   const text = explainError(e);
+  if (/^Kapso (pausó|frenó)/.test(text)) db.prepare("UPDATE tenants SET kapso_pause = ?, kapso_pause_at = COALESCE(kapso_pause_at, datetime('now')) WHERE id = ?").run(text, tenantId);
   db.prepare("UPDATE tenants SET ai_error = ?, ai_error_at = datetime('now') WHERE id = ?").run(text, tenantId);
   return text;
 }

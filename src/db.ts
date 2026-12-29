@@ -103,6 +103,8 @@ for (const [col, def] of [
   ["consent_mode", "TEXT NOT NULL DEFAULT 'auto'"], // auto · expreso · aviso · no (autorización de datos personales)
   ["mark_read", "INTEGER NOT NULL DEFAULT 1"], // 1 = marca como leído al responder · 0 = deja como no leído
   ["lead_keywords", "TEXT NOT NULL DEFAULT ''"], // frases extra que identifican a un cliente nuevo (una por línea)
+  ["kapso_pause", "TEXT"],                      // Kapso pausó los envíos (sin créditos, tope de gasto…): texto para el panel
+  ["kapso_pause_at", "TEXT"],
   ["archived_at", "TEXT"],                      // cliente archivado: oculto, apagado y con el número liberado
   ["archived_phone", "TEXT"],                   // Phone Number ID que tenía al archivarlo (para restaurarlo)
   ["instructions", "TEXT NOT NULL DEFAULT ''"],  // indicaciones del propio negocio: cómo debe responder el asistente

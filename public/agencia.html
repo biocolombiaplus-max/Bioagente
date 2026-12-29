@@ -141,6 +141,7 @@ tr:hover td{background:color-mix(in srgb,var(--soft) 40%,transparent)}
 </div></header>
 
 <main>
+  <div id="kapsoWarn" class="hide" style="background:#fde8e8;border:2px solid var(--bad);color:#7f1d1d;border-radius:16px;padding:14px 16px;margin-bottom:14px;line-height:1.5"></div>
   <div id="storageWarn" class="hide" style="background:#fde8e8;border:2px solid var(--bad);color:#7f1d1d;border-radius:16px;padding:14px 16px;margin-bottom:14px">
     <b>⚠ Tus datos se borran en cada despliegue.</b> El servidor de Railway no tiene un disco permanente. Agrega un <b>Volume</b> al servicio con la ruta <span class="code">/app/data</span> (Railway › tu proyecto › clic derecho en el servicio › Attach volume) y vuelve a desplegar. Hasta hacerlo, no crees clientes.
   </div>
@@ -349,6 +350,9 @@ async function refresh() {
   const [o, clients] = await Promise.all([api("/agency/overview"), api("/agency/clients")]);
   CLIENTS = clients;
   $("#storageWarn").classList.toggle("hide", !o.storage_warning);
+  const kp = o.kapso_paused || [];
+  $("#kapsoWarn").classList.toggle("hide", !kp.length);
+  $("#kapsoWarn").innerHTML = kp.length ? `⛔ <b>Kapso pausó los mensajes de WhatsApp de ${kp.length} cliente${kp.length > 1 ? "s" : ""}:</b> ${kp.map((k) => esc(k.name)).join(", ")}.<br>${esc(kp[0].kapso_pause)}<br><a href="https://app.kapso.ai" target="_blank" rel="noopener" style="color:#7f1d1d;font-weight:700">Abrir Kapso → Billing</a> · después toca “Verificar conexión” en el cliente para quitar este aviso.` : "";
   $("#kpis").innerHTML = [
     ["Ingreso mensual recurrente", cop(o.mrr) + (o.mrr_usd ? ` <small style="font-size:.95rem">+ US$${o.mrr_usd.toLocaleString("en-US")}</small>` : ""), "hero"],
     ["Cobrado este mes", cop(o.collected_this_month) + (o.collected_this_month_usd ? ` <small style="font-size:.95rem">+ US$${o.collected_this_month_usd.toLocaleString("en-US")}</small>` : "")], ["Clientes activos", `${o.active} / ${o.clients}`],

@@ -407,6 +407,7 @@ async function refresh() {
   const ai = s.ai || {};
   $("#aiAlert").innerHTML = !ai.active ? `<div class="aialert"><span>⏸️ <b>El asistente de ${esc(TENANT.name)} está suspendido</b> (pago vencido o pausado desde el panel de agencia). Mientras tanto no responde.</span></div>`
     : ai.failing ? `<div class="aialert"><span>⚠️ <b>El asistente no está pudiendo responder.</b> ${esc(ai.error)}<br><small>Último fallo: ${esc(hb(ai.error_at))} · Los chats afectados aparecen en “Requieren humano”.</small></span><button id="aiTest2">🧪 Probar de nuevo</button></div>` : "";
+  if (s.kapso_pause) $("#aiAlert").innerHTML += `<div class="aialert"><span>⛔ <b>WhatsApp está pausado: no salen ni entran respuestas del asistente.</b> ${esc(s.kapso_pause)}</span></div>`;
   const inb = s.inbound || {};
   if (ai.active && inb.stalled) $("#aiAlert").innerHTML += `<div class="aialert"><span>📵 <b>No están llegando los mensajes de WhatsApp</b> desde ${esc(hb(inb.last_inbound_at))}. Si en el celular sí llegan, se perdió la conexión con Meta.<br><small>Toca “Revisar y reparar”: se vuelve a conectar y te dice qué hacer si falta algo.</small></span><button id="waFix">🔌 Revisar y reparar</button></div>`;
   if ($("#waFix")) $("#waFix").onclick = waCheck;

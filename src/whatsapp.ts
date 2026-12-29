@@ -3,7 +3,7 @@
  * Nada de librerías no oficiales (Baileys, whatsapp-web.js...) que son las que provocan bloqueos.
  */
 import { config } from "./config.js";
-import { tenants, type Tenant } from "./db.js";
+import { db, tenants, type Tenant } from "./db.js";
 import { isKapso, KAPSO_BASE, kapsoKey } from "./kapso.js";
 
 const GRAPH = () => `${process.env.GRAPH_API_BASE ?? "https://graph.facebook.com"}/${config.graphApiVersion}`;
@@ -46,7 +46,11 @@ async function graphFetch(tenant: Tenant, path: string, init: RequestInit = {}, 
       ...(init.headers ?? {}),
     },
   });
-  if (res.ok) return res.json();
+  if (res.ok) {
+    // Si Kapso vuelve a dejar enviar (se recargaron créditos), se quita el aviso de pausa
+    if (viaKapso && path.endsWith("/messages") && init.method === "POST") db.prepare("UPDATE tenants SET kapso_pause = NULL, kapso_pause_at = NULL WHERE id = ? AND kapso_pause IS NOT NULL").run(tenant.id);
+    return res.json();
+  }
   const body = await res.json().catch(() => ({}));
   // Reintenta solo errores transitorios (429 / 5xx) con backoff exponencial
   if ((res.status === 429 || res.status >= 500) && attempt < 4) {

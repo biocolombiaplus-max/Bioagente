@@ -168,9 +168,35 @@ export async function webhookDeliveries(t: Tenant) {
   };
 }
 
+/** Motivos de pausa de Kapso en palabras sencillas. */
+export function explainKapsoPause(reasons: string[]): string {
+  const r = reasons.join(" ");
+  if (/credit|balance|funds|service_credits_exhausted/i.test(r))
+    return "Kapso pausó los mensajes de WhatsApp porque se acabaron los créditos de la cuenta. Agrega créditos en app.kapso.ai → Billing → Add credits (y activa la recarga automática para que no se repita).";
+  if (/spending_limit/i.test(r)) return "Kapso pausó las plantillas porque se llegó al tope de gasto del mes. Súbelo o quítalo en app.kapso.ai → Billing → Limits.";
+  if (/currency/i.test(r)) return "Kapso pausó los mensajes pagos porque Meta cambió la moneda de la cuenta de WhatsApp. Escríbele al soporte de Kapso.";
+  return "Kapso pausó los mensajes pagos de este número (" + r.slice(0, 120) + "). Revisa app.kapso.ai → Billing.";
+}
+
+/** ¿Kapso tiene pausados los envíos de la cuenta de WhatsApp de este cliente (sin créditos, tope, etc.)? Lo guarda para el panel. */
+export async function checkFunding(t: Tenant): Promise<string | null> {
+  if (!isKapso(t) || !t.waba_id) return null;
+  const r = await platform(t, `/whatsapp/accounts/${encodeURIComponent(t.waba_id)}/funding`).catch(() => null);
+  if (!r?.data) return (db.prepare("SELECT kapso_pause FROM tenants WHERE id = ?").get(t.id) as { kapso_pause: string | null })?.kapso_pause ?? null;
+  const pm = r.data.paid_messages ?? {};
+  const text = pm.paused ? explainKapsoPause((pm.reasons ?? []).map(String)) : null;
+  db.prepare("UPDATE tenants SET kapso_pause = ?, kapso_pause_at = CASE WHEN ? IS NULL THEN NULL ELSE COALESCE(kapso_pause_at, datetime('now')) END WHERE id = ?").run(text, text, t.id);
+  return text;
+}
+export function setKapsoPause(tenantId: string, text: string) {
+  db.prepare("UPDATE tenants SET kapso_pause = ?, kapso_pause_at = COALESCE(kapso_pause_at, datetime('now')) WHERE id = ?").run(text, tenantId);
+}
+
 /** Diagnóstico completo de un número conectado por Kapso, en palabras sencillas, reparando lo que se pueda. */
 export async function diagnoseKapso(t: Tenant) {
   const notes: string[] = [];
+  const pause = await checkFunding(t).catch(() => null);
+  if (pause) notes.push("⛔ " + pause);
   let hook: Awaited<ReturnType<typeof ensureWebhook>> | null = null;
   try { hook = await ensureWebhook(t); }
   catch (e) { notes.push("❌ No se pudo configurar el reenvío de mensajes en Kapso: " + (e as Error).message.slice(0, 160)); }

@@ -98,6 +98,7 @@ function startMock(): Promise<number> {
         return res.end(JSON.stringify({ data: made ? [{ id: "wh-1", kind: "meta", url: "http://localhost:3000/webhook/kapso", active: false }, { id: "wh-2", kind: "kapso", url: "http://localhost:3000/webhook/kapso", active: true }] : [] }));
       }
       if (req.url.startsWith("/platform/v1/whatsapp/phone_numbers/777/webhooks/")) return res.end(JSON.stringify({ data: { id: "wh-1" } }));
+      if (req.url === "/platform/v1/whatsapp/accounts/waba-7/funding") return res.end(JSON.stringify({ data: { status: "funded", paid_messages: kapsoNoCredits ? { paused: true, reasons: ["service_credits_exhausted"] } : { paused: false, reasons: [] } } }));
       if (req.url.startsWith("/platform/v1/webhook_deliveries")) return res.end(JSON.stringify({ data: [{ phone_number_id: "777", status: "failed", response_status: 401, created_at: "2026-12-29T18:03:00Z" }] }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks") return res.end(JSON.stringify({ data: { id: "wh-1" } }));
       if (req.url === "/platform/v1/whatsapp/phone_numbers/777") return res.end(JSON.stringify({ data: { phone_number_id: "777", customer_id: "cus-1", business_account_id: "waba-7", is_coexistence: true, display_phone_number: "+57 310 777 0000" } }));
@@ -138,6 +139,7 @@ function startMock(): Promise<number> {
 }
 
 let kapsoReconnected = false;
+let kapsoNoCredits = false;
 const PORT = 3999;
 const base = `http://127.0.0.1:${PORT}`;
 const sign = (s: string) => "sha256=" + crypto.createHmac("sha256", APP_SECRET).update(s).digest("hex");
@@ -342,6 +344,15 @@ test("Kapso: enlace de conexión, vínculo seguro del número, recepción firmad
   assert.equal(patch.active, true); assert.ok(patch.secret_key, "renueva la clave de firma");
   assert.equal(kapsoCalls.find((x) => x.url === "/platform/v1/whatsapp/phone_numbers/777/webhooks/wh-2").body.whatsapp_webhook.active, false, "apaga el webhook de formato kapso");
 
+  // Sin créditos en Kapso: el diagnóstico y el panel de agencia lo avisan; al recargar se quita
+  kapsoNoCredits = true;
+  const chk0 = await (await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: "{}" })).json();
+  assert.ok(chk0.notes.some((n: string) => /^⛔ .*créditos/.test(n)), JSON.stringify(chk0.notes));
+  assert.ok((await (await adminFetch("/agency/overview")).json()).kapso_paused.some((k: any) => k.id === "spa-kapso"));
+  assert.match((await (await adminFetch("/tenants/spa-kapso/stats")).json()).kapso_pause, /créditos/);
+  kapsoNoCredits = false;
+  await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: "{}" });
+  assert.equal((await (await adminFetch("/agency/overview")).json()).kapso_paused.length, 0);
   // Reconectó: Verificar conexión cambia al registro nuevo que Meta sí reconoce y le activa el reenvío
   kapsoReconnected = true;
   const chk2 = await (await adminFetch("/agency/clients/spa-kapso/kapso/check", { method: "POST", body: "{}" })).json();
