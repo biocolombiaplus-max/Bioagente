@@ -1034,6 +1034,18 @@ test("alertas al equipo: con la ventana cerrada usan plantilla, si no está list
   const q = graphCalls.slice(g2).find((c: any) => c.body?.to === "593999000777" && c.body?.type === "text");
   assert.ok(q && /alerta pendiente/.test(q.body.text.body) && q.body.text.body.includes("593990000002"), "entregó la alerta en cola");
   assert.equal((await (await adminFetch("/tenants/alertas2/labels")).json()).alert_error, null);
+  // El negocio elige cuándo avisar y prueba sus alertas
+  await adminFetch("/tenants/alertas2/alerts", { method: "PUT", body: JSON.stringify({ alert_phones: "+593 99 900 0777", alert_labels: ["pedido", "asesora"] }) });
+  const lab2 = await (await adminFetch("/tenants/alertas2/labels")).json();
+  assert.deepEqual(lab2.alert_labels, ["pedido", "asesora"]); assert.equal(lab2.can_template, true);
+  const g3 = graphCalls.length;
+  const b3 = inbound("wamid.al4", "Tienen los negros en talla 40?", "8997", "593990000003");
+  await fetch(base + "/webhook", { method: "POST", body: b3, headers: { "x-hub-signature-256": sign(b3) } });
+  await wait(1800);
+  assert.ok(!graphCalls.slice(g3).some((c: any) => c.body?.to === "593999000777"), "disponibilidad apagada: no avisa");
+  const tr = await (await adminFetch("/tenants/alertas2/alerts/test", { method: "POST", body: "{}" })).json();
+  assert.equal(tr.results.length, 1); assert.equal(tr.results[0].ok, true);
+  assert.ok(graphCalls.some((c: any) => c.body?.to === "593999000777" && /Prueba de alertas/.test(c.body?.text?.body ?? "")));
 });
 
 test("cuando la IA vuelve a funcionar (clave nueva), responde a quienes quedaron con el mensaje de cortesía", async () => {

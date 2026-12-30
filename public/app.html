@@ -143,6 +143,19 @@ textarea.inp{min-height:90px;resize:vertical}
 #login .c{width:min(380px,100%);text-align:center;background:var(--panel);border-radius:20px;padding:30px 24px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
 #login img{width:80px}#login h2{margin:.6rem 0 .3rem}#login p{color:var(--muted);margin:0 0 1rem}
 /* ---------- Entrenar al asistente ---------- */
+.al-hero{margin:4px 12px 10px;padding:14px;border-radius:14px;background:linear-gradient(135deg,rgba(0,168,132,.16),rgba(83,189,235,.08));border:1px solid var(--line)}
+.al-hero b{font-size:1rem}.al-hero p{margin:.35rem 0 0;color:var(--muted);font-size:.86rem;line-height:1.45}
+.al-st{display:flex;align-items:center;gap:10px;margin:8px 12px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:.88rem}
+.al-st i{font-style:normal;font-size:1.25rem}.al-st.ok{border-color:rgba(0,168,132,.5)}.al-st.warn{border-color:#e6b800;background:var(--warn);color:var(--warnk)}.al-st.bad{border-color:var(--danger)}
+.al-st .btn{margin-left:auto;padding:6px 11px;font-size:.8rem;white-space:nowrap}
+.al-row{display:grid;grid-template-columns:120px 1fr 38px;gap:6px;margin-top:8px}.al-row select,.al-row input{padding:9px 8px}
+.al-row button{border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--muted);font-size:1rem}
+.al-sw{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.al-sw:first-of-type{border-top:0}
+.al-sw .lbl{flex:1}.al-sw .lbl small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.al-sw input{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:.2s;cursor:pointer}
+.al-sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:.2s}
+.al-sw input:checked{background:var(--send)}.al-sw input:checked::after{left:21px}
+.al-steps{margin:6px 0 0;padding-left:1.1rem;color:var(--muted);font-size:.84rem;line-height:1.5}
 .card.hl{border:1.5px solid var(--send);background:linear-gradient(135deg,rgba(0,168,132,.09),transparent 60%)}
 .card.hl .t{display:flex;align-items:center;gap:8px}.card.hl .new{font-size:.66rem;background:var(--send);color:#fff;border-radius:8px;padding:2px 7px;font-weight:700}
 .sheet.tr{width:min(760px,100%);height:94vh;max-height:94vh;padding:0;display:flex;flex-direction:column}
@@ -522,6 +535,54 @@ function manageQR() {
     <p><button class="btn" id="qrAdd">Agregar</button> <button class="btn ghost" data-close>Cerrar</button></p>`);
   $("#qrList").onclick = (e) => { const b = e.target.closest("[data-del]"); if (b) { list.splice(Number(b.dataset.del), 1); ls.set(qrKey(), list); manageQR(); } };
   $("#qrAdd").onclick = () => { const k = $("#qrK").value.trim().replace(/^\//, "").toLowerCase(), t = $("#qrT").value.trim(); if (!k || !t) return; list.push({ k, t }); ls.set(qrKey(), list); manageQR(); };
+}
+
+// ---------- Alertas al equipo (cada negocio las configura solo) ----------
+const AL_DIALS = [["57","🇨🇴","Colombia"],["593","🇪🇨","Ecuador"],["58","🇻🇪","Venezuela"],["52","🇲🇽","México"],["51","🇵🇪","Perú"],["507","🇵🇦","Panamá"],["506","🇨🇷","Costa Rica"],["56","🇨🇱","Chile"],["54","🇦🇷","Argentina"],["591","🇧🇴","Bolivia"],["1","🇺🇸","EE. UU."],["34","🇪🇸","España"]];
+const alSplit = (n, def) => { const d = String(n).replace(/\D/g, ""); const m = [...AL_DIALS].sort((a, b) => b[0].length - a[0].length).find(([c]) => d.startsWith(c) && d.length > c.length + 6); return m ? [m[0], d.slice(m[0].length)] : [def, d]; };
+const alPretty = (n, def) => { const [c, d] = alSplit(n, def); return `${(AL_DIALS.find((x) => x[0] === c) || [])[1] || ""} +${c} ${d}`; };
+async function openAlerts() {
+  sheet(`<h3>🔔 Alertas a tu equipo</h3><div class="card"><div class="s">Cargando…</div></div>`);
+  let d, tplStatus = null;
+  try { d = await api(`/tenants/${TENANT.id}/labels`); } catch (e) { return sheet(`<h3>🔔 Alertas a tu equipo</h3><div class="card"><div class="s">✖ ${esc(e.message)}</div></div><p><button class="btn ghost" data-close>Cerrar</button></p>`); }
+  if (d.can_template) { try { const tl = await api(`/tenants/${TENANT.id}/templates`); const f = (tl.data || tl || []).find?.((x) => x.name === "alerta_equipo_bioagente"); tplStatus = f ? f.status : null; } catch {} }
+  const def = d.dial_code || "57";
+  const phones = String(d.alert_phones || "").split(/[,\s]+/).filter(Boolean);
+  const on = new Set(d.alert_labels || []);
+  const row = (n) => { const [cc, num] = n ? alSplit(n, def) : [def, ""]; return `<div class="al-row"><select class="inp acc">${AL_DIALS.map(([c, f, nm]) => `<option value="${c}" ${c === cc ? "selected" : ""}>${f} +${c}</option>`).join("")}</select><input class="inp anum" inputmode="tel" placeholder="${cc === "593" ? "99 123 4567" : "300 123 4567"}" value="${esc(num)}"><button type="button" class="adel" aria-label="Quitar">✕</button></div>`; };
+  const tpl = !d.can_template ? null
+    : tplStatus === "APPROVED" ? ["ok", "✅", "<b>Alertas garantizadas.</b> Llegan siempre, aunque tu equipo no le haya escrito al negocio."]
+    : tplStatus && /PENDING|IN_APPEAL/.test(tplStatus) ? ["warn", "⏳", "<b>Meta está revisando el permiso de alertas</b> (minutos u horas). Mientras tanto llegan si el número le escribió al negocio en las últimas 24 h."]
+    : tplStatus ? ["bad", "⚠️", `<b>Meta rechazó el permiso de alertas</b> (${esc(tplStatus)}). Escríbele a tu asesor de Bioagente.`]
+    : ["warn", "🔓", "<b>Activa las alertas garantizadas</b> para que lleguen aunque tu equipo no le haya escrito al negocio en 24 h.", true];
+  sheet(`<h3>🔔 Alertas a tu equipo</h3>
+    <div class="al-hero"><b>Que ningún cliente se quede esperando</b><p>Cuando el asistente necesite que una persona atienda (confirmar existencias, cerrar un pedido, llamar al cliente…), le enviamos un WhatsApp a tu equipo con el nombre del cliente y un botón para abrir el chat.</p></div>
+    ${d.alert_error ? `<div class="al-st bad"><i>⚠️</i><span>${esc(d.alert_error)}</span></div>` : ""}
+    ${tpl ? `<div class="al-st ${tpl[0]}"><i>${tpl[1]}</i><span>${tpl[2]}</span>${tpl[3] ? `<button class="btn" id="alTpl">Activar</button>` : ""}</div>` : ""}
+    <div class="card"><div class="t">📱 ¿A quién avisamos?</div><div class="s">Hasta 5 celulares de tu equipo. Deben ser <b>distintos</b> al WhatsApp del negocio.</div>
+      <div id="alRows">${(phones.length ? phones : [""]).map(row).join("")}</div>
+      <p style="margin:10px 0 0"><button type="button" class="btn ghost" id="alAdd">＋ Agregar otro número</button></p></div>
+    <div class="card"><div class="t">🏷️ ¿Cuándo te avisamos?</div><div class="s" style="margin-bottom:4px">Activa las situaciones en las que quieres recibir el WhatsApp.</div>
+      ${d.labels.map((l) => `<label class="al-sw"><span style="font-size:1.25rem">${l.emoji}</span><span class="lbl"><b>${esc(l.label)}</b><small>${esc(l.hint)}</small></span><input type="checkbox" value="${l.id}" ${on.has(l.id) ? "checked" : ""}></label>`).join("")}</div>
+    <div class="card"><div class="t">💡 Primera vez</div><ol class="al-steps"><li>Agrega los números y toca <b>Guardar</b>.</li><li>Desde cada número, escribe un <b>“hola”</b> al WhatsApp del negocio (el asistente no le responde).</li><li>Toca <b>Enviar prueba</b> y revisa que llegue.</li></ol></div>
+    <div class="tr-save" style="position:sticky;bottom:0;background:var(--panel);padding:10px 12px;display:flex;gap:8px;border-top:1px solid var(--line)">
+      <button class="btn ghost" id="alTest">🧪 Enviar prueba</button><button class="btn" id="alSave" style="flex:1;justify-content:center">Guardar</button></div>
+    <p><button class="btn ghost" data-close>Cerrar</button></p>`);
+  const bindDel = () => $("#alRows").querySelectorAll(".adel").forEach((b) => b.onclick = () => { b.parentElement.remove(); if (!$("#alRows").children.length) { $("#alRows").insertAdjacentHTML("beforeend", row("")); bindDel(); } });
+  bindDel();
+  $("#alAdd").onclick = () => { if ($("#alRows").children.length >= 5) return toast("Máximo 5 números"); $("#alRows").insertAdjacentHTML("beforeend", row("")); bindDel(); $("#alRows").lastElementChild.querySelector(".anum").focus(); };
+  const collect = () => [...$("#alRows").querySelectorAll(".al-row")].map((r) => { const n = r.querySelector(".anum").value.replace(/\D/g, "").replace(/^0+/, ""); return n ? "+" + r.querySelector(".acc").value + n : ""; }).filter(Boolean);
+  const save = async (quiet) => {
+    const r = await post(`/tenants/${TENANT.id}/alerts`, { alert_phones: collect().join(", "), alert_labels: [...document.querySelectorAll(".al-sw input:checked")].map((x) => x.value) }, "PUT");
+    if (!quiet) toast(r.alert_phones ? "✓ Guardado. Avisaremos a " + r.alert_phones.split(/,\s*/).map((n) => alPretty(n, def)).join(", ") : "✓ Guardado. Alertas por WhatsApp apagadas");
+    return r;
+  };
+  $("#alSave").onclick = async () => { const b = $("#alSave"); b.disabled = true; try { await save(); setTimeout(openAlerts, 900); } catch (e) { toast("✖ " + e.message); } finally { b.disabled = false; } };
+  $("#alTest").onclick = async () => { const b = $("#alTest"); b.disabled = true; b.textContent = "Enviando…";
+    try { await save(true); const r = await post(`/tenants/${TENANT.id}/alerts/test`);
+      alert(r.results.map((x) => `${x.ok ? "✅" : "⚠️"} ${alPretty(x.phone, def)}\n   ${x.ok ? "Enviada por " + x.how + ". Revisa ese WhatsApp." : x.how}`).join("\n\n"));
+    } catch (e) { toast("✖ " + e.message); } finally { b.disabled = false; b.textContent = "🧪 Enviar prueba"; } };
+  if ($("#alTpl")) $("#alTpl").onclick = async () => { try { const r = await post(`/tenants/${TENANT.id}/alert-template`); toast(r.status === "APPROVED" ? "✅ Alertas garantizadas activas" : "⏳ Enviado a Meta. Suele aprobarse en minutos"); setTimeout(openAlerts, 900); } catch (e) { toast("✖ " + e.message); } };
 }
 
 // ---------- Hoja inferior genérica ----------
@@ -953,6 +1014,7 @@ $("#notifBtn").onclick = async () => {
 };
 $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
   <div class="card hl" style="cursor:pointer" id="mTrain"><div class="t">🧠 Entrena a tu asistente <span class="new">NUEVO</span></div><div class="s">Información, indicaciones, enlaces y catálogo con fotos. Pruébalo antes de que hable con tus clientes</div></div>
+  <div class="card" style="cursor:pointer" id="mAlerts"><div class="t">🔔 Alertas a tu equipo</div><div class="s">Elige a qué WhatsApp te avisamos cuando un cliente necesite atención</div></div>
   <div class="card" style="cursor:pointer" id="mQR"><div class="t">⚡ Respuestas rápidas</div><div class="s">Atajos con "/" para responder más rápido</div></div>
   <div class="card" style="cursor:pointer" id="mBehavior"><div class="t">⚙️ Ajustes del asistente</div><div class="s">A quién responde y si deja los mensajes como leídos</div></div>
   <div class="card" style="cursor:pointer" id="mResume"><div class="t">🤖 Devolver todos los chats al asistente</div><div class="s">El asistente vuelve a responder en todos los chats que estaban en pausa</div></div>
@@ -961,6 +1023,7 @@ $("#menuBtn").onclick = () => sheet(`<h3>Opciones</h3>
   <p><button class="btn ghost" data-close>Cerrar</button></p>`) || (() => {
   $("#mQR").onclick = () => manageQR();
   $("#mTrain").onclick = () => openTraining();
+  $("#mAlerts").onclick = () => openAlerts();
   $("#mBehavior").onclick = () => {
     const t = TENANT;
     sheet(`<h3>Ajustes del asistente</h3>

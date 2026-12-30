@@ -11,7 +11,7 @@ import { intakeAdmin } from "./intake.js";
 import { assist } from "./assist.js";
 import { clientCountry } from "./legal.js";
 import { aiStatus, explainError, recordAiError, recordAiOk } from "./health.js";
-import { activeLabels, addLabel, ensureAlertTemplate, humanReplied, LABELS, labeledChats, parsePhones, resolveLabels } from "./labels.js";
+import { activeLabels, addLabel, ensureAlertTemplate, humanReplied, LABELS, labeledChats, parsePhones, resolveLabels, testAlerts } from "./labels.js";
 import { followupCandidates, pipeline, runFollowups, scoreContact, setStage, STAGES } from "./crm.js";
 import { generateWithFallback, modelChain, tenantGeminiKey, tenantGeminiKeys } from "./llm/gemini.js";
 import { recoverAiFailures, resumeChat, shouldResume } from "./webhook.js";
@@ -375,7 +375,9 @@ function tenantDialCode(tenantId: string): string {
 }
 admin.get("/tenants/:tenantId/labels", loadTenant, (_req, res) => {
   const t = res.locals.tenant as Tenant & { alert_phones?: string; alert_template?: string | null; alert_error?: string | null };
-  res.json({ labels: LABELS, chats: labeledChats(t.id), alert_phones: t.alert_phones ?? "", alert_template: t.alert_template ?? null, alert_error: t.alert_error ?? null, dial_code: tenantDialCode(t.id) });
+  const al = (t as { alert_labels?: string | null }).alert_labels;
+  res.json({ labels: LABELS, chats: labeledChats(t.id), alert_phones: t.alert_phones ?? "", alert_template: t.alert_template ?? null, alert_error: t.alert_error ?? null, dial_code: tenantDialCode(t.id),
+    alert_labels: al == null ? LABELS.map((l) => l.id) : al.split(",").filter(Boolean), can_template: !!t.waba_id });
 });
 admin.post("/tenants/:tenantId/contacts/:contactId/labels", loadTenant, (req, res) => {
   const c = loadContact(req, res); if (!c) return;
@@ -394,10 +396,23 @@ admin.put("/tenants/:tenantId/alerts", loadTenant, (req, res) => {
   if (bad) return res.status(400).json({ error: `El número +${bad} no parece completo. Elige el país y escribe el celular.` });
   if (phones.includes(String(t.phone_number_id))) return res.status(400).json({ error: "Usa números distintos al del negocio" });
   db.prepare("UPDATE tenants SET alert_phones = ?, alert_error = NULL WHERE id = ?").run(phones.join(", "), t.id);
+  if (Array.isArray(req.body?.alert_labels)) {
+    const ids = (req.body.alert_labels as unknown[]).map(String).filter((x) => LABELS.some((l) => l.id === x));
+    db.prepare("UPDATE tenants SET alert_labels = ? WHERE id = ?").run(ids.join(","), t.id);
+  }
   // La plantilla de alertas se pide sola a Meta: así las alertas llegan aunque el número del equipo no haya escrito en 24 h
   const tt = t as Tenant & { alert_template?: string | null };
   if (phones.length && !tt.alert_template && t.waba_id) void ensureAlertTemplate(t).catch((e) => console.warn(`[${t.id}] plantilla de alertas:`, (e as Error).message));
   res.json({ alert_phones: phones.join(", ") });
+});
+const alertTestHits = new Map<string, number[]>();
+admin.post("/tenants/:tenantId/alerts/test", loadTenant, async (_req, res) => {
+  const t = tenants.get(res.locals.tenant.id)!;
+  const now = Date.now(), list = (alertTestHits.get(t.id) ?? []).filter((x) => now - x < 3_600_000);
+  if (list.length >= 6) return res.status(429).json({ error: "Ya enviaste varias pruebas. Intenta en un rato." });
+  alertTestHits.set(t.id, [...list, now]);
+  if (!String((t as { alert_phones?: string }).alert_phones ?? "").trim()) return res.status(400).json({ error: "Primero agrega y guarda un número del equipo" });
+  res.json({ results: await testAlerts(t) });
 });
 admin.post("/tenants/:tenantId/alert-template", loadTenant, async (_req, res) => {
   try { res.json(await ensureAlertTemplate(res.locals.tenant)); } catch (e) { sendError(res, e); }

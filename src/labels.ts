@@ -40,9 +40,12 @@ for (const [c, def] of [
   ["alert_phones", "TEXT NOT NULL DEFAULT ''"],   // números del equipo que reciben las alertas por WhatsApp
   ["alert_template", "TEXT"],                       // plantilla para alertar fuera de la ventana de 24 h
   ["alert_error", "TEXT"],                          // último problema enviando alertas (para el panel)
+  ["alert_labels", "TEXT"],                         // etiquetas que avisan al equipo (NULL = todas)
 ] as const) if (!tcols.includes(c)) db.exec(`ALTER TABLE tenants ADD COLUMN ${c} ${def}`);
 
-type AlertTenant = Tenant & { alert_phones?: string; alert_template?: string | null };
+type AlertTenant = Tenant & { alert_phones?: string; alert_template?: string | null; alert_labels?: string | null };
+/** ¿Esta etiqueta avisa al equipo? (por defecto todas) */
+export const labelAlerts = (t: AlertTenant, label: string) => t.alert_labels == null || String(t.alert_labels).split(",").includes(label);
 export interface LabelRow { id: number; label: string; note: string | null; source: string; created_at: string }
 
 export const activeLabels = (contactId: number) =>
@@ -184,7 +187,7 @@ async function alertTeam(tenant: AlertTenant, contact: Contact, label: string, n
   const name = contact.full_name || contact.profile_name || "Cliente";
   await notifyTeam(tenant, "etiqueta", { etiqueta: label, nombre: name, wa_id: contact.wa_id, detalle: note });
   const phones = parsePhones(tenant.alert_phones ?? "").filter((p) => p !== contact.wa_id);
-  if (!phones.length) return;
+  if (!phones.length || !labelAlerts(tenant, label)) return;
   const phone = /^\d+$/.test(contact.wa_id);
   const text = `${def.emoji} *${def.label}*\n👤 ${name}${phone ? ` · +${contact.wa_id}` : " (cliente con @usuario, sin número visible)"}${note ? `\n📝 ${note}` : ""}${phone ? `\n\n💬 Abrir chat: https://wa.me/${contact.wa_id}` : "\n\n💬 Ábrelo desde el panel de Bioagente"}`;
   const params = [`${def.emoji} ${def.label}`, `${name}${phone ? ` +${contact.wa_id}` : ""}`, note || "Revisa el chat"];
@@ -266,4 +269,20 @@ export function labeledChats(tenantId: string) {
     `SELECT l.id, l.contact_id, l.label, l.note, l.source, l.created_at, c.wa_id, COALESCE(c.full_name, c.profile_name) name, c.bot_paused
      FROM contact_labels l JOIN contacts c ON c.id = l.contact_id WHERE l.tenant_id = ? AND l.resolved_at IS NULL ORDER BY l.id DESC LIMIT 500`,
   ).all(tenantId);
+}
+
+/** Alerta de prueba a todos los números del equipo: dice a cuáles llegó y cómo (texto o plantilla). */
+export async function testAlerts(tenant: AlertTenant) {
+  const phones = parsePhones(tenant.alert_phones ?? "");
+  const text = `🔔 *Prueba de alertas de Bioagente*\nAsí te avisaremos cuando un cliente de ${tenant.name} necesite atención. ✅ Todo listo.`;
+  const params = ["🔔 Prueba de alertas", tenant.name, "Así te avisaremos cuando un cliente necesite atención"];
+  const out: { phone: string; ok: boolean; how: string }[] = [];
+  for (const to of phones) {
+    const open = windowOpen(tenant.id, to);
+    try {
+      const problem = await deliverAlert(tenant, to, text, params);
+      out.push({ phone: to, ok: !problem, how: problem ?? (open ? "mensaje normal" : "plantilla de alertas") });
+    } catch (e) { out.push({ phone: to, ok: false, how: (e as Error).message.slice(0, 160) }); }
+  }
+  return out;
 }
